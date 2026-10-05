@@ -16,6 +16,9 @@ pillow==11.2.1
 # PostgreSQL
 psycopg2-binary==2.9.10
 
+# Cache (HTTP + LLM)
+redis==8.0.1
+
 # S3 (RustFS/MinIO)
 minio==7.2.16
 
