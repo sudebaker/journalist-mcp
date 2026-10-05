@@ -245,7 +245,7 @@ def request_with_retry(
     )
 
     if cacheable:
-        cached = http_cache.get(method, url, params)
+        cached = http_cache.get(method, url, params, allow_redirects)
         if cached is not None:
             try:
                 response = reconstruct_response(cached)
@@ -258,6 +258,9 @@ def request_with_retry(
                         "error": str(exc),
                     },
                 )
+                # invalidate never raises (fail-open contract), so the fetch
+                # below always proceeds even if eviction itself fails.
+                http_cache.invalidate(method, url, params, allow_redirects)
             else:
                 logger.info(
                     f"HTTP cache hit: {method} {url}",
@@ -322,6 +325,6 @@ def request_with_retry(
     )
 
     if cacheable and 200 <= response.status_code < 300:
-        http_cache.set(method, url, params, response)
+        http_cache.set(method, url, params, response, allow_redirects)
 
     return response

@@ -68,6 +68,12 @@ class FakeRedis:
         self.store[key] = value
         self.ttls[key] = ttl
 
+    def delete(self, key):
+        if self.fail_get:
+            raise redis_lib.exceptions.ConnectionError("injected delete failure")
+        self.store.pop(key, None)
+        self.ttls.pop(key, None)
+
 
 def _cache_with_fake(fake=None):
     cache = HTTPCache(redis_url="redis://localhost:6379/0")
@@ -101,12 +107,47 @@ def _make_entry(**overrides):
 
 def test_key_is_deterministic_and_param_order_insensitive():
     cache = _cache_with_fake()
-    k1 = cache._generate_key("GET", "https://x.io/api", {"b": 2, "a": 1})
-    k2 = cache._generate_key("GET", "https://x.io/api", {"a": 1, "b": 2})
-    k3 = cache._generate_key("GET", "https://x.io/api", None)
+    k1 = cache._generate_key("GET", "https://x.io/api", {"b": 2, "a": 1}, True)
+    k2 = cache._generate_key("GET", "https://x.io/api", {"a": 1, "b": 2}, True)
+    k3 = cache._generate_key("GET", "https://x.io/api", None, True)
     assert k1 == k2
     assert k1 != k3
     assert k1.startswith("osint:http:v1:")
+
+
+def test_key_differs_by_allow_redirects():
+    cache = _cache_with_fake()
+    k_redirects = cache._generate_key("GET", "https://x.io/api", None, True)
+    k_no_redirects = cache._generate_key("GET", "https://x.io/api", None, False)
+    assert k_redirects != k_no_redirects
+
+
+def test_entry_not_served_across_allow_redirects_boundary():
+    cache = _cache_with_fake()
+    cache.set("GET", "https://example.com/api", None, _fake_response(), allow_redirects=True)
+    assert cache.get("GET", "https://example.com/api", None, allow_redirects=False) is None
+    entry = cache.get("GET", "https://example.com/api", None, allow_redirects=True)
+    assert entry is not None and entry["status_code"] == 200
+
+
+def test_invalidate_removes_entry():
+    cache = _cache_with_fake()
+    cache.set("GET", "https://example.com/api", None, _fake_response())
+    key = cache._generate_key("GET", "https://example.com/api", None)
+    assert key in cache._redis.store
+    cache.invalidate("GET", "https://example.com/api", None)
+    assert key not in cache._redis.store
+
+
+def test_invalidate_missing_key_does_not_raise():
+    cache = _cache_with_fake()
+    cache.invalidate("GET", "https://example.com/api", None)  # no raise
+
+
+def test_invalidate_never_raises_on_redis_error():
+    cache = _cache_with_fake(FakeRedis())
+    cache._redis.fail_get = True
+    cache.invalidate("GET", "https://example.com/api", None)  # no raise
 
 
 def test_get_set_roundtrip():

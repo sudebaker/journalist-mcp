@@ -80,16 +80,27 @@ class HTTPCache:
         return self._redis
 
     @staticmethod
-    def _generate_key(method: str, url: str, params: Optional[Dict[str, Any]]) -> str:
+    def _generate_key(
+        method: str,
+        url: str,
+        params: Optional[Dict[str, Any]],
+        allow_redirects: bool = True,
+    ) -> str:
         # Non-dict params fail json.dumps -> caught by callers' fail-open paths,
         # so both get() and set() skip caching consistently.
         serialized = json.dumps(params, sort_keys=True) if params else ""
         digest = hashlib.sha256(
-            f"{method}\n{url}\n{serialized}".encode("utf-8")
+            f"{method}\n{url}\n{serialized}\n{allow_redirects}".encode("utf-8")
         ).hexdigest()
         return f"{HTTPCache.NAMESPACE}:{digest}"
 
-    def get(self, method: str, url: str, params: Optional[Dict[str, Any]]) -> Optional[dict]:
+    def get(
+        self,
+        method: str,
+        url: str,
+        params: Optional[Dict[str, Any]],
+        allow_redirects: bool = True,
+    ) -> Optional[dict]:
         """Return a cached response entry, or None on miss/error. Never raises."""
         if method != "GET" or not self.enabled:
             return None
@@ -97,7 +108,7 @@ class HTTPCache:
             client = self.redis
             if client is None:
                 return None
-            raw = client.get(self._generate_key(method, url, params))
+            raw = client.get(self._generate_key(method, url, params, allow_redirects))
             if not raw:
                 return None
             if isinstance(raw, bytes):
@@ -123,6 +134,7 @@ class HTTPCache:
         url: str,
         params: Optional[Dict[str, Any]],
         response: Any,
+        allow_redirects: bool = True,
     ) -> None:
         """Cache a 2xx GET response. Never raises."""
         if method != "GET" or not self.enabled or response is None:
@@ -144,13 +156,32 @@ class HTTPCache:
             if client is None:
                 return
             client.setex(
-                self._generate_key(method, url, params),
+                self._generate_key(method, url, params, allow_redirects),
                 self.TTL_SECONDS,
                 json.dumps(entry),
             )
         except Exception as exc:
             logger.warning(
                 "HTTP cache set failed",
+                extra_data={"url": url, "error": str(exc)},
+            )
+
+    def invalidate(
+        self,
+        method: str,
+        url: str,
+        params: Optional[Dict[str, Any]],
+        allow_redirects: bool = True,
+    ) -> None:
+        """Best-effort eviction of a cache entry. Never raises."""
+        try:
+            client = self.redis
+            if client is None:
+                return
+            client.delete(self._generate_key(method, url, params, allow_redirects))
+        except Exception as exc:
+            logger.warning(
+                "HTTP cache invalidate failed",
                 extra_data={"url": url, "error": str(exc)},
             )
 
@@ -161,7 +192,7 @@ def reconstruct_response(entry: dict):
 
     response = requests.Response()
     response.status_code = int(entry["status_code"])
-    response._content = base64.b64decode(entry["body_b64"])
+    response._content = base64.b64decode(entry["body_b64"], validate=True)
     content_type = entry.get("content_type", "")
     if content_type:
         response.headers["Content-Type"] = content_type

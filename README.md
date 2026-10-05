@@ -217,7 +217,7 @@ All source and fetch tools share a single HTTP entry point
 (`tools/common/http.py::request_with_retry`). When `REDIS_URL` is configured,
 successful GET responses are cached in Redis for **1 hour** (fixed TTL):
 
-- **Cache key:** `osint:http:v1:<sha256(method, url, sorted params)>`.
+- **Cache key:** `osint:http:v1:<sha256(method, url, sorted params, allow_redirects)>`.
 - **What is cached:** GET responses with 2xx status only. HTTP errors
   (4xx/5xx), timeouts and network exceptions are never cached — the next
   call retries the fetch.

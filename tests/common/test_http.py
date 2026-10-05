@@ -281,6 +281,31 @@ def test_cache_hit_with_corrupted_entry_falls_back_to_fetch(monkeypatch):
         assert response.status_code == 200
         assert getattr(response, "from_cache", False) is False
         assert handler.hits == 1
+        # Corrupted entry evicted by invalidate (the refetch may re-cache a
+        # fresh, valid entry under the same key, so check content, not absence).
+        stored = cache._redis.store.get(cache._generate_key("GET", url, None))
+        if stored is not None:
+            assert "not-base64" not in stored
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_cache_boundaries_by_allow_redirects(monkeypatch):
+    server, url, handler = _counting_server()
+    _patched_cache(monkeypatch)
+    try:
+        followed = request_with_retry("GET", url, timeout=5, allow_redirects=True)
+        strict = request_with_retry("GET", url, timeout=5, allow_redirects=False)
+        assert followed.status_code == 200
+        assert getattr(followed, "from_cache", False) is False
+        assert strict.status_code == 200
+        assert getattr(strict, "from_cache", False) is False
+        assert handler.hits == 2
+        cached_twice = request_with_retry("GET", url, timeout=5, allow_redirects=False)
+        assert getattr(cached_twice, "from_cache", False) is True
+        assert handler.hits == 2
     finally:
         server.shutdown()
         server.server_close()
