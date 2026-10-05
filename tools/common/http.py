@@ -226,23 +226,48 @@ def request_with_retry(
     if not REQUESTS_AVAILABLE:
         raise RuntimeError("requests library is not available")
 
-    http_cache = get_http_cache()
+    http_cache = None
+    if cache:
+        try:
+            http_cache = get_http_cache()
+        except Exception as exc:
+            logger.warning(
+                "HTTP cache unavailable: initialization failed, continuing without cache",
+                extra_data={"error": str(exc)},
+            )
+            http_cache = None
+
     cacheable = (
-        cache and method == "GET" and not stream and http_cache.enabled
+        http_cache is not None
+        and method == "GET"
+        and not stream
+        and http_cache.enabled
     )
 
     if cacheable:
         cached = http_cache.get(method, url, params)
         if cached is not None:
-            logger.info(
-                f"HTTP cache hit: {method} {url}",
-                extra_data={
-                    "http_method": method,
-                    "url": url,
-                    "cache": "hit",
-                },
-            )
-            return reconstruct_response(cached)
+            try:
+                response = reconstruct_response(cached)
+            except Exception as exc:
+                logger.warning(
+                    f"HTTP cache entry reconstruction failed, falling back to fetch: {method} {url}",
+                    extra_data={
+                        "http_method": method,
+                        "url": url,
+                        "error": str(exc),
+                    },
+                )
+            else:
+                logger.info(
+                    f"HTTP cache hit: {method} {url}",
+                    extra_data={
+                        "http_method": method,
+                        "url": url,
+                        "cache": "hit",
+                    },
+                )
+                return response
 
     session = get_session()
 

@@ -2,9 +2,11 @@
 """Smoke tests for tools/common/http.py."""
 
 import http.server
+import json
 import os
 import sys
 import threading
+import time
 
 import pytest
 
@@ -239,6 +241,46 @@ def test_cache_fail_open_on_redis_error(monkeypatch):
         response = request_with_retry("GET", url, timeout=5)
         assert response.status_code == 200
         assert getattr(response, "from_cache", False) is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_cache_fail_open_on_invalid_redis_url(monkeypatch):
+    from common.llm_cache import CacheError
+    from common import http as http_module
+
+    def _raising_factory():
+        raise CacheError("invalid redis url")
+
+    monkeypatch.setattr(http_module, "get_http_cache", _raising_factory)
+    server, url, handler = _counting_server()
+    try:
+        response = request_with_retry("GET", url, timeout=5)
+        assert response.status_code == 200
+        assert getattr(response, "from_cache", False) is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_cache_hit_with_corrupted_entry_falls_back_to_fetch(monkeypatch):
+    server, url, handler = _counting_server()
+    cache = _patched_cache(monkeypatch)
+    cache._redis.store[cache._generate_key("GET", url, None)] = json.dumps({
+        "status_code": 200,
+        "content_type": "application/json",
+        "body_b64": "!!!not-base64!!!",
+        "url": url,
+        "cached_at": int(time.time()),
+    })
+    try:
+        response = request_with_retry("GET", url, timeout=5)
+        assert response.status_code == 200
+        assert getattr(response, "from_cache", False) is False
+        assert handler.hits == 1
     finally:
         server.shutdown()
         server.server_close()
