@@ -597,13 +597,11 @@ def _patched_cache(monkeypatch, fake=None):
     return cache
 ```
 
-b) Añadir los tests de wiring:
+b) Tests de wiring (hit, opt-out):
 
 ```python
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
 def test_cache_hit_second_get_skips_server(monkeypatch):
-    from common.http import request_with_retry as rwr  # noqa: F401  (import check)
-
     server, url, handler = _counting_server()
     _patched_cache(monkeypatch)
     try:
@@ -630,22 +628,9 @@ def test_cache_opt_out_hits_server_twice(monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
-
-
-@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
-def test_post_is_not_cached(monkeypatch):
-    server, url, handler = _counting_server()
-    _patched_cache(monkeypatch)
-    try:
-        request_with_retry("POST", url, timeout=5, json={"a": 1})
-        request_with_retry("POST", url, timeout=5, json={"a": 1})
-        assert handler.hits == 0  # POST no cuenta como GET; el handler solo hace do_GET
-    finally:
-        server.shutdown()
-        server.server_close()
 ```
 
-Nota sobre `test_post_is_not_cached`: el servidor de prueba no define `do_POST`, así que POST devuelve 501 y el test verifica que no hay write-back (el store del FakeRedis queda vacío). Añade el store del fake al assert para hacerlo explícito:
+c) Test de POST sin caché (el servidor de prueba no define `do_POST` → POST devuelve 501; el assert verifica que no hay write-back):
 
 ```python
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
@@ -662,7 +647,7 @@ def test_post_is_not_cached(monkeypatch):
         server.server_close()
 ```
 
-c) Test de no-caché de errores (500):
+d) Test de no-caché de errores (500):
 
 ```python
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
@@ -680,7 +665,7 @@ def test_error_response_is_not_cached(monkeypatch):
         server.server_close()
 ```
 
-d) Test de fail-open cuando Redis cae en get (la caché inicializada falla → fetch normal):
+e) Test de fail-open cuando Redis cae en get (la caché inicializada falla → fetch normal):
 
 ```python
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
