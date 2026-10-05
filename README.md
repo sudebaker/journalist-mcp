@@ -211,6 +211,28 @@ others; each source keeps its configured order in the response.
 5. The orchestrator picks the tool up automatically (any tool whose name ends
    in `_search`); no Go change needed unless the tool needs special args.
 
+## HTTP cache
+
+All source and fetch tools share a single HTTP entry point
+(`tools/common/http.py::request_with_retry`). When `REDIS_URL` is configured,
+successful GET responses are cached in Redis for **1 hour** (fixed TTL):
+
+- **Cache key:** `osint:http:v1:<sha256(method, url, sorted params)>`.
+- **What is cached:** GET responses with 2xx status only. HTTP errors
+  (4xx/5xx), timeouts and network exceptions are never cached — the next
+  call retries the fetch.
+- **Size guard:** response bodies larger than 10 MB are not cached.
+- **Fail-open:** if Redis is unreachable or `REDIS_URL` is unset, tools
+  behave exactly as before (direct fetch). The cache never breaks a request.
+- **Opt-out:** pass `cache=False` to `request_with_retry` to bypass the
+  cache for a specific call. `stream=True` requests are never cached.
+- **Observability:** cache hits return a response with `from_cache = True`
+  and log `HTTP cache hit` to stderr.
+
+No new environment variables are required: the cache is active only when the
+existing `REDIS_URL` is set (same validation as the LLM cache: localhost
+hosts only).
+
 ## Backups
 
 `scripts/backup.sh`:
