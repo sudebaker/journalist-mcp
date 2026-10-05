@@ -17,6 +17,7 @@ from typing import Any, Dict, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from common.structured_logging import get_logger
+from common.http_cache import get_http_cache, reconstruct_response
 
 logger = get_logger(__name__, "http")
 
@@ -196,6 +197,7 @@ def request_with_retry(
     max_retries: int = 3,
     stream: bool = False,
     allow_redirects: bool = True,
+    cache: bool = True,
 ) -> "requests.Response":
     """Perform an HTTP request with retry/backoff and 429/503 Retry-After handling.
 
@@ -214,6 +216,8 @@ def request_with_retry(
         max_retries: Maximum number of retry attempts
         stream: Stream the response body instead of buffering it in memory
         allow_redirects: Follow HTTP redirects (default True)
+        cache: Consult the Redis HTTP cache for GET requests (default True).
+            Ignored for non-GET, stream=True, or when REDIS_URL is unset.
 
     Returns:
         requests.Response. Does not raise on transient HTTP errors (429/5xx);
@@ -221,6 +225,24 @@ def request_with_retry(
     """
     if not REQUESTS_AVAILABLE:
         raise RuntimeError("requests library is not available")
+
+    http_cache = get_http_cache()
+    cacheable = (
+        cache and method == "GET" and not stream and http_cache.enabled
+    )
+
+    if cacheable:
+        cached = http_cache.get(method, url, params)
+        if cached is not None:
+            logger.info(
+                f"HTTP cache hit: {method} {url}",
+                extra_data={
+                    "http_method": method,
+                    "url": url,
+                    "cache": "hit",
+                },
+            )
+            return reconstruct_response(cached)
 
     session = get_session()
 
@@ -273,5 +295,8 @@ def request_with_retry(
             ),
         },
     )
+
+    if cacheable and 200 <= response.status_code < 300:
+        http_cache.set(method, url, params, response)
 
     return response

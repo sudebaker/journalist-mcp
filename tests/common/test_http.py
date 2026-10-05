@@ -51,6 +51,51 @@ def _local_server():
     return server, f"http://127.0.0.1:{server.server_address[1]}/"
 
 
+def _counting_server():
+    """HTTP server that counts GET hits; /500 always returns 500."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            Handler.hits += 1
+            if self.path.startswith("/500"):
+                self.send_response(500)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *args):
+            pass
+
+    Handler.hits = 0
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}/", Handler
+
+
+def _patched_cache(monkeypatch, fake=None):
+    from common.http_cache import HTTPCache
+    from common import http as http_module
+
+    if fake is None:
+        # tests/common is a package (__init__.py): import the sibling test
+        # module through an explicit path insert, not package-relative.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from test_http_cache import FakeRedis
+
+        fake = FakeRedis()
+    cache = HTTPCache(redis_url="redis://localhost:6379/0")
+    cache._redis = fake
+    cache._disabled = False
+    monkeypatch.setattr(http_module, "get_http_cache", lambda: cache)
+    return cache
+
+
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
 def test_get_session_returns_configured_session():
     session = get_session()
@@ -123,6 +168,80 @@ def test_request_with_retry_allows_disabling_redirects():
 
 def test_urllib3_retry_availability():
     assert isinstance(_URLLIB3_RETRY_AVAILABLE, bool)
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_cache_hit_second_get_skips_server(monkeypatch):
+    server, url, handler = _counting_server()
+    _patched_cache(monkeypatch)
+    try:
+        first = request_with_retry("GET", url, timeout=5)
+        second = request_with_retry("GET", url, timeout=5)
+        assert first.status_code == 200
+        assert getattr(first, "from_cache", False) is False
+        assert second.status_code == 200
+        assert getattr(second, "from_cache", False) is True
+        assert handler.hits == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_cache_opt_out_hits_server_twice(monkeypatch):
+    server, url, handler = _counting_server()
+    _patched_cache(monkeypatch)
+    try:
+        request_with_retry("GET", url, timeout=5, cache=False)
+        request_with_retry("GET", url, timeout=5, cache=False)
+        assert handler.hits == 2
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_post_is_not_cached(monkeypatch):
+    server, url, handler = _counting_server()
+    cache = _patched_cache(monkeypatch)
+    try:
+        request_with_retry("POST", url, timeout=5, json={"a": 1})
+        request_with_retry("POST", url, timeout=5, json={"a": 1})
+        assert cache._redis.store == {}
+        assert handler.hits == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_error_response_is_not_cached(monkeypatch):
+    server, url, handler = _counting_server()
+    cache = _patched_cache(monkeypatch)
+    try:
+        first = request_with_retry("GET", url + "500", timeout=5, max_retries=0)
+        second = request_with_retry("GET", url + "500", timeout=5, max_retries=0)
+        assert first.status_code == 500 and second.status_code == 500
+        assert cache._redis.store == {}
+        assert handler.hits == 2  # el error no se cachea: refetch siempre
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_cache_fail_open_on_redis_error(monkeypatch):
+    server, url, handler = _counting_server()
+    cache = _patched_cache(monkeypatch)
+    cache._redis.fail_get = True
+    cache._redis.fail_set = True
+    try:
+        response = request_with_retry("GET", url, timeout=5)
+        assert response.status_code == 200
+        assert getattr(response, "from_cache", False) is False
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 if __name__ == "__main__":
