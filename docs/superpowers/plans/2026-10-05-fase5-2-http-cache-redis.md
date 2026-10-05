@@ -337,7 +337,7 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
-from common.llm_cache import CacheError, validate_redis_url
+from common.llm_cache import validate_redis_url
 from common.structured_logging import get_logger
 
 logger = get_logger(__name__, "http_cache")
@@ -507,7 +507,7 @@ def get_http_cache() -> HTTPCache:
     return _http_cache_instance
 ```
 
-Nota: `CacheError` se importa y se usa de forma implícita (la validación en `__init__` puede lanzarlo). Si el linter marca el import como sin uso, la validación lo usa: `validate_redis_url(url)` lanza `CacheError`; no elimines el import si algún test lo referencia desde este módulo.
+Nota: `validate_redis_url(url)` lanza `CacheError` internamente si la URL es inválida; `HTTPCache.__init__` no la captura — mismo contrato que `LLMCache`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -587,6 +587,9 @@ def _patched_cache(monkeypatch, fake=None):
     from common import http as http_module
 
     if fake is None:
+        # tests/common is a package (__init__.py): import the sibling test
+        # module through an explicit path insert, not package-relative.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from test_http_cache import FakeRedis
 
         fake = FakeRedis()
