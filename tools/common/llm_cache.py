@@ -22,6 +22,28 @@ class CacheError(Exception):
     pass
 
 
+ALLOWED_REDIS_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def validate_redis_url(url: str) -> str:
+    """Validate Redis URL to prevent SSRF attacks."""
+    try:
+        parsed = urlparse(url)
+
+        if parsed.scheme not in ("redis", "rediss"):
+            raise CacheError(f"Invalid Redis scheme: {parsed.scheme}")
+
+        hostname = parsed.hostname or "localhost"
+        if hostname not in ALLOWED_REDIS_HOSTS:
+            raise CacheError(
+                f"Redis host '{hostname}' not in allowed list: {ALLOWED_REDIS_HOSTS}"
+            )
+
+        return url
+    except Exception as e:
+        raise CacheError(f"Invalid Redis URL: {url}") from e
+
+
 class LLMCache:
     MAX_TTL = 604800  # 7 days
     MIN_TTL = 60  # 1 minute
@@ -42,21 +64,7 @@ class LLMCache:
 
     def _validate_redis_url(self, url: str) -> str:
         """Validate Redis URL to prevent SSRF attacks."""
-        try:
-            parsed = urlparse(url)
-
-            if parsed.scheme not in ("redis", "rediss"):
-                raise CacheError(f"Invalid Redis scheme: {parsed.scheme}")
-
-            hostname = parsed.hostname or "localhost"
-            if hostname not in self.ALLOWED_REDIS_HOSTS:
-                raise CacheError(
-                    f"Redis host '{hostname}' not in allowed list: {self.ALLOWED_REDIS_HOSTS}"
-                )
-
-            return url
-        except Exception as e:
-            raise CacheError(f"Invalid Redis URL: {url}") from e
+        return validate_redis_url(url)
 
     def _validate_ttl(self, ttl: int) -> int:
         """Validate TTL is within reasonable bounds."""
