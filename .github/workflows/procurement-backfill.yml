@@ -1,0 +1,58 @@
+name: Procurement monthly backfill Burgos 2025
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'tools/procurement/backfill.py'
+      - '.github/workflows/procurement-backfill.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backfill:
+    name: Backfill ${{ matrix.dataset }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        dataset: [placsp_minor, placsp_aggregated, placsp_profiles]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: procurement
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: procurement_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U procurement -d procurement_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PYTHONPATH: tools
+      PROCUREMENT_DATABASE_URL: postgresql://procurement:ci-only@localhost:5432/procurement_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install inspection dependencies
+        run: pip install lxml==6.1.1 openpyxl==3.1.5 psycopg2-binary==2.9.10
+      - name: Initialize disposable DB
+        run: python -m procurement init-db
+      - name: Import all months and report annual Burgos sample
+        run: |
+          set -o pipefail
+          python -m procurement.backfill "${{ matrix.dataset }}" 2025 --archive-dir "$RUNNER_TEMP/procurement-archives" --deadline 600 | tee backfill.ndjson
+      - name: Upload aggregate report only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procurement-backfill-${{ matrix.dataset }}
+          path: backfill.ndjson
+          if-no-files-found: warn
+          retention-days: 7

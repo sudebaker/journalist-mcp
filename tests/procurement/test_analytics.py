@@ -75,19 +75,22 @@ class AnalyticsPostgresTests(unittest.TestCase):
         tie=record(prefix+"e")
         tie2=record(prefix+"e",money="12")
         local=record(prefix+"local")
-        def batch(records,mode):
-            return ingest(conn,ds,"2024-06",uuid.uuid4().hex*2,100,"local:fixture",ds.package("2024-06"),mode,[("a.atom",i+1,r) for i,r in enumerate(records)])
+        def batch(records,mode,period="2024-06"):
+            return ingest(conn,ds,period,uuid.uuid4().hex*2,100,"local:fixture",ds.package(period),mode,[("a.atom",i+1,r) for i,r in enumerate(records)])
         try:
             migrate(conn)
-            batch([a,b,old,new,dead,withdrawal,tie,tie2],"official")
+            batch([a,b,old,dead,tie],"official")
+            batch([a,new,withdrawal,tie2],"official","2024-07")
             batch([local],"local_unverified")
-            result=run(conn,"concentration",shape("concentration",BASE))
+            scope={**BASE,"periods":["2024-06","2024-07"]}
+            result=run(conn,"concentration",shape("concentration",scope))
+            self.assertEqual(result["imported_periods"],["2024-06","2024-07"])
             self.assertEqual(result["eligible_award_observations"],2)
             self.assertEqual(result["metric"]["eligible_net_eur"],"100")
             self.assertEqual(result["exclusions"]["withdrawn_latest_source"],1)
             self.assertEqual(result["exclusions"]["ambiguous_or_undated_latest_source"],1)
             self.assertEqual(result["exclusions"]["latest_project_outside_scope"],1)
-            profile=run(conn,"supplier_profile",shape("supplier_profile",{**BASE,"supplier_scheme":"NIF","supplier_identifier":"B001"}))
+            profile=run(conn,"supplier_profile",shape("supplier_profile",{**scope,"supplier_scheme":"NIF","supplier_identifier":"B001"}))
             self.assertEqual(profile["eligible_award_observations"],1)
             self.assertEqual(profile["metric"]["net_eur"],"75")
         finally: conn.close()
