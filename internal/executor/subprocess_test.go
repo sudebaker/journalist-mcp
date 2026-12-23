@@ -158,3 +158,26 @@ func TestExecute_NotFound(t *testing.T) {
 		t.Error("expected error for nonexistent tool")
 	}
 }
+
+func TestValidateInputArgumentsTypeUnionAndEnum(t *testing.T) {
+	schema := map[string]interface{}{
+		"properties": map[string]interface{}{
+			"threshold_eur": map[string]interface{}{"type": []interface{}{"number", "string"}},
+			"dataset": map[string]interface{}{"type": "string", "enum": []interface{}{"placsp_minor"}},
+		},
+	}
+	for _, value := range []interface{}{float64(15000), "15000.25"} {
+		if err := validateInputArguments(schema, map[string]interface{}{"threshold_eur": value, "dataset": "placsp_minor"}); err != nil {
+			t.Fatalf("valid threshold rejected: %v", err)
+		}
+	}
+	for _, value := range []interface{}{true, nil, []interface{}{}, map[string]interface{}{}} {
+		if err := validateInputArguments(schema, map[string]interface{}{"threshold_eur": value}); err == nil {
+			t.Fatalf("invalid threshold accepted: %v", value)
+		}
+	}
+	err := validateInputArguments(schema, map[string]interface{}{"dataset": "invented"})
+	if err == nil || !strings.Contains(err.Error(), "placsp_minor") {
+		t.Fatalf("enum error must provide allowed values: %v", err)
+	}
+}

@@ -1,5 +1,5 @@
 name: procurement_search
-description: "Busca versiones de contratos importados por título literal, expediente o NUTS de ejecución; no descarga datos ni presume cobertura."
+description: "Busca versiones de contratos importados por título literal, expediente o NUTS de ejecución; no descarga datos ni presume cobertura. Requiere dataset, period y al menos un filtro (title, folder_id o execution_nuts)."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -9,6 +9,7 @@ input_schema:
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]
+      description: "Obligatorio: placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP). Usar el literal exacto; no traducir ni inventar valores."
     period:
       type: string
       description: "Periodo publicado exacto, YYYY o YYYY-MM; no se confunde con fecha de adjudicación."
@@ -27,5 +28,5 @@ input_schema:
       default: false
     title: {type: string}
     folder_id: {type: string}
-    execution_nuts: {type: string}
+    execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
   required: [dataset, period]

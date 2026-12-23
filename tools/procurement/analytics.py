@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation, localcontext
+import hashlib
 import json
 import os
 import re
@@ -37,7 +38,7 @@ def ident(party, scheme, value):
 def shape(tool,a):
     if not isinstance(a,dict): raise ValueError("arguments must be object")
     ds=string(a,"dataset",True,64)
-    if ds not in CONTRACT_DATASETS: raise ValueError("unknown dataset")
+    if ds not in CONTRACT_DATASETS: raise ValueError("unknown dataset; use "+", ".join(CONTRACT_DATASETS))
     periods=a.get("periods")
     if not isinstance(periods,list) or not 1<=len(periods)<=12 or any(not isinstance(p,str) for p in periods):
         raise ValueError("periods must contain 1-12 published archive periods")
@@ -66,9 +67,20 @@ def shape(tool,a):
     if tool=="split_detection":
         if ds!="placsp_minor" or q["buyer_scheme"] not in ("ID_OC_PLAT","ID_PLATAFORMA") or not q["buyer_identifier"]:
             raise ValueError("split indicator requires hosted minor dataset and exact buyer platform identifier")
-        threshold=amount(a.get("threshold_eur"))
-        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal string chosen by investigator")
-        q["threshold"]=threshold
+        raw=a.get("threshold_eur")
+        if isinstance(raw,(int,float)) and not isinstance(raw,bool):
+            # JSON numeric values may arrive via Go float64; use decimal text, not binary arithmetic.
+            try:
+                raw=format(Decimal(str(raw)),"f") if Decimal(str(raw)).is_finite() else None
+            except (InvalidOperation, ValueError):
+                raw=None
+        threshold=amount(raw)
+        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal number or string chosen by investigator")
+        # Equivalent numeric and string thresholds produce the same replay argument.
+        normalized=decimal_text(threshold)
+        if "." in normalized:
+            normalized=normalized.rstrip("0").rstrip(".")
+        q["threshold"]=Decimal(normalized)
         q["window_days"]=integer(a,"window_days",30,1,90)
     return q
 
@@ -89,7 +101,7 @@ def filters(q):
         args.append(json.dumps({"results":[{"winners":[{"identifiers":[{"scheme":q["supplier_scheme"],"value":q["supplier_identifier"]}]}]}]}))
     return " AND ".join(sub) or "TRUE",args
 
-def fetch(conn,q):
+def fetch(conn,q,*,with_manifest=False):
     cond,args=filters(q)
     # Scope exclusively to current parser, successful official archive occurrences.
     base="""SELECT r.source_id,r.content_sha256,r.source_updated_at,r.payload
@@ -107,16 +119,18 @@ def fetch(conn,q):
           ORDER BY source_id,content_sha256 LIMIT %s"""
     with conn:
         with conn.cursor() as cur:
-            cur.execute("SET TRANSACTION READ ONLY")
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             cur.execute("SET LOCAL statement_timeout = '12000ms'")
-            cur.execute("""SELECT DISTINCT period FROM procurement.batch
-                WHERE dataset_id=%s AND parser_version=%s AND period=ANY(%s) AND status='processed' AND acquisition_mode='official'""",params)
-            imported=sorted(r[0] for r in cur.fetchall())
+            cur.execute("""SELECT DISTINCT period,source_url,archive_sha256,archive_size FROM procurement.batch
+                WHERE dataset_id=%s AND parser_version=%s AND period=ANY(%s) AND status='processed' AND acquisition_mode='official'
+                ORDER BY period,source_url,archive_sha256,archive_size""",params)
+            packages=[dict(zip(("period","source_url","archive_sha256","archive_size"),r)) for r in cur.fetchall()]
+            imported=sorted({p["period"] for p in packages})
             cur.execute(sql,params+args+[CAP+1])
             rows=cur.fetchall()
     if len(rows)>CAP:
         raise ValueError("scope exceeds 10000 latest-version rows; narrow scope; no partial statistics")
-    return rows,imported
+    return (rows,imported,packages) if with_manifest else (rows,imported)
 
 def supplier(party):
     for scheme in ("NIF","CIF","VAT"):
@@ -269,8 +283,50 @@ def calculate(tool,awards,q):
     return {"threshold_eur":decimal_text(q["threshold"]),"window_days":q["window_days"],
             "candidate_windows":count,"windows_may_overlap":True,"signals":signals,"truncated":count>limit}
 
+def canonical_sha256(value):
+    """Versioned canonical JSON: UTF-8, sorted keys, compact, no NaN."""
+    return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,
+        separators=(",",":"),allow_nan=False).encode("utf-8")).hexdigest()
+
+def applied_filters(q):
+    # Public argument names, including absent filters and effective defaults.
+    result={k:q[k] for k in ("dataset","periods","cpv","contract_type",
+        "buyer_scheme","buyer_identifier","limit")}
+    result.update(execution_nuts=q["nuts"],award_from=q["award_from"].isoformat(),
+        award_to=q["award_to"].isoformat())
+    if "supplier_scheme" in q:
+        result.update(supplier_scheme=q["supplier_scheme"],supplier_identifier=q["supplier_identifier"])
+    if "threshold" in q:
+        result.update(threshold_eur=decimal_text(q["threshold"]),window_days=q["window_days"])
+    return result
+
+def analysis_reference(tool, result, rows, awards, packages):
+    # All selected latest versions (including exclusions), and all eligible awards, not just samples.
+    candidates=sorted([sid,sha] for sid,sha,_,_ in rows)
+    eligible=sorted((ref(a) for a in awards),key=lambda a:(a["source_id"],a["version_sha256"],a["result_index"]))
+    arguments={k:v for k,v in result["applied_filters"].items() if v is not None}
+    reference={
+        "schema_version":"procurement-analysis-reference-v1",
+        "method_version":"procurement-analytics-v1",
+        "parser_version":PARSER_VERSION,
+        "replay":{"tool":"procurement_"+tool,"arguments":arguments},
+        "official_archives":packages,
+        "candidate_versions_count":len(candidates),
+        "candidate_versions_sha256":canonical_sha256(candidates),
+        "eligible_observations_count":len(eligible),
+        "eligible_observations_sha256":canonical_sha256(eligible),
+        "result_sha256":canonical_sha256(result),
+        "covers":["/metric","/eligible_award_observations","/distinct_eligible_source_ids",
+                  "/latest_source_ids","/exclusions","/applied_filters","/coverage_status",
+                  "/analysis_status","/imported_periods","/missing_periods","/currency","/tax_basis","/note"],
+        "document_lookup":{"tool":"procurement_evidence","dataset":result["dataset"],
+                           "required_from_sample":["source_id","version_sha256"]},
+    }
+    reference["reference_id"]="sha256:"+canonical_sha256(reference)
+    return reference
+
 def run(conn,tool,q):
-    rows,imported=fetch(conn,q)
+    rows,imported,packages=fetch(conn,q,with_manifest=True)
     awards,omitted,n=observations(rows,q)
     if tool=="price_comparison":
         comparable=[a for a in awards if a["cpv"]==(q["cpv"],)]
@@ -279,12 +335,15 @@ def run(conn,tool,q):
     with localcontext() as ctx:
         ctx.prec=160
         metric=calculate(tool,awards,q)
-    return {"dataset":q["dataset"],"requested_periods":q["periods"],"imported_periods":imported,
+    result={"dataset":q["dataset"],"requested_periods":q["periods"],"imported_periods":imported,
         "missing_periods":sorted(set(q["periods"])-set(imported)),"coverage_status":"unknown","note":NOTE,
         "analysis_status":"no_imported_period" if not imported else "no_eligible_awards" if not awards else "observed_sample",
         "latest_source_ids":n,"eligible_award_observations":len(awards),"distinct_eligible_source_ids":len({a["source_id"] for a in awards}),
         "exclusions":omitted,"award_from":q["award_from"].isoformat(),"award_to":q["award_to"].isoformat(),
+        "applied_filters":applied_filters(q),"currency":"EUR","tax_basis":"excluded",
         "metric":metric}
+    result["analysis_reference"]=analysis_reference(tool,result,rows,awards,packages)
+    return result
 
 def main(tool):
     request_id="";conn=None

@@ -216,3 +216,51 @@ persist the database after job termination. A failed month does not stop the
 remaining imports. The operator CLI is used to persist real data on the intended
 server. A query timeout or scope cap yields a failed report, not a partial
 statistic. No individual suppliers, suspicion signals or raw archives are uploaded.
+
+### Structured analytical references (v1)
+
+All five analytical tools preserve their existing response fields and add
+`applied_filters` (effective public argument names, explicit null for absent
+optional filters and defaults), `currency: EUR`, `tax_basis: excluded`, and
+`analysis_reference`. Never infer the geography from the dataset name; use
+`applied_filters.execution_nuts`. A null NUTS is not proof of national coverage.
+
+The reference contains:
+
+- `reference_id`: SHA-256 of the entire reference object, excluding this ID;
+  cite this identifier for aggregate claims, together with the actual filters.
+- `replay`: exact tool and normalized arguments (omits absent optional filters).
+- `official_archives`: **all** successfully processed official archives for the
+  requested periods and current parser, including URL, period, SHA-256 and size.
+  The manifest and selected rows are read in one repeatable-read, read-only snapshot.
+- `candidate_versions_sha256`: hash of all selected latest candidate
+  [source_id, version_sha256] pairs, including excluded candidates.
+- `eligible_observations_sha256`: hash of the complete eligible award reference
+  list, after exclusions, not only the displayed sample. Lists are sorted by
+  source_id, version_sha256, result_index; each object is the existing evidence
+  tuple with lot_id, award_date and net_eur. For split screening, these are the
+  pre-screen eligible observations, not the set of flagged windows.
+- `result_sha256`: hash of the response excluding analysis_reference.
+- `covers`: JSON Pointer paths covered by this aggregate reference (including
+  descendants); sample document references remain in their existing metric fields.
+- `document_lookup`: call procurement_evidence with the stated dataset and
+  the sample's exact source_id and version_sha256 to obtain archive/member/ordinal.
+  An Atom source ID is not necessarily a navigable contract URL.
+
+Canonical hashes use Python JSON encoding with UTF-8, no ASCII escaping, sorted
+keys, compact separators and no non-finite numbers. The schema and calculation
+method have explicit version identifiers. These are integrity/replay identifiers,
+not digital signatures or permanent server-side handles. Save the structured
+response and its manifest, not just the ID. Replaying against a changed archive
+set can change the reference; compare the manifest and hashes or restore the
+same archived inputs. No database migration or write permission is needed.
+
+An empty sample or insufficient sample still has a reference; it does not prove
+absence of contracts or anomalies. A reference verifies provenance, not factual
+accuracy or legal misconduct. Clients must still preserve and validate citations
+during report generation; Journalist-MCP cannot force an external LLM to cite.
+
+`threshold_eur` accepts a positive JSON number or decimal string; strings
+remain supported and preferred when exact decimal precision beyond JSON/Go
+floating-point representation matters. Equivalent decimal thresholds are
+normalized. Dataset values are explicitly described and invalid values rejected.

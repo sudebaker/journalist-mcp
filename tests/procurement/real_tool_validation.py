@@ -86,6 +86,30 @@ def verified(refs, manifest):
     return checked
 
 
+def verify_reference(tool, args, result, manifest):
+    reference = result["analysis_reference"]
+    scope = analytics.applied_filters(analytics.shape(tool, args))
+    if result["applied_filters"] != scope:
+        raise RuntimeError("analytical scope mismatch")
+    if reference["replay"] != {"tool": "procurement_" + tool,
+                               "arguments": {k: v for k, v in scope.items() if v is not None}}:
+        raise RuntimeError("reference replay mismatch")
+    packages = {(p["period"], p["archive_sha256"]) for p in reference["official_archives"]}
+    if packages != set(manifest.items()):
+        raise RuntimeError("reference archive manifest mismatch")
+    if reference["result_sha256"] != analytics.canonical_sha256(
+            {k: v for k, v in result.items() if k != "analysis_reference"}):
+        raise RuntimeError("reference result hash mismatch")
+    if reference["reference_id"] != "sha256:" + analytics.canonical_sha256(
+            {k: v for k, v in reference.items() if k != "reference_id"}):
+        raise RuntimeError("reference identifier mismatch")
+    if reference["eligible_observations_count"] != result["eligible_award_observations"]:
+        raise RuntimeError("reference observation count mismatch")
+    if not all(re.fullmatch(r"[a-f0-9]{64}", reference[k])
+               for k in ("candidate_versions_sha256", "eligible_observations_sha256")):
+        raise RuntimeError("invalid population hash")
+
+
 def compact(tool, result, duration, manifest):
     if result["imported_periods"] != BASE["periods"] or result["missing_periods"]:
         raise RuntimeError("missing annual coverage")
@@ -147,6 +171,7 @@ def main():
         }
         for tool, scope in scopes.items():
             result, _ = call(tool, {**BASE, **scope})
+            verify_reference(tool, {**BASE, **scope}, result, manifest)
             if result["analysis_status"] != "no_imported_period":
                 raise RuntimeError("unexpected preflight status")
         emit({"event": "preflight_passed", "tools_executed": len(scopes), "dedicated_read_only_role": True})
@@ -166,7 +191,9 @@ def main():
             continue
         try:
             result, duration = call(tool, {**BASE, **scope})
+            verify_reference(tool, {**BASE, **scope}, result, manifest)
             report = compact(tool, result, duration, manifest)
+            report["structured_reference_verified"] = True
             if tool == "price_comparison":
                 report["comparison_scope"] = scope
             if tool == "supplier_profile":

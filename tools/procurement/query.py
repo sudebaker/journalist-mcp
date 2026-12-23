@@ -28,7 +28,7 @@ def shape(tool,a):
         raise ValueError("arguments must be object")
     ds=string(a,"dataset",required=True,maxlen=64)
     if ds not in (DATASETS if tool=="coverage" else CONTRACT_DATASETS):
-        raise ValueError("unknown dataset")
+        raise ValueError("unknown dataset; use "+", ".join(DATASETS if tool=="coverage" else CONTRACT_DATASETS))
     period=string(a,"period",required=tool in ("coverage","search","party"),maxlen=8)
     if period:
         DATASETS[ds].package(period)
@@ -150,7 +150,13 @@ def query(conn,tool,q):
             break
         total+=size
         bounded.append(row)
+    applied={("execution_nuts" if k=="nuts" else k):v for k,v in q.items()}
+    if tool=="coverage":
+        # Coverage deliberately reports failed and local batches, regardless of the flag.
+        applied.pop("include_local_unverified")
+        applied["acquisition_modes"]="all"
     return {"dataset":q["dataset"],"period":q["period"],"parser_version":PARSER_VERSION,
+            "applied_filters":applied,
             "coverage_status":"unknown","note":NOTE,"rows":bounded,"count":len(bounded),
             "has_more":more,"next_offset":q["offset"]+len(bounded) if more else None}
 

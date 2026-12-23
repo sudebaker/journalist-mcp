@@ -1,11 +1,12 @@
 import os
 import unittest
+from unittest.mock import patch
 from copy import deepcopy
 from datetime import date
 from decimal import Decimal
 import uuid
 from test_acquisition import DATASETS
-from procurement.analytics import shape, observations, calculate, run
+from procurement.analytics import shape, observations, calculate, run, canonical_sha256
 from procurement.storage import ingest, migrate
 
 def record(sid="fixture",supplier="B001",money="100.00",date_="2024-06-01",updated="2024-06-02T00:00:00Z"):
@@ -58,6 +59,70 @@ class AnalyticsTests(unittest.TestCase):
             with self.assertRaises(ValueError): shape("concentration",args)
         with self.assertRaises(ValueError): shape("split_detection",{**BASE,"buyer_scheme":"NIF","buyer_identifier":"Q1","threshold_eur":"60"})
 
+class ReferenceTests(unittest.TestCase):
+    def setUp(self):
+        self.rows=[row(record(str(i),money=str(i*10))) for i in range(1,6)]
+        self.packages=[{"period":"2024-06","source_url":DATASETS["placsp_minor"].package("2024-06"),
+                        "archive_sha256":"a"*64,"archive_size":100}]
+    def execute(self,tool,**args):
+        with patch("procurement.analytics.fetch",return_value=(self.rows,["2024-06"],self.packages)) as fetch:
+            result=run(None,tool,shape(tool,{**BASE,**args}))
+            self.assertTrue(fetch.call_args.kwargs["with_manifest"])
+        return result
+    def test_all_analytics_echo_filters_and_reference(self):
+        cases={"concentration":{},"anomalies":{},
+               "supplier_profile":{"supplier_scheme":"NIF","supplier_identifier":"B001"},
+               "price_comparison":{"cpv":"12345678","contract_type":"2"},
+               "split_detection":{"buyer_scheme":"ID_PLATAFORMA","buyer_identifier":"buyer1","threshold_eur":15000}}
+        for tool,args in cases.items():
+            with self.subTest(tool=tool):
+                result=self.execute(tool,**args)
+                reference=result["analysis_reference"]
+                self.assertEqual(result["applied_filters"]["execution_nuts"],"ES412")
+                self.assertEqual(result["applied_filters"]["limit"],20)
+                self.assertEqual(result["currency"],"EUR")
+                self.assertEqual(reference["official_archives"],self.packages)
+                self.assertEqual(reference["eligible_observations_count"],5)
+                self.assertEqual(reference["replay"]["tool"],"procurement_"+tool)
+                self.assertEqual(reference["replay"]["arguments"]["execution_nuts"],"ES412")
+                self.assertIn("/metric",reference["covers"])
+                self.assertEqual(reference["result_sha256"],canonical_sha256({k:v for k,v in result.items() if k!="analysis_reference"}))
+                self.assertEqual(reference["reference_id"],"sha256:"+canonical_sha256({k:v for k,v in reference.items() if k!="reference_id"}))
+                self.assertEqual(reference,self.execute(tool,**args)["analysis_reference"])
+    def test_sample_limit_does_not_change_population_digest(self):
+        a=self.execute("concentration",limit=1)["analysis_reference"]
+        b=self.execute("concentration",limit=5)["analysis_reference"]
+        self.assertEqual(a["eligible_observations_sha256"],b["eligible_observations_sha256"])
+        self.assertNotEqual(a["reference_id"],b["reference_id"])
+        self.packages[0]["archive_sha256"]="b"*64
+        c=self.execute("concentration",limit=5)["analysis_reference"]
+        self.assertNotEqual(b["reference_id"],c["reference_id"])
+    def test_empty_and_insufficient_sample_have_references(self):
+        self.rows=self.rows[:4]
+        result=self.execute("price_comparison",cpv="12345678",contract_type="2")
+        self.assertEqual(result["metric"]["status"],"insufficient_sample")
+        self.assertEqual(result["analysis_reference"]["eligible_observations_count"],4)
+        self.rows=[]
+        result=self.execute("anomalies")
+        self.assertEqual(result["analysis_status"],"no_eligible_awards")
+        self.assertEqual(result["analysis_reference"]["eligible_observations_sha256"],canonical_sha256([]))
+    def test_excluded_candidate_changes_candidate_digest_only(self):
+        a=self.execute("concentration")["analysis_reference"]
+        excluded=record("excluded",date_="2024-05-01")
+        self.rows.append(row(excluded))
+        b=self.execute("concentration")["analysis_reference"]
+        self.assertNotEqual(a["candidate_versions_sha256"],b["candidate_versions_sha256"])
+        self.assertEqual(a["eligible_observations_sha256"],b["eligible_observations_sha256"])
+    def test_threshold_forms_and_rejections(self):
+        args={"buyer_scheme":"ID_PLATAFORMA","buyer_identifier":"buyer1"}
+        for value in (15000,15000.0,"15000.00"):
+            result=self.execute("split_detection",threshold_eur=value,**args)
+            self.assertEqual(result["applied_filters"]["threshold_eur"],"15000")
+        self.assertEqual(self.execute("split_detection",threshold_eur=15000.25,**args)["applied_filters"]["threshold_eur"],"15000.25")
+        for value in (True,None,0,-1,float("nan"),float("inf"),"1e5","bad",[],{}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                shape("split_detection",{**BASE,**args,"threshold_eur":value})
+
 @unittest.skipUnless(os.getenv("PROCUREMENT_TEST_DATABASE_URL"),"requires disposable PostgreSQL test DB")
 class AnalyticsPostgresTests(unittest.TestCase):
     def test_real_sql_latest_before_filter_and_official_scope(self):
@@ -87,6 +152,11 @@ class AnalyticsPostgresTests(unittest.TestCase):
             self.assertEqual(result["imported_periods"],["2024-06","2024-07"])
             self.assertEqual(result["eligible_award_observations"],2)
             self.assertEqual(result["metric"]["eligible_net_eur"],"100")
+            reference=result["analysis_reference"]
+            self.assertEqual([p["period"] for p in reference["official_archives"]],["2024-06","2024-07"])
+            self.assertEqual(reference["eligible_observations_count"],2)
+            self.assertEqual(reference["candidate_versions_count"],6)
+            self.assertEqual(reference["replay"]["arguments"]["execution_nuts"],"ES412")
             self.assertEqual(result["exclusions"]["withdrawn_latest_source"],1)
             self.assertEqual(result["exclusions"]["ambiguous_or_undated_latest_source"],1)
             self.assertEqual(result["exclusions"]["latest_project_outside_scope"],1)

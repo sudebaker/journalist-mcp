@@ -9,6 +9,7 @@ input_schema:
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor, placsp_buyers]
+      description: "Obligatorio: placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP), placsp_buyers (órganos de contratación, periodo snapshot). Usar el literal exacto; no traducir ni inventar valores."
     period:
       type: string
       description: "Periodo publicado exacto, YYYY, YYYY-MM o snapshot; no se confunde con fecha de adjudicación."
