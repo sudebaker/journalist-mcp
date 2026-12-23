@@ -99,10 +99,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dataset", choices=DATASETS)
     p.add_argument("--file", type=Path)
+    p.add_argument("--period", choices=["2025", *[f"2025-{m:02}" for m in range(1,13)]], default="2025")
     p.add_argument("--deadline", type=int, default=180)
     args = p.parse_args(argv)
     dataset = DATASETS[args.dataset]
-    period = "snapshot" if dataset.kind == "xlsx" else "2025"
+    period = "snapshot" if dataset.kind == "xlsx" else args.period
     output = {"dataset": dataset.key, "period": period, "source_url": dataset.package(period),
               "coverage": "unknown", "acquisition_mode": "local_unverified" if args.file else "official"}
     try:

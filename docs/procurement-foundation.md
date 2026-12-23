@@ -80,6 +80,10 @@ Run `PYTHONPATH=tools python -m procurement.pilot placsp_profiles` (or
 `placsp_aggregated`, `placsp_minor`, `placsp_buyers`). For a supplied official
 archive add `--file path`; local provenance remains unverified. The pilot workflow
 runs all four sources independently and saves aggregate JSON, not original records.
+PR runs inspect January 2025 for a bounded field sample; use `--period 2025`
+(default) for an annual archive, or `--period 2025-01` for a monthly archive.
+The initial annual run (51377806337) downloaded the buyers snapshot (23,577
+nonempty rows) but timed out on all three contract ZIPs; no coverage inferred.
 It uses annual archives of updates, not a census of contracts awarded in 2025.
 For geography it reports separate, overlapping signals: execution NUTS ES412,
 exact province name, buyer address NUTS/name, and candidate buyer postal code

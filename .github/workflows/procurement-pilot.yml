@@ -6,6 +6,12 @@ on:
       - 'tools/procurement/pilot.py'
       - '.github/workflows/procurement-pilot.yml'
   workflow_dispatch:
+    inputs:
+      period:
+        description: "2025 or published month YYYY-MM"
+        default: "2025"
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -27,9 +33,10 @@ jobs:
       - name: Inspect published package (no production access)
         env:
           PYTHONPATH: tools
+          PILOT_PERIOD: ${{ inputs.period || '2025-01' }}
         run: |
           set -o pipefail
-          python -m procurement.pilot "${{ matrix.dataset }}" --deadline 180 | tee pilot.json
+          python -m procurement.pilot "${{ matrix.dataset }}" --period "$PILOT_PERIOD" --deadline 180 | tee pilot.json
       - name: Upload aggregate report only
         if: always()
         uses: actions/upload-artifact@v4
