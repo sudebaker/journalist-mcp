@@ -21,6 +21,7 @@ from common.structured_logging import get_logger
 logger = get_logger(__name__, "pscp_fetch")
 
 from common.http import request_with_retry, REQUESTS_AVAILABLE
+from procurement.catalog import DATASETS
 
 # Atom / UBL namespaces used by contrataciondelestado.es feeds.
 NS = {
@@ -32,16 +33,8 @@ NS = {
 }
 
 FEEDS: dict[str, str] = {
-    # Licitaciones completas publicadas en perfiles de contratantes.
-    "licitaciones": (
-        "https://contrataciondelestado.es/sindicacion/sindicacion_643/"
-        "licitacionesPerfilesContratanteCompleto3.atom"
-    ),
-    # Plataformas agregadas — contratos menores excluidos.
-    "menores": (
-        "https://contrataciondelestado.es/sindicacion/sindicacion_1143/"
-        "PlataformasAgregadasSinMenores.atom"
-    ),
+    "licitaciones": DATASETS["placsp_profiles"].feed,
+    "menores": DATASETS["placsp_minor"].feed,
 }
 
 DEFAULT_LIMIT = 25
@@ -215,7 +208,7 @@ def main() -> None:
                 "error": {"code": "FETCH_FAILED", "message": error},
             })
             return
-        title = "Licitaciones PSCP" if feed_type == "licitaciones" else "Contratos menores (plataformas agregadas) PSCP"
+        title = "Licitaciones PSCP" if feed_type == "licitaciones" else "Contratos menores (perfiles de contratante) PSCP"
         lines = [f"**{title} — {len(results)} resultados**\n"]
         for i, r in enumerate(results, 1):
             organo = r["organo"]["name"] or "(órgano desconocido)"

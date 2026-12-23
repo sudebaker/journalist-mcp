@@ -1,0 +1,181 @@
+# Public procurement – acquisition foundation (phase A)
+
+Optional operator-side package import. No changes to the MCP protocol, no automatic
+network calls at startup, and no new MCP tools exposed to Aristeo. Existing PSCP
+feed selection now uses the official catalogue, including the dedicated minor-contract feed.
+
+## Sources
+
+| Dataset | Official channel | Format |
+| --- | --- | --- |
+| placsp_profiles | PLACSP 643 | CODICE/Atom ZIP |
+| placsp_aggregated | PLACSP 1044 | CODICE/Atom ZIP |
+| placsp_minor | PLACSP 1143 | CODICE/Atom ZIP |
+| placsp_buyers | PLACSP buyer catalogue | XLSX snapshot |
+
+Run the following from the repository root with Python 3.12 and
+`deployments/requirements.txt` installed:
+
+```sh
+export PYTHONPATH=tools
+python -m procurement plan placsp_profiles 2025
+python -m procurement plan placsp_minor 2025-01
+python -m procurement inspect placsp_profiles 2025-01 --file ./package.zip
+python -m procurement inspect placsp_buyers snapshot --download
+```
+
+Planning does not access the network. A supplied file is always marked
+`local_unverified`; a download uses only the fixed official URL, rejects redirects
+and has explicit byte/time limits. ZIP members must be safe and bounded;
+no files are extracted. XLSX rows are retained unmapped, not treated as verified
+buyer identities. Download deadlines are checked between reads, with socket
+timeouts. A failed download is not proof of no contracts.
+
+## Optional storage
+
+Provision a separate PostgreSQL database or dedicated writer role, with permissions
+to install the procurement schema initially; do not reuse administrator credentials.
+Configure `PROCUREMENT_DATABASE_URL` outside the repository. Explicitly initialize:
+
+```sh
+python -m procurement init-db
+python -m procurement ingest placsp_profiles 2025-01 --download --archive-dir /srv/procurement/archive
+```
+
+Use a dedicated trusted archive directory; the original package is stored by SHA-256,
+with existing objects checked before reuse. Alternatively specify `--bucket` for
+a pre-provisioned dedicated RustFS bucket and configure
+`PROCUREMENT_RUSTFS_ENDPOINT`, `PROCUREMENT_RUSTFS_ACCESS_KEY_ID`,
+`PROCUREMENT_RUSTFS_SECRET_ACCESS_KEY`. HTTPS defaults for host:port;
+HTTP is only for an explicitly trusted development network. The RustFS path verifies
+size and SHA metadata, not a full readback; use restricted write permissions and
+server-side retention/versioning where appropriate.
+
+Each package is imported transactionally. Exact repeated imports are idempotent.
+Different versions and repeated occurrences are preserved, with package digest,
+member and ordinal as evidence references. Amounts are decimal strings with original
+currency and tax semantics. Missing amounts and tender counts stay unknown; buyers,
+winning parties and awards are separate observations. Cross-source matching, current
+version selection and identity resolution are intentionally not inferred.
+
+## Validation and remaining work
+
+```sh
+python -m unittest discover -s tests/procurement -v
+```
+
+PostgreSQL integration runs against a disposable service in CI; locally it is skipped
+unless `PROCUREMENT_TEST_DATABASE_URL` explicitly names a test database.
+
+A processed package does not prove complete publication coverage. No nationwide
+backfill, recurring sync, cross-source deduplication, real workbook mapping, or
+Burgos 2025 coverage has been validated yet. Next: pilot with official monthly
+archives, characterize missing/changed records, validate against published originals,
+then design read-only coverage/search/contract/party/evidence tools. Existing live
+search parsers are not replaced in this phase.
+
+## Burgos 2025 read-only pilot
+
+Run `PYTHONPATH=tools python -m procurement.pilot placsp_profiles` (or
+`placsp_aggregated`, `placsp_minor`, `placsp_buyers`). For a supplied official
+archive add `--file path`; local provenance remains unverified. The pilot workflow
+runs all four sources independently and saves aggregate JSON, not original records.
+PR runs inspect January 2025 for a bounded field sample; use `--period 2025`
+(default) for an annual archive, or `--period 2025-01` for a monthly archive.
+The initial annual run (51377806337) downloaded the buyers snapshot (23,577
+nonempty rows) but timed out on all three contract ZIPs; no coverage inferred.
+It uses annual archives of updates, not a census of contracts awarded in 2025.
+For geography it reports separate, overlapping signals: execution NUTS ES412,
+exact province name, buyer address NUTS/name, and candidate buyer postal code
+09xxx. No title or supplier address inference. Distinct IDs and versions are
+per dataset; they are not cross-source contract counts. The current workbook
+snapshot is not historical evidence. The report compares raw execution NUTS
+against the normalizer, and measures identifier, award-date, amount and source
+link presence on distinct candidate versions; these are not corruption indicators.
+
+## Pilot hardening (parser v3)
+
+- Bounded acquisition retries transient socket/HTTP failures up to three attempts
+  with backoff, numeric Retry-After, Content-Length and size checks, no redirect,
+  and a shared deadline. Partial files are discarded, not concatenated. For
+  long downloads use monthly packages and `--deadline`; unavailable is not empty.
+- Atom withdrawals (RFC 6721) are preserved as record_kind=withdrawal with raw
+  reference/time, never as new contracts or physical deletions. The v3 ordinal
+  is the position among entries and withdrawal events. Unknown feed tags are
+  quantified by the pilot. Latest-state reconciliation remains a later phase.
+- Buyer workbook is mapped by recognized header aliases, not column position.
+  Raw rows remain available; unknown layout is explicitly unverified. ID_OC_PLAT
+  matching is restricted to hosted and minor sources; aggregated identities
+  cannot use that identifier globally. DIR3 unique concordance is allowed;
+  NIF-only/name-only matching is deliberately not automatic. A current snapshot
+  supplies candidate geography, not historical proof.
+- Location signals distinguish execution, contracting authority, current
+  catalogue and postal candidates. The pilot reports NUTS codes and XML tag
+  counts without outputting personal contact details.
+- Initial January 2025 pilot: aggregated file parsed 18,638 entries; 35,494
+  unclassified XML children and no Burgos matches with the original filter.
+  Profiles/minors timed out, so no complete 2025 coverage is inferred.
+
+## Stage B: query tools (optional, read-only)
+
+Activate the separate toolset with `MCP_TOOLSET=osint-es,procurement` and configure
+`PROCUREMENT_READ_DATABASE_URL` using a dedicated read-only PostgreSQL role.
+Do not pass the writer DSN to the MCP server. Grant only USAGE on schema
+procurement and SELECT on its tables to that reader (provision manually).
+Tools require imported packages; they never download or change databases.
+`procurement_coverage` reports batch observations including local/unverified
+and failed batches, never completeness; absence of a batch may also mean a
+download failed before checksum creation. `procurement_search` filters by
+dataset and archive period plus literal title, folder ID and/or execution NUTS.
+`procurement_contract` shows version history and withdrawals by exact Atom ID.
+`procurement_party` matches published scheme and identifier (buyer/winner),
+without identity inference. `procurement_evidence` returns the archive digest,
+source URL, member and event ordinal for an exact version. All query results
+default to official processed packages and current parser version, return
+bounded pages, and explicitly mark unknown coverage; local imports are opt-in.
+Archive period means publication/update package, not award date.
+
+The January minor pilot (run 51381564722) parsed 48,163 entries and 152 withdrawals.
+215 Burgos candidates (214 exact execution NUTS ES412), all with buyer/winner
+identifiers, award amounts and source links; 71 had an award date in 2025.
+This is not a census of contracts awarded in Burgos during 2025. Hosted profiles
+timed out even at 420 seconds. The next PR pilot attempts February 2025 for
+hosted profiles with a 900-second budget and explicit transfer progress on
+failure; the other sources retain January. Historical coverage remains unknown.
+
+## Stage C: conservative analytical tools
+
+The opt-in procurement toolset also includes five deterministic, read-only
+analytic tools with a required single dataset, 1–12 exact archive periods and
+an explicit award-date interval. Annual/month overlap in the same year is rejected.
+All results report imported/missing periods and unknown publication completeness.
+For selected source IDs, choose the latest observed version in the selected
+published packages *before* applying filters; exclude undated/tied conflicting
+versions and latest withdrawals. Never infer current state beyond those packages.
+Do not aggregate across sources or map suppliers by names; only exact published
+NIF/CIF/VAT identifiers. Single-winner, unambiguous single-award/lot observations
+with exact nonnegative EUR tax-exclusive awards and valid award dates only.
+Exclusions are counted, but count units may be sources or result observations
+as indicated by their keys. Lot metadata comes from that lot, not whole-project
+budget or geography. No currency conversion. Broad scopes over 10,000 latest
+rows fail without partial metrics.
+
+* procurement_supplier_profile: exact identifier history, attributable net totals,
+  and bounded version/lot/result references.
+* procurement_concentration: shares and HHI (0–10,000) only across eligible
+  observed award amounts, not the underlying market or a measure of corruption.
+* procurement_split_detection: hosted minor channel only, exact buyer platform
+  identifier, same supplier, single exact CPV and contract type. At least two
+  distinct sources with a single unambiguous non-lot award each below a user-set
+  decimal threshold in a rolling time window; aggregate reaches threshold.
+  Windows may overlap. No automatic statutory limit or legal conclusion.
+* procurement_price_comparison: same exact execution NUTS, single exact CPV and
+  type, at least five distinct source IDs. Quartiles compare total awarded
+  amounts, not unit prices or overruns; scope, quantities and quality may differ.
+* procurement_anomalies: explicitly reported one tender (not zero/unknown) and
+  award above a uniquely comparable reported net budget for the same project/lot.
+  Reports availability denominators and evidence references, not risk scores.
+
+The original February hosted profile request failed after three URL errors before
+receiving bytes (run 51386587997). January minor import and query integration
+passed (48,315 events, 214 exact ES412 versions); hosted profiles remain unverified.

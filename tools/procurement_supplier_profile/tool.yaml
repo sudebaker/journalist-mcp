@@ -1,0 +1,28 @@
+name: procurement_supplier_profile
+description: "Historial de adjudicaciones observadas por identificador fiscal exacto de proveedor; importe neto EUR atribuible y muestras de evidencia. No afirma cobertura completa."
+command: python3
+args: [main.py]
+timeout: 30s
+input_schema:
+  type: object
+  properties:
+    dataset:
+      type: string
+      enum: [placsp_profiles, placsp_aggregated, placsp_minor]
+    periods:
+      type: array
+      items: {type: string}
+      minItems: 1
+      maxItems: 12
+      description: "Periodos de archivos importados YYYY o YYYY-MM; no son fechas de adjudicación."
+    award_from: {type: string, description: "Fecha inicial de adjudicación YYYY-MM-DD"}
+    award_to: {type: string, description: "Fecha final de adjudicación YYYY-MM-DD"}
+    execution_nuts: {type: string}
+    cpv: {type: string}
+    contract_type: {type: string}
+    buyer_scheme: {type: string}
+    buyer_identifier: {type: string}
+    limit: {type: integer, minimum: 1, maximum: 50, default: 20}
+    supplier_scheme: {type: string, enum: [NIF, CIF, VAT]}
+    supplier_identifier: {type: string}
+  required: [dataset, periods, award_from, award_to, supplier_scheme, supplier_identifier]

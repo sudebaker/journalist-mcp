@@ -1,0 +1,89 @@
+"""Explicit, transactional DB import and optional restricted RustFS archive."""
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+from . import PARSER_VERSION
+
+def connect():
+    import psycopg2
+    dsn = os.environ.get("PROCUREMENT_DATABASE_URL")
+    if not dsn:
+        raise ValueError("PROCUREMENT_DATABASE_URL required; use a dedicated writer role")
+    return psycopg2.connect(dsn, connect_timeout=10)
+
+def migrate(conn):
+    with conn:
+        with conn.cursor() as cur:
+            cur.execute(Path(__file__).with_name("schema.sql").read_text())
+
+def archive_rustfs(path, sha, size, bucket):
+    from minio import Minio
+    from minio.error import S3Error
+    endpoint = os.environ["PROCUREMENT_RUSTFS_ENDPOINT"]
+    parsed = urlsplit(endpoint if "://" in endpoint else "https://" + endpoint)
+    if parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.path not in ("", "/") or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("invalid RustFS endpoint")
+    # Explicit HTTP permitted for isolated development deployments only.
+    client = Minio(parsed.netloc, access_key=os.environ["PROCUREMENT_RUSTFS_ACCESS_KEY_ID"],
+                   secret_key=os.environ["PROCUREMENT_RUSTFS_SECRET_ACCESS_KEY"],
+                   secure=parsed.scheme == "https")
+    key = f"sha256/{sha}"
+    try:
+        info = client.stat_object(bucket, key)
+    except S3Error as exc:
+        if exc.code not in ("NoSuchKey", "NotFound"):
+            raise
+        client.fput_object(bucket, key, str(path), metadata={"sha256": sha})
+        info = client.stat_object(bucket, key)
+    metadata = {k.lower(): v for k, v in (info.metadata or {}).items()}
+    if info.size != size or metadata.get("x-amz-meta-sha256") != sha:
+        raise ValueError("archived object metadata mismatch")
+    return f"s3://{bucket}/{key}"
+
+def ingest(conn, dataset, period, sha, size, locator, url, mode, records):
+    """Atomic per package. A failed parse rolls back records AND coverage success."""
+    with conn:
+        with conn.cursor() as cur:
+            cur.execute("""INSERT INTO procurement.dataset VALUES (%s,%s,%s,%s)
+                        ON CONFLICT(dataset_id) DO NOTHING""",
+                        (dataset.key, dataset.kind, dataset.documentation, dataset.earliest))
+            cur.execute("""INSERT INTO procurement.batch
+                (dataset_id,period,source_url,archive_sha256,archive_size,archive_locator,parser_version,acquisition_mode,status)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'processing')
+                ON CONFLICT(dataset_id,period,archive_sha256,parser_version,acquisition_mode) DO NOTHING""",
+                (dataset.key, period, url, sha, size, locator, PARSER_VERSION, mode))
+            cur.execute("""SELECT batch_id,status,rows_seen,rows_warned FROM procurement.batch
+              WHERE dataset_id=%s AND period=%s AND archive_sha256=%s AND parser_version=%s AND acquisition_mode=%s FOR UPDATE""",
+                        (dataset.key, period, sha, PARSER_VERSION, mode))
+            batch_id, status, seen, warned = cur.fetchone()
+            if status == "processed":
+                return {"batch_id": batch_id, "status": "already_processed", "rows_seen": seen, "rows_warned": warned}
+            seen = warned = 0
+            for member, position, record in records:
+                cur.execute("""INSERT INTO procurement.record_version
+                    (dataset_id,source_id,content_sha256,parser_version,source_updated_at,folder_id,status_code,payload)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
+                    (dataset.key, record["source_id"], record["version_sha256"], PARSER_VERSION,
+                     record.get("updated"), record.get("folder_id"), record.get("status"), json.dumps(record, ensure_ascii=False)))
+                cur.execute("""INSERT INTO procurement.occurrence VALUES (%s,%s,%s,%s,%s,%s,%s)
+                            ON CONFLICT DO NOTHING""",
+                            (batch_id, member, position, dataset.key, record["source_id"], record["version_sha256"], PARSER_VERSION))
+                seen += 1
+                warned += bool(record["warnings"])
+            cur.execute("""UPDATE procurement.batch SET status='processed',error_kind=NULL,rows_seen=%s,rows_warned=%s
+                        WHERE batch_id=%s""", (seen, warned, batch_id))
+            return {"batch_id": batch_id, "status": "processed", "rows_seen": seen, "rows_warned": warned}
+
+def record_failure(conn, dataset, period, sha, size, locator, url, mode, kind):
+    with conn:
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO procurement.dataset VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                        (dataset.key, dataset.kind, dataset.documentation, dataset.earliest))
+            cur.execute("""INSERT INTO procurement.batch
+                (dataset_id,period,source_url,archive_sha256,archive_size,archive_locator,parser_version,acquisition_mode,status,error_kind)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'failed',%s)
+                ON CONFLICT(dataset_id,period,archive_sha256,parser_version,acquisition_mode)
+                DO UPDATE SET status='failed',error_kind=EXCLUDED.error_kind
+                WHERE procurement.batch.status <> 'processed'""",
+                (dataset.key, period, url, sha, size, locator, PARSER_VERSION, mode, kind))

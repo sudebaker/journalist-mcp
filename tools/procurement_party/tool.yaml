@@ -1,0 +1,34 @@
+name: procurement_party
+description: "Busca observaciones por identificador exacto publicado de comprador o adjudicatario; no fusiona entidades."
+command: python3
+args: [main.py]
+timeout: 20s
+input_schema:
+  type: object
+  properties:
+    dataset:
+      type: string
+      enum: [placsp_profiles, placsp_aggregated, placsp_minor]
+    period:
+      type: string
+      description: "Periodo publicado exacto, YYYY o YYYY-MM; no se confunde con fecha de adjudicación."
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 50
+      default: 20
+    offset:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      default: 0
+    include_local_unverified:
+      type: boolean
+      default: false
+    scheme: {type: string}
+    identifier: {type: string}
+    role:
+      type: string
+      enum: [buyer, winner, both]
+      default: both
+  required: [dataset, period, scheme, identifier]

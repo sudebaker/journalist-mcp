@@ -31,6 +31,7 @@ services:
     environment:
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       DATABASE_URL: "${DATABASE_URL:?set DATABASE_URL en deployments/.env}"
+      PROCUREMENT_READ_DATABASE_URL: "${PROCUREMENT_READ_DATABASE_URL:-}"
       RUSTFS_ENDPOINT: ${RUSTFS_ENDPOINT:-rustfs:9000}
       RUSTFS_ACCESS_KEY_ID: "${RUSTFS_ACCESS_KEY_ID:?set RUSTFS_ACCESS_KEY_ID en deployments/.env}"
       RUSTFS_SECRET_ACCESS_KEY: "${RUSTFS_SECRET_ACCESS_KEY:?set RUSTFS_SECRET_ACCESS_KEY en deployments/.env}"
