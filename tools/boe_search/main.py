@@ -81,17 +81,21 @@ def fetch_boe_day(date_str: str) -> list[dict]:
             "BOE request failed",
             extra_data={"date": date_str, "error": str(exc)},
         )
+        raise RuntimeError(f"source unavailable for {date_str}") from exc
+    if resp.status_code == 404:
         return []
     if resp.status_code != 200:
-        return []
+        raise RuntimeError(f"source returned HTTP {resp.status_code} for {date_str}")
     try:
-        return iter_boe_items(resp.json())
+        payload = resp.json()
+        payload["data"]["sumario"]["diario"]
+        return iter_boe_items(payload)
     except Exception as exc:
         logger.warning(
             "BOE parse failed",
             extra_data={"date": date_str, "error": str(exc)},
         )
-        return []
+        raise RuntimeError(f"invalid source response for {date_str}") from exc
 
 
 def matches_target(item: dict, target: str, target_type: str) -> bool:
@@ -112,7 +116,11 @@ def search_boe(target: str, target_type: str, date_from: str, date_to: str):
     results = []
     for d in dates:
         day_iso = datetime.strptime(d, "%Y%m%d").strftime("%Y-%m-%d")
-        for item in fetch_boe_day(d):
+        try:
+            items = fetch_boe_day(d)
+        except RuntimeError as exc:
+            return None, str(exc)
+        for item in items:
             if matches_target(item, target, target_type):
                 results.append(build_evidence(
                     source="boe",

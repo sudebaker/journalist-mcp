@@ -2,6 +2,8 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
+	"github.com/sudebaker/journalist-mcp/internal/executor"
 	"testing"
 
 	"github.com/sudebaker/journalist-mcp/internal/config"
@@ -152,3 +154,27 @@ func TestCountUniqueDeduplicatesDeterministically(t *testing.T) {
 	}
 }
 
+
+type fixtureExecutor func(context.Context, string, map[string]interface{}) (*executor.ExecuteResult, error)
+func (f fixtureExecutor) Execute(ctx context.Context, name string, args map[string]interface{}) (*executor.ExecuteResult, error) {
+	return f(ctx, name, args)
+}
+
+func TestInvestigateParallelDeterministicAndSearxng(t *testing.T) {
+	cfg := &config.Config{Tools: []config.ToolConfig{{Name: "boe_search"}, {Name: "searxng_search"}}}
+	inv := New(cfg, fixtureExecutor(func(ctx context.Context, name string, args map[string]interface{}) (*executor.ExecuteResult, error) {
+		if name == "searxng_search" {
+			if args["query"] != "Example" || len(args) != 1 { return nil, fmt.Errorf("invalid SearXNG args: %v", args) }
+		} else if args["target_type"] != "name" { return nil, fmt.Errorf("auto was not resolved") }
+		return &executor.ExecuteResult{Success: true, StructuredContent: map[string]interface{}{
+			"results": []interface{}{map[string]interface{}{"id": "shared"}},
+		}}, nil
+	}))
+	for i := 0; i < 50; i++ {
+		r := inv.Investigate(context.Background(), InvestigateRequest{Target: "Example", TargetType: "auto", DateFrom: "2026-01-01"})
+		if r.TotalResults != 1 || r.SourceResults[0].Count != 1 || r.SourceResults[1].DuplicatesRemoved != 1 || !r.SourceResults[1].Success {
+			t.Fatalf("unexpected result %+v", r)
+		}
+		if r.SourceResults[1].Data["coverage_warning"] == nil { t.Fatal("date filter warning missing") }
+	}
+}

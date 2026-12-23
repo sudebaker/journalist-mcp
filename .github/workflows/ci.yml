@@ -25,6 +25,8 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test ./... -count=1
+      - name: Race regression tests
+        run: go test -race ./internal/orchestrator ./internal/transport
       - name: Build
         run: go build ./cmd/server/
 
@@ -39,7 +41,7 @@ jobs:
           cache: pip
           cache-dependency-path: deployments/requirements.txt
       - name: Install pinned dependencies
-        run: pip install --no-cache-dir -r deployments/requirements.txt pytest
+        run: pip install -r deployments/requirements.txt pytest
       - name: Offline unit tests (tests/common)
         run: python -m pytest tests/common -q
       - name: Offline unit tests (search tools, deterministic fixtures)
@@ -50,6 +52,8 @@ jobs:
             echo "=== $runner ==="
             python3 "$runner"
           done
+      - name: Offline stability regression tests
+        run: python -m unittest tests.tools.test_stability
       - name: Offline smoke (DOUE without credentials)
         run: python3 tests/tools/test_doue_search.py
 
@@ -84,7 +88,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build journalist-mcp image
-        run: docker compose -f deployments/docker-compose.yml build journalist-mcp
+        run: |
+          cat > .env.ci <<EOF
+          DATABASE_URL=postgresql://mcp:dummy@postgres:5432/knowledge
+          RUSTFS_ACCESS_KEY_ID=dummy
+          RUSTFS_SECRET_ACCESS_KEY=dummy
+          POSTGRES_PASSWORD=dummy
+          CRAWL4AI_TOKEN=dummy
+          SEARXNG_SECRET=dummy
+          EOF
+          docker compose -f deployments/docker-compose.yml --env-file .env.ci build journalist-mcp
 
   secret-scan:
     name: Secret scan (no default credentials)
@@ -117,12 +130,14 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install pinned dependencies
-        run: pip install --no-cache-dir -r deployments/requirements.txt
+        run: pip install -r deployments/requirements.txt pytest
       - name: Run live search-tool runners
         run: |
+          failed=0
           for runner in tests/tools/test_bdns_search.py \
                         tests/tools/test_contratacion_search.py \
                         tests/tools/test_transparency_search.py; do
             echo "=== $runner ==="
-            python3 "$runner" || true
+            python3 "$runner" || failed=1
           done
+          exit "$failed"

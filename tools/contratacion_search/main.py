@@ -21,6 +21,8 @@ Estructura CODICE (verificada en runtime):
 
 No hay WAF ni CAPTCHA: el feed devuelve XML limpio (verificado por curl).
 """
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -100,16 +102,16 @@ def _entry_matches(
         target_upper = (target or "").strip().upper()
         if not target_upper:
             return False
-        nifs = metadata.get("nifs") or []
+        nifs = [metadata.get("organo_nif", ""), *(w["nif"] for w in metadata.get("adjudicatarios", []))]
         if not nifs:
             return False
-        return target_upper in nifs
+        return target_upper in [n.upper() for n in nifs]
     target_norm = normalize_for_match(target)
     if not target_norm:
         return False
     candidates = [
         metadata.get("organo_contratacion") or "",
-        metadata.get("adjudicatario_nombre") or "",
+        *(w["nombre"] for w in metadata.get("adjudicatarios", [])),
     ]
     for name in candidates:
         name_norm = normalize_for_match(name)
@@ -165,6 +167,8 @@ def _parse_entry(entry, query: str) -> dict:
     adjudicatario = ""
     importe_estimado = ""
     nifs: list[str] = []
+    organo_nif = ""
+    adjudicatarios: list[dict] = []
     if cfs is not None:
         id_el = cfs.find("cbc:ContractFolderID", NS)
         if id_el is not None and id_el.text:
@@ -177,10 +181,14 @@ def _parse_entry(entry, query: str) -> dict:
         if lcp is not None:
             party = lcp.find("cac:Party", NS)
             organo = _extract_party_name(party)
+            organo_nif = next(iter(_collect_nifs(party)), "") if party is not None else ""
 
-        wp = cfs.find("cac:WinningParty", NS)
-        if wp is not None:
-            adjudicatario = _extract_party_name(wp)
+        for wp in cfs.findall(".//cac:WinningParty", NS):
+            winner = {"nombre": _extract_party_name(wp), "nif": next(iter(_collect_nifs(wp)), "")}
+            if winner not in adjudicatarios:
+                adjudicatarios.append(winner)
+        if adjudicatarios:
+            adjudicatario = adjudicatarios[0]["nombre"]
 
         est_el = cfs.find(
             ".//cbc:EstimatedOverallContractAmount", NS
@@ -198,7 +206,9 @@ def _parse_entry(entry, query: str) -> dict:
         "estado": estado,
         "importe_estimado": importe_estimado,
         "adjudicatario_nombre": adjudicatario,
-        "adjudicatario_nif": next((n for n in nifs if n), ""),
+        "adjudicatario_nif": adjudicatarios[0]["nif"] if adjudicatarios else "",
+        "organo_nif": organo_nif,
+        "adjudicatarios": adjudicatarios,
         "nifs": nifs,
         "resumen": summary[:500],
     }
@@ -282,7 +292,9 @@ def _search_live_atom(
             break
         feed_url = next_link.get("href", "")
         if feed_url == LIVE_FEED:
-            break
+            return None, "PLACSP pagination loop"
+        if pages >= MAX_LIVE_PAGES:
+            return None, "PLACSP page limit reached before completing search"
 
     return results, None
 
@@ -336,26 +348,28 @@ def _search_zip_files(
                     "Fallo al descargar ZIP",
                     extra_data={"url": zip_url, "error": str(exc)},
                 )
-                continue
+                return None, f"ZIP PLACSP unavailable for {year}: {exc}"
 
             if resp is None or resp.status_code != 200:
                 logger.warning(
                     "ZIP no disponible",
                     extra_data={"url": zip_url, "status_code": getattr(resp, "status_code", None)},
                 )
-                continue
+                if resp is not None:
+                    resp.close()
+                return None, f"ZIP PLACSP unavailable for {year}"
 
             try:
                 with open(zip_path, "wb") as fh:
                     for chunk in resp.iter_content(chunk_size=ZIP_CHUNK_SIZE):
                         if chunk:
                             fh.write(chunk)
-            except (OSError, Exception) as exc:
+            except Exception as exc:
                 logger.warning(
                     "Fallo al guardar ZIP",
                     extra_data={"url": zip_url, "error": str(exc)},
                 )
-                continue
+                return None, f"ZIP PLACSP download failed for {year}: {exc}"
             finally:
                 resp.close()
 
@@ -372,7 +386,7 @@ def _search_zip_files(
                                 "No se pudo parsear ATOM del ZIP",
                                 extra_data={"file": fname, "error": str(exc)},
                             )
-                            continue
+                            return None, f"invalid PLACSP ATOM in {year}: {fname}"
                         for entry in tree.getroot().findall("atom:entry", NS):
                             data = _parse_entry(entry, query_label)
                             d = _parse_date(data.get("date") or "")
@@ -382,11 +396,11 @@ def _search_zip_files(
                                 results.append(data)
                                 if len(results) >= count:
                                     return results, None
-            except zipfile.BadZipFile:
+            except zipfile.BadZipFile as exc:
                 logger.warning(
                     "ZIP corrupto", extra_data={"url": zip_url}
                 )
-                continue
+                return None, f"invalid PLACSP ZIP for {year}: {exc}"
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
@@ -509,6 +523,7 @@ def main() -> None:
                 "evidence_type": "official_record",
                 "results": results,
                 "count": len(results),
+                "coverage_status": "partial" if len(results) >= count else "complete",
                 "date_from": desde.isoformat(),
                 "date_to": hasta.isoformat(),
                 "retrieved_at": retrieved_at,

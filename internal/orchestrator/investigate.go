@@ -3,7 +3,7 @@ package orchestrator
 import (
 	"context"
 	"strings"
-	"sync"
+	"regexp"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -41,12 +41,19 @@ type InvestigateResult struct {
 	DurationMS    int64          `json:"duration_ms,omitempty"`
 }
 
-type Orchestrator struct {
-	cfg  *config.Config
-	exec *executor.Executor
+type sourceExecutor interface {
+	Execute(context.Context, string, map[string]interface{}) (*executor.ExecuteResult, error)
 }
 
-func New(cfg *config.Config, exec *executor.Executor) *Orchestrator {
+var nifPattern = regexp.MustCompile(`^[0-9]{8}[A-Z]$|^[XYZ][0-9]{7}[A-Z]$`)
+var cifPattern = regexp.MustCompile(`^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-Z]$`)
+
+type Orchestrator struct {
+	cfg  *config.Config
+	exec sourceExecutor
+}
+
+func New(cfg *config.Config, exec sourceExecutor) *Orchestrator {
 	return &Orchestrator{cfg: cfg, exec: exec}
 }
 
@@ -104,23 +111,39 @@ func sourceOfficial(data map[string]interface{}) bool {
 
 func (o *Orchestrator) Investigate(ctx context.Context, req InvestigateRequest) *InvestigateResult {
 	start := time.Now()
+	if req.TargetType == "" || req.TargetType == "auto" {
+		target := strings.ToUpper(strings.TrimSpace(req.Target))
+		req.TargetType = "name"
+		if nifPattern.MatchString(target) { req.TargetType = "nif" } else if cifPattern.MatchString(target) { req.TargetType = "cif" }
+	}
 	sources := o.resolveSources(req.Sources)
 
 	// Preallocate so results keep the requested/configured order instead of
 	// completion order. A failed source never cancels or hides the others.
 	results := make([]SourceResult, len(sources))
 
-	var mu sync.Mutex
 	g, gctx := errgroup.WithContext(ctx)
-	seen := make(map[string]struct{})
 	for i, src := range sources {
 		i, src := i, src
 		if err := gctx.Err(); err != nil {
-			break
+			results[i] = SourceResult{Source: src, Error: err.Error(), ErrorCode: "CANCELLED"}
+			continue
 		}
 		if o.cfg.GetToolByName(src) == nil {
 			log.Warn().Str("source", src).Msg("source tool not configured, skipping")
-			results[i] = SourceResult{Source: src, Error: "source tool not configured"}
+			results[i] = SourceResult{Source: src, Error: "source tool not configured", ErrorCode: "SOURCE_UNAVAILABLE"}
+			continue
+		}
+		if !strings.HasSuffix(src, "_search") {
+			results[i] = SourceResult{Source: src, Error: "not a search source", ErrorCode: "UNSUPPORTED_SOURCE"}
+			continue
+		}
+		if (src == "borme_search" || src == "transparency_search") && req.TargetType != "name" {
+			results[i] = SourceResult{Source: src, Error: "source requires a name", ErrorCode: "UNSUPPORTED_TARGET_TYPE"}
+			continue
+		}
+		if o.exec == nil {
+			results[i] = SourceResult{Source: src, Error: "executor unavailable", ErrorCode: "EXECUTION_FAILED"}
 			continue
 		}
 		g.Go(func() error {
@@ -133,6 +156,9 @@ func (o *Orchestrator) Investigate(ctx context.Context, req InvestigateRequest) 
 			}
 			if req.DateTo != "" {
 				args["date_to"] = req.DateTo
+			}
+			if src == "searxng_search" {
+				args = map[string]interface{}{"query": req.Target}
 			}
 			srcStart := time.Now()
 			execResult, err := o.exec.Execute(gctx, src, args)
@@ -149,28 +175,28 @@ func (o *Orchestrator) Investigate(ctx context.Context, req InvestigateRequest) 
 				sr.Data = execResult.StructuredContent
 				sr.Count = resultsCount(execResult.StructuredContent)
 				sr.Official = sourceOfficial(execResult.StructuredContent)
-				if sr.Success {
-					sr.Count, sr.DuplicatesRemoved = countUnique(execResult.StructuredContent, &seen)
+				if sr.Success && src == "searxng_search" && (req.DateFrom != "" || req.DateTo != "") {
+					data := make(map[string]interface{})
+					for k, v := range sr.Data { data[k] = v }
+					data["coverage_warning"] = "requested dates were not applied by this source"
+					sr.Data = data
 				}
 			}
-			mu.Lock()
 			results[i] = sr
-			mu.Unlock()
-			metrics.RecordSourceExecution(
-				sr.Source, sr.Success, sr.ErrorCode,
-				sr.Count, sr.DuplicatesRemoved,
-				float64(sr.DurationMS)/1000.0,
-			)
 			return nil
 		})
 	}
 	_ = g.Wait()
 
 	total := 0
-	for _, sr := range results {
+	seen := make(map[string]struct{})
+	for i := range results {
+		sr := &results[i]
 		if sr.Success {
+			sr.Count, sr.DuplicatesRemoved = countUnique(sr.Data, &seen)
 			total += sr.Count
 		}
+		metrics.RecordSourceExecution(sr.Source, sr.Success, sr.ErrorCode, sr.Count, sr.DuplicatesRemoved, float64(sr.DurationMS)/1000.0)
 	}
 
 	return &InvestigateResult{
@@ -202,6 +228,7 @@ func countUnique(data map[string]interface{}, seen *map[string]struct{}) (int, i
 			items = legacy
 		}
 	}
+	if len(items) == 0 { return resultsCount(data), 0 }
 	count := 0
 	removed := 0
 	for _, it := range items {

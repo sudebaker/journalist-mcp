@@ -282,13 +282,15 @@ def test_fetch_borme_day_parses_real_nested_json(monkeypatch):
     assert items[1]["titulo"] == "CONTRATAS Y OBRAS SAN GREGORIO, S.A."
 
 
-def test_fetch_borme_day_non_200_returns_empty(monkeypatch):
+def test_fetch_borme_day_non_200_fails(monkeypatch):
     monkeypatch.setattr(borme, "fetch_borme_day", _REAL_FETCH_BORME_DAY)
     monkeypatch.setattr(
         "borme_search.main.request_with_retry",
         lambda *a, **k: _FakeResp500(),
     )
-    assert borme.fetch_borme_day("20260903") == []
+    import pytest
+    with pytest.raises(RuntimeError, match="HTTP 500"):
+        borme.fetch_borme_day("20260903")
 
 
 if __name__ == "__main__":

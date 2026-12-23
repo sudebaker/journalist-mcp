@@ -183,16 +183,20 @@ def test_fetch_boe_day_parses_real_nested_json():
     assert items[1]["epigrafe"] == "Situaciones"
 
 
-def test_fetch_boe_day_non_200_returns_empty():
+def test_fetch_boe_day_non_200_fails():
     prev_fetch, prev_rr = boe.fetch_boe_day, boe.request_with_retry
     try:
         boe.fetch_boe_day = _REAL_FETCH_BOE_DAY
         boe.request_with_retry = lambda *a, **k: _FakeResp500()
-        items = boe.fetch_boe_day("20260903")
+        try:
+            boe.fetch_boe_day("20260903")
+        except RuntimeError as exc:
+            assert "HTTP 500" in str(exc)
+        else:
+            raise AssertionError("HTTP failure treated as empty result")
     finally:
         boe.fetch_boe_day = prev_fetch
         boe.request_with_retry = prev_rr
-    assert items == []
 
 
 def test_duplicate_ids_stable_across_calls():
@@ -214,7 +218,7 @@ if __name__ == "__main__":
         test_search_boe_nif_matches_uppercase_in_titulo,
         test_empty_results_is_success_zero,
         test_fetch_boe_day_parses_real_nested_json,
-        test_fetch_boe_day_non_200_returns_empty,
+        test_fetch_boe_day_non_200_fails,
         test_duplicate_ids_stable_across_calls,
     ]
     passed = failed = 0

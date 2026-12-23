@@ -278,3 +278,6 @@ deployments/       Dockerfile, docker-compose, .env.example, SearXNG settings
 scripts/           backup.sh
 tests/             Go + Python tests (offline gate, live smoke)
 ```
+
+### Generated files
+When `MCP_API_KEY` is set, requests to `/files/` require the same Bearer token as `/mcp`. Generated files must be regular files contained within the configured directory. Do not expose an unauthenticated development instance to untrusted networks.

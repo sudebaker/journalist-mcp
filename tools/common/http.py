@@ -9,6 +9,8 @@ Dependencies: requests + stdlib only.
 stdout is reserved for the MCP protocol JSON — all logging goes to stderr.
 """
 
+from __future__ import annotations
+
 import os
 import sys
 import time
@@ -226,6 +228,14 @@ def request_with_retry(
     if not REQUESTS_AVAILABLE:
         raise RuntimeError("requests library is not available")
 
+    session = get_session()
+    request_headers: Dict[str, Any] = dict(headers) if headers else {}
+    normalized_headers = {str(k).lower(): str(v) for k, v in request_headers.items()}
+    # Only public GETs with predictable representation can share a cache.
+    # Bypass custom credentials/headers and authenticated sessions.
+    cache = cache and set(normalized_headers) <= {"accept"} and not session.auth and not session.cookies
+    cache = cache and not any(k.lower() in ("authorization", "cookie", "proxy-authorization") for k in session.headers)
+    representation = normalized_headers.get("accept", "")
     http_cache = None
     if cache:
         try:
@@ -245,7 +255,7 @@ def request_with_retry(
     )
 
     if cacheable:
-        cached = http_cache.get(method, url, params, allow_redirects)
+        cached = http_cache.get(method, url, params, allow_redirects, representation)
         if cached is not None:
             try:
                 response = reconstruct_response(cached)
@@ -260,7 +270,7 @@ def request_with_retry(
                 )
                 # invalidate never raises (fail-open contract), so the fetch
                 # below always proceeds even if eviction itself fails.
-                http_cache.invalidate(method, url, params, allow_redirects)
+                http_cache.invalidate(method, url, params, allow_redirects, representation)
             else:
                 logger.info(
                     f"HTTP cache hit: {method} {url}",
@@ -271,10 +281,6 @@ def request_with_retry(
                     },
                 )
                 return response
-
-    session = get_session()
-
-    request_headers: Dict[str, Any] = dict(headers) if headers else {}
 
     start_time = time.monotonic()
     logger.info(
@@ -325,6 +331,6 @@ def request_with_retry(
     )
 
     if cacheable and 200 <= response.status_code < 300:
-        http_cache.set(method, url, params, response, allow_redirects)
+        http_cache.set(method, url, params, response, allow_redirects, representation)
 
     return response

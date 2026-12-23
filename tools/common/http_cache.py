@@ -85,12 +85,13 @@ class HTTPCache:
         url: str,
         params: Optional[Dict[str, Any]],
         allow_redirects: bool = True,
+        representation: str = "",
     ) -> str:
         # Non-dict params fail json.dumps -> caught by callers' fail-open paths,
         # so both get() and set() skip caching consistently.
         serialized = json.dumps(params, sort_keys=True) if params else ""
         digest = hashlib.sha256(
-            f"{method}\n{url}\n{serialized}\n{allow_redirects}".encode("utf-8")
+            f"{method}\n{url}\n{serialized}\n{allow_redirects}\n{representation}".encode("utf-8")
         ).hexdigest()
         return f"{HTTPCache.NAMESPACE}:{digest}"
 
@@ -100,6 +101,7 @@ class HTTPCache:
         url: str,
         params: Optional[Dict[str, Any]],
         allow_redirects: bool = True,
+        representation: str = "",
     ) -> Optional[dict]:
         """Return a cached response entry, or None on miss/error. Never raises."""
         if method != "GET" or not self.enabled:
@@ -108,7 +110,7 @@ class HTTPCache:
             client = self.redis
             if client is None:
                 return None
-            raw = client.get(self._generate_key(method, url, params, allow_redirects))
+            raw = client.get(self._generate_key(method, url, params, allow_redirects, representation))
             if not raw:
                 return None
             if isinstance(raw, bytes):
@@ -135,11 +137,14 @@ class HTTPCache:
         params: Optional[Dict[str, Any]],
         response: Any,
         allow_redirects: bool = True,
+        representation: str = "",
     ) -> None:
         """Cache a 2xx GET response. Never raises."""
         if method != "GET" or not self.enabled or response is None:
             return
         if not (200 <= response.status_code < 300):
+            return
+        if any(h in response.headers for h in ("Set-Cookie", "Vary")) or any(x in response.headers.get("Cache-Control", "").lower() for x in ("private", "no-store")):
             return
         body = response.content or b""
         if len(body) > self.MAX_CACHEABLE_BYTES:
@@ -156,7 +161,7 @@ class HTTPCache:
             if client is None:
                 return
             client.setex(
-                self._generate_key(method, url, params, allow_redirects),
+                self._generate_key(method, url, params, allow_redirects, representation),
                 self.TTL_SECONDS,
                 json.dumps(entry),
             )
@@ -172,13 +177,14 @@ class HTTPCache:
         url: str,
         params: Optional[Dict[str, Any]],
         allow_redirects: bool = True,
+        representation: str = "",
     ) -> None:
         """Best-effort eviction of a cache entry. Never raises."""
         try:
             client = self.redis
             if client is None:
                 return
-            client.delete(self._generate_key(method, url, params, allow_redirects))
+            client.delete(self._generate_key(method, url, params, allow_redirects, representation))
         except Exception as exc:
             logger.warning(
                 "HTTP cache invalidate failed",
