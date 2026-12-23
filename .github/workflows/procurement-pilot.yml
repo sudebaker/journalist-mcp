@@ -18,7 +18,21 @@ jobs:
   inspect:
     name: Inspect ${{ matrix.dataset }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 28
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: procurement
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: procurement_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U procurement -d procurement_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
       fail-fast: false
       matrix:
@@ -29,14 +43,19 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install inspection dependencies
-        run: pip install lxml==6.1.1 openpyxl==3.1.5
+        run: pip install lxml==6.1.1 openpyxl==3.1.5 psycopg2-binary==2.9.10
       - name: Inspect published package (no production access)
         env:
           PYTHONPATH: tools
-          PILOT_PERIOD: ${{ inputs.period || '2025-01' }}
+          PROCUREMENT_TEST_DATABASE_URL: postgresql://procurement:ci-only@localhost:5432/procurement_test
+          PILOT_PERIOD: ${{ inputs.period || (matrix.dataset == 'placsp_profiles' && '2025-02') || '2025-01' }}
         run: |
           set -o pipefail
-          python -m procurement.pilot "${{ matrix.dataset }}" --period "$PILOT_PERIOD" --deadline 420 --with-buyers | tee pilot.json
+          deadline=420
+          if [ "${{ matrix.dataset }}" = placsp_profiles ]; then deadline=900; fi
+          extra=()
+          if [ "${{ matrix.dataset }}" = placsp_minor ] && [ "$PILOT_PERIOD" = 2025-01 ]; then extra+=(--check-test-db); fi
+          python -m procurement.pilot "${{ matrix.dataset }}" --period "$PILOT_PERIOD" --deadline "$deadline" --with-buyers "${extra[@]}" | tee pilot.json
       - name: Upload aggregate report only
         if: always()
         uses: actions/upload-artifact@v4

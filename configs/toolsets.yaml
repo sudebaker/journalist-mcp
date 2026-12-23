@@ -64,3 +64,12 @@ toolsets:
       - datetime
       - rustfs_storage
       - echo
+
+  procurement:
+    description: "Contratación pública histórica importada (solo lectura)"
+    tools:
+      - procurement_coverage
+      - procurement_search
+      - procurement_contract
+      - procurement_party
+      - procurement_evidence

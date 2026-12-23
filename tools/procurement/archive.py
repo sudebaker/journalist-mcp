@@ -33,7 +33,7 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise ValueError("unexpected redirect from official source")
 
-def copy_bounded(src, dst, limit, deadline=None):
+def copy_bounded(src, dst, limit, deadline=None, progress=None):
     digest = hashlib.sha256()
     size = 0
     while True:
@@ -43,6 +43,8 @@ def copy_bounded(src, dst, limit, deadline=None):
         if not data:
             break
         size += len(data)
+        if progress is not None:
+            progress["bytes_received"] = size
         if size > limit:
             raise ValueError("archive byte limit exceeded")
         digest.update(data)
@@ -60,6 +62,7 @@ def download(url, path, limits, diagnostics=None):
         if left <= 0:
             raise TimeoutError("acquisition deadline reached")
         diagnostics["attempts"] = attempt
+        progress = {"bytes_received": 0}
         try:
             with opener.open(Request(url, headers={"User-Agent": "journalist-mcp-procurement/1.0", "Accept-Encoding": "identity"}),
                              timeout=min(limits.socket_seconds, left)) as source, path.open("wb") as target:
@@ -73,7 +76,8 @@ def download(url, path, limits, diagnostics=None):
                     raise ValueError("archive byte limit exceeded")
                 if source.headers.get("Content-Encoding", "identity").lower() != "identity":
                     raise ValueError("unexpected content encoding")
-                sha, size = copy_bounded(source, target, limits.archive, deadline)
+                progress["expected_bytes"] = expected
+                sha, size = copy_bounded(source, target, limits.archive, deadline, progress)
                 if expected is not None and expected != size:
                     raise http.client.IncompleteRead(b"", expected-size)
                 if not size:
@@ -85,7 +89,7 @@ def download(url, path, limits, diagnostics=None):
             transient = ((isinstance(exc, HTTPError) and code in (408, 429, 500, 502, 503, 504))
                          or isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead))
                          or isinstance(reason, (TimeoutError, ConnectionError, socket.gaierror)))
-            failures.append({"kind": type(exc).__name__, **({"http_status": code} if isinstance(code, int) else {})})
+            failures.append({**progress, "kind": type(exc).__name__, **({"http_status": code} if isinstance(code, int) else {})})
             path.unlink(missing_ok=True)
             if not transient or attempt >= limits.attempts or deadline <= time.monotonic():
                 raise

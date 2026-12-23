@@ -131,6 +131,47 @@ def summarize(path, dataset, sha, limits, buyer_index=None):
             "quality_per_distinct_candidate_version": dict(selected),
             "warnings": dict(warnings), "parse_failures": dict(failures), "evidence_samples": samples}
 
+def check_queries(path, dataset, sha, size, url, period, limits):
+    """Run on a disposable explicitly configured test DB; never use writer DSN."""
+    import os
+    import psycopg2
+    from .storage import migrate, ingest
+    from .query import query, shape
+    dsn = os.environ.get("PROCUREMENT_TEST_DATABASE_URL")
+    if not dsn:
+        raise ValueError("disposable test database required")
+    conn = psycopg2.connect(dsn, connect_timeout=5)
+    try:
+        migrate(conn)
+        batch = ingest(conn,dataset,period,sha,size,"local:pilot-test-only",url,"official",observations(path,dataset,sha,limits))
+        def call(tool, **kw):
+            return query(conn,tool,shape(tool,{"dataset":dataset.key,"period":period,**kw}))
+        coverage = call("coverage")
+        # Page through exact NUTS candidates, never infer award year.
+        rows = []
+        offset = 0
+        while True:
+            result = call("search",execution_nuts="ES412",limit=50,offset=offset)
+            rows.extend(result["rows"])
+            if not result["has_more"]:
+                break
+            offset = result["next_offset"]
+        if not rows:
+            raise ValueError("no exact Burgos test observations")
+        first_row=rows[0]
+        history=call("contract",source_id=first_row["source_id"])
+        evidence=call("evidence",source_id=first_row["source_id"],version_sha256=first_row["version_sha256"])
+        identifier=next(i for i in first_row["buyer"]["identifiers"] if i.get("scheme") and i.get("value"))
+        party_result=call("party",scheme=identifier["scheme"],identifier=identifier["value"],role="buyer")
+        if not (coverage["count"] and history["count"] and evidence["count"] and party_result["count"]):
+            raise ValueError("missing required query results")
+        if not any(r["archive_sha256"]==sha for r in evidence["rows"]):
+            raise ValueError("archive evidence mismatch")
+        return {"imported_events":batch["rows_seen"],"exact_burgos_versions":len(rows),
+                "coverage_batch_present":True,"history_present":True,"evidence_verified":True,"party_present":True}
+    finally:
+        conn.close()
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dataset", choices=DATASETS)
@@ -138,13 +179,14 @@ def main(argv=None):
     p.add_argument("--period", choices=["2025", *[f"2025-{m:02}" for m in range(1,13)]], default="2025")
     p.add_argument("--deadline", type=int, default=420)
     p.add_argument("--with-buyers", action="store_true")
+    p.add_argument("--check-test-db", action="store_true",help="Real-data query integration on disposable test DB only")
     args = p.parse_args(argv)
     dataset = DATASETS[args.dataset]
     period = "snapshot" if dataset.kind == "xlsx" else args.period
     output = {"dataset": dataset.key, "period": period, "source_url": dataset.package(period),
               "coverage": "unknown", "acquisition_mode": "local_unverified" if args.file else "official"}
     try:
-        if not 1 <= args.deadline <= 600:
+        if not 1 <= args.deadline <= 1200:
             raise ValueError("invalid deadline")
         limits = Limits(seconds=args.deadline)
         index = None
@@ -162,6 +204,10 @@ def main(argv=None):
         with stage(dataset, period, args.file, limits, output["download"]) as (path, sha, size, _):
             output.update(sha256=sha, archive_bytes=size)
             output.update(summarize(path, dataset, sha, limits, index))
+            if args.check_test_db:
+                if args.file or dataset.key != "placsp_minor":
+                    raise ValueError("test DB check requires official minor package")
+                output["query_integration"] = check_queries(path,dataset,sha,size,output["source_url"],period,limits)
             output["status"] = "partial_parse" if output.get("parse_failures") else "inspected"
     except Exception as exc:
         output.update(status="failed", error_kind=type(exc).__name__)

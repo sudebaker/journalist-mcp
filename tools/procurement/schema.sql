@@ -38,3 +38,4 @@ CREATE INDEX IF NOT EXISTS procurement_record_folder_idx ON procurement.record_v
 CREATE INDEX IF NOT EXISTS procurement_occurrence_version_idx ON procurement.occurrence(dataset_id, source_id, content_sha256, parser_version);
 -- No canonical party merge or current-version inference in Phase A.
 -- No SELECT grants to the server role are installed automatically.
+CREATE INDEX IF NOT EXISTS procurement_record_payload_idx ON procurement.record_version USING gin(payload jsonb_path_ops);

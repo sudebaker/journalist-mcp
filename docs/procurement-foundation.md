@@ -115,3 +115,30 @@ link presence on distinct candidate versions; these are not corruption indicator
 - Initial January 2025 pilot: aggregated file parsed 18,638 entries; 35,494
   unclassified XML children and no Burgos matches with the original filter.
   Profiles/minors timed out, so no complete 2025 coverage is inferred.
+
+## Stage B: query tools (optional, read-only)
+
+Activate the separate toolset with `MCP_TOOLSET=osint-es,procurement` and configure
+`PROCUREMENT_READ_DATABASE_URL` using a dedicated read-only PostgreSQL role.
+Do not pass the writer DSN to the MCP server. Grant only USAGE on schema
+procurement and SELECT on its tables to that reader (provision manually).
+Tools require imported packages; they never download or change databases.
+`procurement_coverage` reports batch observations including local/unverified
+and failed batches, never completeness; absence of a batch may also mean a
+download failed before checksum creation. `procurement_search` filters by
+dataset and archive period plus literal title, folder ID and/or execution NUTS.
+`procurement_contract` shows version history and withdrawals by exact Atom ID.
+`procurement_party` matches published scheme and identifier (buyer/winner),
+without identity inference. `procurement_evidence` returns the archive digest,
+source URL, member and event ordinal for an exact version. All query results
+default to official processed packages and current parser version, return
+bounded pages, and explicitly mark unknown coverage; local imports are opt-in.
+Archive period means publication/update package, not award date.
+
+The January minor pilot (run 51381564722) parsed 48,163 entries and 152 withdrawals.
+215 Burgos candidates (214 exact execution NUTS ES412), all with buyer/winner
+identifiers, award amounts and source links; 71 had an award date in 2025.
+This is not a census of contracts awarded in Burgos during 2025. Hosted profiles
+timed out even at 420 seconds. The next PR pilot attempts February 2025 for
+hosted profiles with a 900-second budget and explicit transfer progress on
+failure; the other sources retain January. Historical coverage remains unknown.
