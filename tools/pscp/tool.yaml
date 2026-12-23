@@ -1,5 +1,5 @@
 name: pscp_fetch
-description: "Fetch PSCP (Plataforma de Contratación del Sector Público) — licitaciones o contratos menores agregados desde feeds Atom oficiales. Fuente oficial del Estado español."
+description: "Fetch PSCP (Plataforma de Contratación del Sector Público) — licitaciones o contratos menores de perfiles alojados desde feeds Atom oficiales. Fuente oficial del Estado español."
 command: python3
 args:
   - main.py
@@ -11,7 +11,7 @@ input_schema:
       type: string
       enum: [licitaciones, menores]
       default: licitaciones
-      description: "Tipo de feed PSCP: 'licitaciones' (perfiles contratantes completo) o 'menores' (plataformas agregadas sin menores)."
+      description: "Tipo de feed PSCP: 'licitaciones' (perfiles contratantes completo) o 'menores' (contratos menores de perfiles alojados)."
     limit:
       type: integer
       default: 25

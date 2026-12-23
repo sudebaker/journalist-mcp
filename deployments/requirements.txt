@@ -38,3 +38,6 @@ python-docx==1.1.2
 
 # Config
 pyyaml==6.0.2
+# Procurement: streaming XLSX catalogue snapshots
+openpyxl==3.1.5
+lxml==6.1.1

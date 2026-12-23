@@ -1,0 +1,75 @@
+# Public procurement – acquisition foundation (phase A)
+
+Optional operator-side package import. No changes to the MCP protocol, no automatic
+network calls at startup, and no new MCP tools exposed to Aristeo. Existing PSCP
+feed selection now uses the official catalogue, including the dedicated minor-contract feed.
+
+## Sources
+
+| Dataset | Official channel | Format |
+| --- | --- | --- |
+| placsp_profiles | PLACSP 643 | CODICE/Atom ZIP |
+| placsp_aggregated | PLACSP 1044 | CODICE/Atom ZIP |
+| placsp_minor | PLACSP 1143 | CODICE/Atom ZIP |
+| placsp_buyers | PLACSP buyer catalogue | XLSX snapshot |
+
+Run the following from the repository root with Python 3.12 and
+`deployments/requirements.txt` installed:
+
+```sh
+export PYTHONPATH=tools
+python -m procurement plan placsp_profiles 2025
+python -m procurement plan placsp_minor 2025-01
+python -m procurement inspect placsp_profiles 2025-01 --file ./package.zip
+python -m procurement inspect placsp_buyers snapshot --download
+```
+
+Planning does not access the network. A supplied file is always marked
+`local_unverified`; a download uses only the fixed official URL, rejects redirects
+and has explicit byte/time limits. ZIP members must be safe and bounded;
+no files are extracted. XLSX rows are retained unmapped, not treated as verified
+buyer identities. Download deadlines are checked between reads, with socket
+timeouts. A failed download is not proof of no contracts.
+
+## Optional storage
+
+Provision a separate PostgreSQL database or dedicated writer role, with permissions
+to install the procurement schema initially; do not reuse administrator credentials.
+Configure `PROCUREMENT_DATABASE_URL` outside the repository. Explicitly initialize:
+
+```sh
+python -m procurement init-db
+python -m procurement ingest placsp_profiles 2025-01 --download --archive-dir /srv/procurement/archive
+```
+
+Use a dedicated trusted archive directory; the original package is stored by SHA-256,
+with existing objects checked before reuse. Alternatively specify `--bucket` for
+a pre-provisioned dedicated RustFS bucket and configure
+`PROCUREMENT_RUSTFS_ENDPOINT`, `PROCUREMENT_RUSTFS_ACCESS_KEY_ID`,
+`PROCUREMENT_RUSTFS_SECRET_ACCESS_KEY`. HTTPS defaults for host:port;
+HTTP is only for an explicitly trusted development network. The RustFS path verifies
+size and SHA metadata, not a full readback; use restricted write permissions and
+server-side retention/versioning where appropriate.
+
+Each package is imported transactionally. Exact repeated imports are idempotent.
+Different versions and repeated occurrences are preserved, with package digest,
+member and ordinal as evidence references. Amounts are decimal strings with original
+currency and tax semantics. Missing amounts and tender counts stay unknown; buyers,
+winning parties and awards are separate observations. Cross-source matching, current
+version selection and identity resolution are intentionally not inferred.
+
+## Validation and remaining work
+
+```sh
+python -m unittest discover -s tests/procurement -v
+```
+
+PostgreSQL integration runs against a disposable service in CI; locally it is skipped
+unless `PROCUREMENT_TEST_DATABASE_URL` explicitly names a test database.
+
+A processed package does not prove complete publication coverage. No nationwide
+backfill, recurring sync, cross-source deduplication, real workbook mapping, or
+Burgos 2025 coverage has been validated yet. Next: pilot with official monthly
+archives, characterize missing/changed records, validate against published originals,
+then design read-only coverage/search/contract/party/evidence tools. Existing live
+search parsers are not replaced in this phase.
