@@ -114,7 +114,11 @@ func (o *Orchestrator) Investigate(ctx context.Context, req InvestigateRequest) 
 	if req.TargetType == "" || req.TargetType == "auto" {
 		target := strings.ToUpper(strings.TrimSpace(req.Target))
 		req.TargetType = "name"
-		if nifPattern.MatchString(target) { req.TargetType = "nif" } else if cifPattern.MatchString(target) { req.TargetType = "cif" }
+		if nifPattern.MatchString(target) {
+			req.TargetType = "nif"
+		} else if cifPattern.MatchString(target) {
+			req.TargetType = "cif"
+		}
 	}
 	sources := o.resolveSources(req.Sources)
 
@@ -177,7 +181,9 @@ func (o *Orchestrator) Investigate(ctx context.Context, req InvestigateRequest) 
 				sr.Official = sourceOfficial(execResult.StructuredContent)
 				if sr.Success && src == "searxng_search" && (req.DateFrom != "" || req.DateTo != "") {
 					data := make(map[string]interface{})
-					for k, v := range sr.Data { data[k] = v }
+					for k, v := range sr.Data {
+						data[k] = v
+					}
 					data["coverage_warning"] = "requested dates were not applied by this source"
 					sr.Data = data
 				}
@@ -228,7 +234,9 @@ func countUnique(data map[string]interface{}, seen *map[string]struct{}) (int, i
 			items = legacy
 		}
 	}
-	if len(items) == 0 { return resultsCount(data), 0 }
+	if len(items) == 0 {
+		return resultsCount(data), 0
+	}
 	count := 0
 	removed := 0
 	for _, it := range items {

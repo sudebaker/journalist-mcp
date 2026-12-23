@@ -540,7 +540,7 @@ func (s *MCPServer) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 
 // handleFiles serves generated files via GET /files/{tool}/{filename}.
 // Resolves to {filesDir}/{tool}/{filename} and serves with Content-Type detection.
-// Path traversal is blocked — only paths containing ".." are rejected.
+// Path traversal and symlinks escaping the configured directory are rejected.
 func (s *MCPServer) handleFiles(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

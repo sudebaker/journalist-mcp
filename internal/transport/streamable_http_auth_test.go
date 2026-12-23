@@ -88,3 +88,14 @@ func TestGeneratedFilesContainmentAndAuth(t *testing.T) {
 		if w.Code != tc.code { t.Errorf("%s: got %d want %d", tc.path, w.Code, tc.code) }
 	}
 }
+
+func TestRootRejectsNonEndpointPaths(t *testing.T) {
+	s := &MCPServer{}
+	for _, path := range []string{"/sse", "/message"} {
+		w := httptest.NewRecorder()
+		s.handleRoot(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s unexpectedly returned %d", path, w.Code)
+		}
+	}
+}

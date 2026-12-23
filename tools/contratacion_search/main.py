@@ -31,7 +31,7 @@ import sys
 import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -68,7 +68,7 @@ NS = {
 }
 
 
-def _parse_date(value: str) -> datetime.date | None:
+def _parse_date(value: str) -> date | None:
     if not value:
         return None
     try:
@@ -79,7 +79,7 @@ def _parse_date(value: str) -> datetime.date | None:
 
 def _default_window(
     date_from: str, date_to: str
-) -> tuple[datetime.date, datetime.date]:
+) -> tuple[date, date]:
     today = datetime.now().date()
     desde = _parse_date(date_from) or (today - timedelta(days=DEFAULT_LOOKBACK_DAYS))
     hasta = _parse_date(date_to) or today
@@ -227,8 +227,8 @@ def _parse_entry(entry, query: str) -> dict:
 def _search_live_atom(
     target: str,
     target_type: str,
-    desde: datetime.date,
-    hasta: datetime.date,
+    desde: date,
+    hasta: date,
     count: int,
 ) -> tuple[list[dict] | None, str | None]:
     """Crawlea el feed ATOM live siguiendo paginacion rel="next"."""
@@ -265,7 +265,7 @@ def _search_live_atom(
         except ET.ParseError as exc:
             return None, f"no se pudo parsear el feed ATOM: {exc}"
 
-        page_max_date: datetime.date | None = None
+        page_max_date: date | None = None
         for entry in root.findall("atom:entry", NS):
             data = _parse_entry(entry, query_label)
             d = _parse_date(data.get("date") or "")
@@ -302,8 +302,8 @@ def _search_live_atom(
 def _search_zip_files(
     target: str,
     target_type: str,
-    desde: datetime.date,
-    hasta: datetime.date,
+    desde: date,
+    hasta: date,
     count: int,
 ) -> tuple[list[dict] | None, str | None]:
     """Descarga los ZIP anuales del rango y parsea los *.atom incluidos.
