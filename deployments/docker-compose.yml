@@ -56,16 +56,8 @@ services:
         condition: service_healthy
       crawl4ai:
         condition: service_healthy
-      whisper:
-        condition: service_started
-      searxng:
-        condition: service_healthy
-      memgraph:
-        condition: service_healthy
-        required: false
-      opensearch:
-        condition: service_healthy
-        required: false
+#      searxng:
+#        condition: service_healthy
     networks:
       - internal
       - external
@@ -116,30 +108,6 @@ services:
           cpus: '0.5'
           memory: 512M
 
-  whisper:
-    image: fedirz/faster-whisper-server:0.6.0-rc.3-cpu
-    container_name: whisper
-    environment:
-      WHISPER_MODEL: Systran/faster-whisper-small
-      WHISPER_DEVICE: cpu
-      WHISPER_COMPUTE_TYPE: int8
-      HF_HOME: /root/.cache/huggingface
-      HUGGINGFACE_HUB_CACHE: /root/.cache/huggingface
-    volumes:
-      - whisper-models:/root/.cache/huggingface
-    networks:
-      - internal
-    command: ["/root/faster-whisper-server/.venv/bin/uvicorn", "--factory", "faster_whisper_server.main:create_app", "--host", "0.0.0.0", "--port", "8000"]
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          cpus: '0.5'
-          memory: 512M
-
   rustfs:
     image: rustfs/rustfs:1.0.0-rc.1
     container_name: rustfs
@@ -168,95 +136,12 @@ services:
           cpus: '0.25'
           memory: 128M
 
-  memgraph:
-    image: memgraph/memgraph-mage:3.12.0
-    container_name: ocu-memgraph
-    profiles:
-      - ocu-investigacion
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:7687:7687"
-    volumes:
-      - memgraph-data:/var/lib/memgraph
-      - memgraph-logs:/var/log/memgraph
-    environment:
-      - MEMGRAPH_ORGANIZATION_NAME=OCu
-    command:
-      - "--bolt-port=7687"
-      - "--log-level=TRACE"
-      - "--also-log-to-stderr=true"
-      - "--storage-properties-on-edges=true"
-      - "--storage-snapshot-interval-sec=300"
-      - "--storage-wal-enabled=true"
-      - "--telemetry-enabled=false"
-    healthcheck:
-      test: ["CMD-SHELL", "pgrep -f memgraph || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-    networks:
-      - internal
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          cpus: '0.5'
-          memory: 512M
-
-  opensearch:
-    image: opensearchproject/opensearch:2.19.6
-    container_name: ocu-opensearch
-    profiles:
-      - ocu-investigacion
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:9200:9200"
-      - "127.0.0.1:9600:9600"
-    volumes:
-      - opensearch-data:/usr/share/opensearch/data
-    environment:
-      - cluster.name=ocu-cluster
-      - node.name=ocu-node-1
-      - discovery.type=single-node
-      - bootstrap.memory_lock=true
-      - "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g"
-      - DISABLE_INSTALL_DEMO_CONFIG=true
-      - DISABLE_SECURITY_PLUGIN=true
-      - DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true
-      - network.host=0.0.0.0
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-      nofile:
-        soft: 65536
-        hard: 65536
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9200/_cluster/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 10
-      start_period: 60s
-    networks:
-      - internal
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          cpus: '0.5'
-          memory: 1G
-
   # ═══════════════════════════════════════════════
   # SERVICIOS EXTERNOS — Con acceso a internet
   # ═══════════════════════════════════════════════
 
   crawl4ai:
-    image: unclecode/crawl4ai:0.9.2
+    image: unclecode/crawl4ai:latest
     container_name: crawl4ai
     ports:
       - "127.0.0.1:11235:11235"
@@ -281,32 +166,32 @@ services:
       retries: 3
       start_period: 40s
 
-  searxng:
-    image: searxng/searxng:2026.8.10-0a118066d
-    container_name: searxng
-    environment:
-      - BASE_URL=http://searxng:8080
-      - INSTANCE_NAME=SearXNG-MCP
-      - SEARXNG_SECRET=${SEARXNG_SECRET:?set SEARXNG_SECRET en deployments/.env}
-    volumes:
-      - ./searxng-settings.yml:/etc/searxng/settings.yml:ro
-    networks:
-      - external
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/healthz"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 512M
-        reservations:
-          cpus: '0.25'
-          memory: 128M
+ # searxng:
+ #   image: searxng/searxng:latest
+ #   container_name: searxng
+ #   environment:
+ #     - BASE_URL=http://searxng:8080
+ #     - INSTANCE_NAME=SearXNG-MCP
+ #     - SEARXNG_SECRET=${SEARXNG_SECRET:?set SEARXNG_SECRET en deployments/.env}
+ #   volumes:
+ #     - ./searxng-settings.yml:/etc/searxng/settings.yml:ro
+ #   networks:
+ #     - external
+ #   restart: unless-stopped
+ #   healthcheck:
+ #     test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/healthz"]
+ #     interval: 30s
+ #     timeout: 10s
+ #     retries: 3
+ #     start_period: 15s
+ #   deploy:
+ #     resources:
+ #       limits:
+ #         cpus: '1'
+ #         memory: 512M
+ #       reservations:
+ #         cpus: '0.25'
+ #         memory: 128M
 
 # ═══════════════════════════════════════════════
 # REDES DE SEGURIDAD
@@ -327,12 +212,4 @@ volumes:
   postgres-data:
     driver: local
   rustfs-data:
-    driver: local
-  whisper-models:
-    driver: local
-  memgraph-data:
-    driver: local
-  memgraph-logs:
-    driver: local
-  opensearch-data:
     driver: local

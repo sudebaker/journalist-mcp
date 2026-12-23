@@ -103,7 +103,7 @@ server:
   # If your instance owns a /etc/searxng/settings.yml file, then set the following
   # values there.
 
-  secret_key: !ENV ${SEARXNG_SECRET}  # Overwritten by ${SEARXNG_SECRET}; no hardcoded fallback
+  secret_key: "uOuutp0sI7tM0OkM4DLcXnIr3BpNUN"  # Is overwritten by ${SEARXNG_SECRET}
   # Proxy image results through SearXNG. Is overwritten by ${SEARXNG_IMAGE_PROXY}
   image_proxy: false
   # 1.0 and 1.1 are supported
@@ -527,7 +527,6 @@ engines:
   - name: bing
     engine: bing
     shortcut: bi
-    disabled: true
 
   - name: bing images
     engine: bing_images
@@ -1438,7 +1437,6 @@ engines:
     engine: mwmbl
     # api_url: https://api.mwmbl.org
     shortcut: mwm
-    disabled: true
 
   - name: niconico
     engine: niconico
@@ -2187,7 +2185,6 @@ engines:
     content_query: Snippet
     categories: [general, web]
     shortcut: wib
-    disabled: true
     about:
       website: https://wiby.me/
 
