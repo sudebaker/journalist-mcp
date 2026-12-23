@@ -142,3 +142,40 @@ This is not a census of contracts awarded in Burgos during 2025. Hosted profiles
 timed out even at 420 seconds. The next PR pilot attempts February 2025 for
 hosted profiles with a 900-second budget and explicit transfer progress on
 failure; the other sources retain January. Historical coverage remains unknown.
+
+## Stage C: conservative analytical tools
+
+The opt-in procurement toolset also includes five deterministic, read-only
+analytic tools with a required single dataset, 1–12 exact archive periods and
+an explicit award-date interval. Annual/month overlap in the same year is rejected.
+All results report imported/missing periods and unknown publication completeness.
+For selected source IDs, choose the latest observed version in the selected
+published packages *before* applying filters; exclude undated/tied conflicting
+versions and latest withdrawals. Never infer current state beyond those packages.
+Do not aggregate across sources or map suppliers by names; only exact published
+NIF/CIF/VAT identifiers. Single-winner, unambiguous single-award/lot observations
+with exact nonnegative EUR tax-exclusive awards and valid award dates only.
+Exclusions are counted, but count units may be sources or result observations
+as indicated by their keys. Lot metadata comes from that lot, not whole-project
+budget or geography. No currency conversion. Broad scopes over 10,000 latest
+rows fail without partial metrics.
+
+* procurement_supplier_profile: exact identifier history, attributable net totals,
+  and bounded version/lot/result references.
+* procurement_concentration: shares and HHI (0–10,000) only across eligible
+  observed award amounts, not the underlying market or a measure of corruption.
+* procurement_split_detection: hosted minor channel only, exact buyer platform
+  identifier, same supplier, single exact CPV and contract type. At least two
+  distinct sources with a single unambiguous non-lot award each below a user-set
+  decimal threshold in a rolling time window; aggregate reaches threshold.
+  Windows may overlap. No automatic statutory limit or legal conclusion.
+* procurement_price_comparison: same exact execution NUTS, single exact CPV and
+  type, at least five distinct source IDs. Quartiles compare total awarded
+  amounts, not unit prices or overruns; scope, quantities and quality may differ.
+* procurement_anomalies: explicitly reported one tender (not zero/unknown) and
+  award above a uniquely comparable reported net budget for the same project/lot.
+  Reports availability denominators and evidence references, not risk scores.
+
+The original February hosted profile request failed after three URL errors before
+receiving bytes (run 51386587997). January minor import and query integration
+passed (48,315 events, 214 exact ES412 versions); hosted profiles remain unverified.

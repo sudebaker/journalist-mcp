@@ -73,3 +73,8 @@ toolsets:
       - procurement_contract
       - procurement_party
       - procurement_evidence
+      - procurement_supplier_profile
+      - procurement_concentration
+      - procurement_split_detection
+      - procurement_price_comparison
+      - procurement_anomalies

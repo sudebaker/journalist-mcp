@@ -167,8 +167,36 @@ def check_queries(path, dataset, sha, size, url, period, limits):
             raise ValueError("missing required query results")
         if not any(r["archive_sha256"]==sha for r in evidence["rows"]):
             raise ValueError("archive evidence mismatch")
+        # Real-data analytical smoke: no supplier identities or suspicion metrics in CI logs.
+        from .analytics import run as analyse, shape as ashape, fetch as afetch, observations as aobservations
+        base={"dataset":dataset.key,"periods":[period],"award_from":"2025-01-01","award_to":"2025-12-31","execution_nuts":"ES412"}
+        cq=ashape("concentration",base)
+        candidates,_=afetch(conn,cq)
+        eligible,_,_=aobservations(candidates,cq)
+        if not eligible:
+            raise ValueError("no eligible 2025 analytics observations")
+        k=eligible[0]["supplier"]
+        profile=analyse(conn,"supplier_profile",ashape("supplier_profile",{**base,"supplier_scheme":k[0],"supplier_identifier":k[1]}))
+        concentration=analyse(conn,"concentration",cq)
+        anomaly=analyse(conn,"anomalies",ashape("anomalies",base))
+        comparable=next((x for x in eligible if len(x["cpv"])==1 and x["contract_type"]),None)
+        if comparable:
+            price=analyse(conn,"price_comparison",ashape("price_comparison",{**base,"cpv":comparable["cpv"][0],"contract_type":comparable["contract_type"]}))
+            price_status=price["metric"].get("status","calculated")
+        else:
+            price_status="no_comparable_scope"
+        buyer_id=next((i for r in rows for i in (r["buyer"] or {}).get("identifiers",[]) if i.get("scheme") in ("ID_OC_PLAT","ID_PLATAFORMA") and i.get("value")),None)
+        if buyer_id:
+            split=analyse(conn,"split_detection",ashape("split_detection",{**base,"buyer_scheme":buyer_id["scheme"],"buyer_identifier":buyer_id["value"],"threshold_eur":"10000"}))
+            split_status="executed"
+        else:
+            split_status="no_exact_buyer_identifier"
         return {"imported_events":batch["rows_seen"],"exact_burgos_versions":len(rows),
-                "coverage_batch_present":True,"history_present":True,"evidence_verified":True,"party_present":True}
+                "coverage_batch_present":True,"history_present":True,"evidence_verified":True,"party_present":True,
+                "analytics":{"eligible_2025_awards":concentration["eligible_award_observations"],
+                  "supplier_profile_executed":profile["eligible_award_observations"]>0,
+                  "concentration_executed":True,"anomalies_executed":True,
+                  "price_comparison_status":price_status,"split_screen_status":split_status}}
     finally:
         conn.close()
 
