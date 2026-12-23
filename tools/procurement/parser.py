@@ -77,8 +77,8 @@ def project(node, warnings):
     return {"name": value(node, "cbc:Name"), "contract_type": value(node, "cbc:TypeCode"),
             "cpv": [text(e) for e in nodes(node, "cac:RequiredCommodityClassification/cbc:ItemClassificationCode") if text(e)],
             "execution_locations": [
-                {"country_subentity": value(loc, "cbc:CountrySubentity"),
-                 "country_subentity_code": value(loc, "cbc:CountrySubentityCode"),
+                {"country_subentity": value(loc, "cbc:CountrySubentity") or value(loc, "cac:Address/cbc:CountrySubentity"),
+                 "country_subentity_code": value(loc, "cbc:CountrySubentityCode") or value(loc, "cac:Address/cbc:CountrySubentityCode"),
                  "city": value(loc, "cac:Address/cbc:CityName"),
                  "postal_zone": value(loc, "cac:Address/cbc:PostalZone")}
                 for loc in nodes(node, "cac:RealizedLocation")],

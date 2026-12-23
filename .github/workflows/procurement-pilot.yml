@@ -1,0 +1,40 @@
+name: Procurement pilot Burgos 2025
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'tools/procurement/pilot.py'
+      - '.github/workflows/procurement-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    name: Inspect ${{ matrix.dataset }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [placsp_profiles, placsp_aggregated, placsp_minor, placsp_buyers]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install inspection dependencies
+        run: pip install lxml==6.1.1 openpyxl==3.1.5
+      - name: Inspect published package (no production access)
+        env:
+          PYTHONPATH: tools
+        run: |
+          set -o pipefail
+          python -m procurement.pilot "${{ matrix.dataset }}" --deadline 180 | tee pilot.json
+      - name: Upload aggregate report only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procurement-pilot-${{ matrix.dataset }}
+          path: pilot.json
+          if-no-files-found: warn
+          retention-days: 7

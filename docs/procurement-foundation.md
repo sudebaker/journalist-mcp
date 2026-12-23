@@ -73,3 +73,18 @@ Burgos 2025 coverage has been validated yet. Next: pilot with official monthly
 archives, characterize missing/changed records, validate against published originals,
 then design read-only coverage/search/contract/party/evidence tools. Existing live
 search parsers are not replaced in this phase.
+
+## Burgos 2025 read-only pilot
+
+Run `PYTHONPATH=tools python -m procurement.pilot placsp_profiles` (or
+`placsp_aggregated`, `placsp_minor`, `placsp_buyers`). For a supplied official
+archive add `--file path`; local provenance remains unverified. The pilot workflow
+runs all four sources independently and saves aggregate JSON, not original records.
+It uses annual archives of updates, not a census of contracts awarded in 2025.
+For geography it reports separate, overlapping signals: execution NUTS ES412,
+exact province name, buyer address NUTS/name, and candidate buyer postal code
+09xxx. No title or supplier address inference. Distinct IDs and versions are
+per dataset; they are not cross-source contract counts. The current workbook
+snapshot is not historical evidence. The report compares raw execution NUTS
+against the normalizer, and measures identifier, award-date, amount and source
+link presence on distinct candidate versions; these are not corruption indicators.
