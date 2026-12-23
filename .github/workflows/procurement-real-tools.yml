@@ -1,0 +1,74 @@
+name: Procurement five-tool validation Burgos 2025
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'tests/procurement/real_tool_validation.py'
+      - '.github/workflows/procurement-real-tools.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: procurement
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: procurement_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U procurement -d procurement_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PYTHONPATH: tools
+      PROCUREMENT_DATABASE_URL: postgresql://procurement:ci-only@localhost:5432/procurement_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install inspection dependencies
+        run: pip install lxml==6.1.1 openpyxl==3.1.5 psycopg2-binary==2.9.10
+      - name: Initialize disposable database
+        run: python -m procurement init-db
+      - name: Provision read-only role
+        run: |
+          python - <<'PY'
+          import os, psycopg2
+          with psycopg2.connect(os.environ["PROCUREMENT_DATABASE_URL"]) as c, c.cursor() as cur:
+              cur.execute("CREATE ROLE procurement_reader LOGIN PASSWORD 'ci-reader-only'")
+              cur.execute("GRANT USAGE ON SCHEMA procurement TO procurement_reader")
+              cur.execute("GRANT SELECT ON ALL TABLES IN SCHEMA procurement TO procurement_reader")
+              cur.execute("ALTER ROLE procurement_reader SET default_transaction_read_only = on")
+          PY
+      - name: Preflight actual tool entrypoints before long acquisition
+        env:
+          PROCUREMENT_READ_DATABASE_URL: postgresql://procurement_reader:ci-reader-only@localhost:5432/procurement_test
+        run: python tests/procurement/real_tool_validation.py --preflight
+      - name: Reimport exact annual packages
+        run: |
+          set -o pipefail
+          python -m procurement.backfill placsp_minor 2025 --archive-dir "$RUNNER_TEMP/procurement-archives" --deadline 600 | tee backfill.ndjson
+      - name: Run actual tool entrypoints with read-only role
+        env:
+          PROCUREMENT_READ_DATABASE_URL: postgresql://procurement_reader:ci-reader-only@localhost:5432/procurement_test
+        run: |
+          set -o pipefail
+          python tests/procurement/real_tool_validation.py | tee tools.ndjson
+      - name: Upload aggregate reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procurement-five-tool-validation
+          path: |
+            backfill.ndjson
+            tools.ndjson
+          if-no-files-found: warn
+          retention-days: 7
