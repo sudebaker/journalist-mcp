@@ -59,7 +59,7 @@ type ServerConfig struct {
 	Port int `yaml:"port"`
 	// Name is the human-readable service name for logging and health checks
 	Name string `yaml:"name"`
-	// BaseURL is the public-facing URL for SSE clients (e.g., "https://mcp.example.com")
+	// BaseURL is the public-facing URL for MCP clients (e.g., "https://mcp.example.com")
 	BaseURL string `yaml:"base_url"`
 	// RateLimitRPS defines requests per second limit (0 = disabled)
 	RateLimitRPS float64 `yaml:"rate_limit_rps"`

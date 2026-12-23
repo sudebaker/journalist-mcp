@@ -1,14 +1,12 @@
 // Package transport provides HTTP transport layer implementations for the MCP server.
 //
 // This package implements the server-side HTTP handlers for the MCP protocol,
-// supporting both the legacy SSE (Server-Sent Events) transport and the modern
-// Streamable HTTP specification. It wraps the mcp-go library server and adds
+// supporting Streamable HTTP. It wraps the mcp-go library server and adds
 // middleware for CORS, rate limiting, request logging, and distributed tracing.
 //
 // # Supported Transports
 //
 //   - Streamable HTTP (2025 spec): POST /mcp - Modern bidirectional transport
-//   - SSE (2024 spec): GET /sse, POST /message - Legacy unidirectional transport
 //
 // # Middleware Chain
 //
@@ -34,8 +32,6 @@
 //	/metrics    - Prometheus metrics (GET)
 //	/openapi.json - OpenAPI spec (GET)
 //	/mcp        - MCP Streamable HTTP endpoint (POST)
-//	/sse        - MCP SSE endpoint (GET)
-//	/message    - MCP SSE message endpoint (POST)
 package transport
 
 import (
@@ -160,12 +156,7 @@ type MCPConfig struct {
 
 // NewMCPServer creates a new MCP server with configured transports and middleware.
 //
-// This constructor initializes both Streamable HTTP (modern) and SSE (legacy)
-// transports, along with optional rate limiting and CORS middleware.
-//
-// The server uses WithUseFullURLForMessageEndpoint(false) for SSE, which makes
-// clients interpret message endpoints relative to their connection origin. This
-// supports multi-network deployments (e.g., localhost development vs host.docker.internal).
+// This constructor initializes Streamable HTTP with optional rate limiting and CORS.
 //
 // Parameters:
 //   - mcpServer: the underlying mcp-go server instance (from mcp.NewServer())
@@ -258,7 +249,7 @@ func (s *MCPServer) Start() error {
 	mux.HandleFunc("/upload", s.authMiddleware(s.handleUpload))
 
 	// Files endpoint (GET /files/{tool}/{filename}) - serve generated files
-	mux.HandleFunc("/files/", s.handleFiles)
+	mux.Handle("/files/", bearerAuthHandler(mcpAPIKey, "/files/")(http.HandlerFunc(s.handleFiles)))
 
 	// Start background TTL cleanup goroutine for uploaded files
 	go s.startUploadCleanup()
@@ -549,7 +540,7 @@ func (s *MCPServer) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 
 // handleFiles serves generated files via GET /files/{tool}/{filename}.
 // Resolves to {filesDir}/{tool}/{filename} and serves with Content-Type detection.
-// Path traversal is blocked — only paths containing ".." are rejected.
+// Path traversal and symlinks escaping the configured directory are rejected.
 func (s *MCPServer) handleFiles(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -581,20 +572,28 @@ func (s *MCPServer) handleFiles(w http.ResponseWriter, r *http.Request) {
 	// Resolve to absolute path
 	filePath := filepath.Join(s.filesDir, path)
 
-	// Verify the resolved path is within filesDir (double-check against symlink traversal)
-	absFilesDir, _ := filepath.Abs(s.filesDir)
-	absFilePath, _ := filepath.Abs(filePath)
-	if !strings.HasPrefix(absFilePath, absFilesDir) {
-		log.Warn().Str("resolved", absFilePath).Str("allowed", absFilesDir).Msg("Path escape detected in /files/")
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
-	// Check file exists
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+	// Resolve existing symlinks before checking containment.
+	root, err := filepath.EvalSymlinks(s.filesDir)
+	if err != nil {
 		http.Error(w, "File not found", http.StatusNotFound)
 		return
 	}
+	resolved, err := filepath.EvalSymlinks(filePath)
+	if err != nil {
+		http.Error(w, "File not found", http.StatusNotFound)
+		return
+	}
+	rel, err := filepath.Rel(root, resolved)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || !info.Mode().IsRegular() {
+		http.Error(w, "File not found", http.StatusNotFound)
+		return
+	}
+	filePath = resolved
 
 	// Serve the file
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filepath.Base(filePath)))

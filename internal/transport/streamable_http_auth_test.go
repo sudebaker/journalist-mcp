@@ -3,6 +3,8 @@ package transport
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -66,5 +68,34 @@ func TestBearerAuthHandler_NonBearerScheme(t *testing.T) {
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("expected 401 for non-Bearer scheme, got %d", w.Code)
+	}
+}
+func TestGeneratedFilesContainmentAndAuth(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "safe.txt"), []byte("safe"), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("secret"), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(root, "escape.txt")); err != nil { t.Fatal(err) }
+	s := &MCPServer{filesDir: root}
+	h := bearerAuthHandler("fixture-key", "/files/")(http.HandlerFunc(s.handleFiles))
+	for _, tc := range []struct{ path, token string; code int }{
+		{"/files/safe.txt", "", 401}, {"/files/safe.txt", "fixture-key", 200},
+		{"/files/escape.txt", "fixture-key", 403}, {"/files/", "fixture-key", 404},
+	} {
+		req := httptest.NewRequest("GET", tc.path, nil)
+		if tc.token != "" { req.Header.Set("Authorization", "Bearer "+tc.token) }
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != tc.code { t.Errorf("%s: got %d want %d", tc.path, w.Code, tc.code) }
+	}
+}
+
+func TestRootRejectsNonEndpointPaths(t *testing.T) {
+	s := &MCPServer{}
+	for _, path := range []string{"/sse", "/message"} {
+		w := httptest.NewRecorder()
+		s.handleRoot(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s unexpectedly returned %d", path, w.Code)
+		}
 	}
 }

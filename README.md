@@ -9,7 +9,7 @@ JSON contract over stdin/stdout.
 
 ## Highlights
 
-- **Streamable HTTP transport** (`POST /mcp`, 2025 spec) plus health, metrics,
+- **Streamable HTTP transport** (only supported MCP transport) (`POST /mcp`, 2025 spec) plus health, metrics,
   upload, and OpenAPI endpoints.
 - **42 OSINT tools** discovered from `tools/*/tool.yaml` manifests — no code
   changes to add or remove capabilities.
@@ -120,7 +120,7 @@ Optional / auth-related:
 | `MCP_API_KEY`         | Bearer token for `POST /mcp` (empty = unprotected)   |
 | `MCP_UPLOAD_API_KEY`  | Bearer token for `POST /upload`                      |
 | `MCP_REQUIRE_SECRETS` | `true` → fail at load if required secrets are absent |
-| `BASE_URL`            | Public base URL for SSE/docs links                   |
+| `BASE_URL`            | Public base URL for docs links                   |
 
 Rate limiting and proxy trust live in config (`rate_limit_rps`,
 `rate_limit_burst`, `trusted_proxies`). `trusted_proxies` is empty by default —
@@ -270,7 +270,7 @@ docker compose -f deployments/docker-compose.yml start rustfs
 ```
 cmd/server/        Go entrypoint (build metadata via ldflags)
 internal/config/   Config load, validation, secret denylist
-internal/transport/ HTTP/SSE/MCP servers, CORS, rate limit, auth
+internal/transport/ Streamable HTTP MCP server, CORS, rate limit, auth
 internal/executor/ Tool subprocess execution + env/args validation
 tools/<name>/      Python tool + tool.yaml manifest (42 tools)
 configs/           YAML configs (base / EN / local override)
@@ -278,3 +278,6 @@ deployments/       Dockerfile, docker-compose, .env.example, SearXNG settings
 scripts/           backup.sh
 tests/             Go + Python tests (offline gate, live smoke)
 ```
+
+### Generated files
+When `MCP_API_KEY` is set, requests to `/files/` require the same Bearer token as `/mcp`. Generated files must be regular files contained within the configured directory. Do not expose an unauthenticated development instance to untrusted networks.

@@ -159,8 +159,11 @@ def test_duplicate_ids_stable_across_calls():
 
 def test_search_borme_section_c_direct_match_no_xml(monkeypatch):
     items = borme.iter_borme_items(REAL_BORME_SUMARIO)
-    borme.fetch_borme_day = lambda d: items  # type: ignore[assignment]
-    monkeypatch.setattr(borme, "fetch_province_xml", lambda url: None)
+    c_items = [it for it in items if it["seccion"] == "C"]
+    monkeypatch.setattr(borme, "fetch_borme_day", lambda d: c_items)
+    def unexpected_xml(url):
+        raise AssertionError("Section C must not fetch province XML")
+    monkeypatch.setattr(borme, "fetch_province_xml", unexpected_xml)
     results, err = borme.search_borme(
         "SAN GREGORIO", "name", "2026-09-03", "2026-09-03", count=10
     )
@@ -282,13 +285,15 @@ def test_fetch_borme_day_parses_real_nested_json(monkeypatch):
     assert items[1]["titulo"] == "CONTRATAS Y OBRAS SAN GREGORIO, S.A."
 
 
-def test_fetch_borme_day_non_200_returns_empty(monkeypatch):
+def test_fetch_borme_day_non_200_fails(monkeypatch):
     monkeypatch.setattr(borme, "fetch_borme_day", _REAL_FETCH_BORME_DAY)
     monkeypatch.setattr(
         "borme_search.main.request_with_retry",
         lambda *a, **k: _FakeResp500(),
     )
-    assert borme.fetch_borme_day("20260903") == []
+    import pytest
+    with pytest.raises(RuntimeError, match="HTTP 500"):
+        borme.fetch_borme_day("20260903")
 
 
 if __name__ == "__main__":

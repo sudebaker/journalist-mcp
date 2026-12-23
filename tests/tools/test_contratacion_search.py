@@ -169,6 +169,8 @@ def test_parse_entry_extracts_codice_fields_offline():
     assert md["estado"] == "ADJ"
     assert md["organo_contratacion"] == "AYUNTAMIENTO DE LAS SOMBRAS"
     assert md["adjudicatario_nombre"] == "MARISCOS Y CRUSTACEOS SLU"
+    assert md["adjudicatario_nif"] == "B70986187"
+    assert md["organo_nif"] == "Q1234567L"
     assert md["importe_estimado"] == "5000.00"
     assert "B70986187" in md["nifs"]
     # matching por nombre y por NIF

@@ -21,6 +21,8 @@ Estructura CODICE (verificada en runtime):
 
 No hay WAF ni CAPTCHA: el feed devuelve XML limpio (verificado por curl).
 """
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -29,7 +31,7 @@ import sys
 import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -66,7 +68,7 @@ NS = {
 }
 
 
-def _parse_date(value: str) -> datetime.date | None:
+def _parse_date(value: str) -> date | None:
     if not value:
         return None
     try:
@@ -77,7 +79,7 @@ def _parse_date(value: str) -> datetime.date | None:
 
 def _default_window(
     date_from: str, date_to: str
-) -> tuple[datetime.date, datetime.date]:
+) -> tuple[date, date]:
     today = datetime.now().date()
     desde = _parse_date(date_from) or (today - timedelta(days=DEFAULT_LOOKBACK_DAYS))
     hasta = _parse_date(date_to) or today
@@ -100,16 +102,16 @@ def _entry_matches(
         target_upper = (target or "").strip().upper()
         if not target_upper:
             return False
-        nifs = metadata.get("nifs") or []
+        nifs = [metadata.get("organo_nif", ""), *(w["nif"] for w in metadata.get("adjudicatarios", []))]
         if not nifs:
             return False
-        return target_upper in nifs
+        return target_upper in [n.upper() for n in nifs]
     target_norm = normalize_for_match(target)
     if not target_norm:
         return False
     candidates = [
         metadata.get("organo_contratacion") or "",
-        metadata.get("adjudicatario_nombre") or "",
+        *(w["nombre"] for w in metadata.get("adjudicatarios", [])),
     ]
     for name in candidates:
         name_norm = normalize_for_match(name)
@@ -165,6 +167,8 @@ def _parse_entry(entry, query: str) -> dict:
     adjudicatario = ""
     importe_estimado = ""
     nifs: list[str] = []
+    organo_nif = ""
+    adjudicatarios: list[dict] = []
     if cfs is not None:
         id_el = cfs.find("cbc:ContractFolderID", NS)
         if id_el is not None and id_el.text:
@@ -177,10 +181,14 @@ def _parse_entry(entry, query: str) -> dict:
         if lcp is not None:
             party = lcp.find("cac:Party", NS)
             organo = _extract_party_name(party)
+            organo_nif = next(iter(_collect_nifs(party)), "") if party is not None else ""
 
-        wp = cfs.find("cac:WinningParty", NS)
-        if wp is not None:
-            adjudicatario = _extract_party_name(wp)
+        for wp in cfs.findall(".//cac:WinningParty", NS):
+            winner = {"nombre": _extract_party_name(wp), "nif": next(iter(_collect_nifs(wp)), "")}
+            if winner not in adjudicatarios:
+                adjudicatarios.append(winner)
+        if adjudicatarios:
+            adjudicatario = adjudicatarios[0]["nombre"]
 
         est_el = cfs.find(
             ".//cbc:EstimatedOverallContractAmount", NS
@@ -198,7 +206,9 @@ def _parse_entry(entry, query: str) -> dict:
         "estado": estado,
         "importe_estimado": importe_estimado,
         "adjudicatario_nombre": adjudicatario,
-        "adjudicatario_nif": next((n for n in nifs if n), ""),
+        "adjudicatario_nif": adjudicatarios[0]["nif"] if adjudicatarios else "",
+        "organo_nif": organo_nif,
+        "adjudicatarios": adjudicatarios,
         "nifs": nifs,
         "resumen": summary[:500],
     }
@@ -217,9 +227,10 @@ def _parse_entry(entry, query: str) -> dict:
 def _search_live_atom(
     target: str,
     target_type: str,
-    desde: datetime.date,
-    hasta: datetime.date,
+    desde: date,
+    hasta: date,
     count: int,
+    coverage: dict | None = None,
 ) -> tuple[list[dict] | None, str | None]:
     """Crawlea el feed ATOM live siguiendo paginacion rel="next"."""
     if not REQUESTS_AVAILABLE:
@@ -255,7 +266,7 @@ def _search_live_atom(
         except ET.ParseError as exc:
             return None, f"no se pudo parsear el feed ATOM: {exc}"
 
-        page_max_date: datetime.date | None = None
+        page_max_date: date | None = None
         for entry in root.findall("atom:entry", NS):
             data = _parse_entry(entry, query_label)
             d = _parse_date(data.get("date") or "")
@@ -282,6 +293,11 @@ def _search_live_atom(
             break
         feed_url = next_link.get("href", "")
         if feed_url == LIVE_FEED:
+            return None, "PLACSP pagination loop"
+        if pages >= MAX_LIVE_PAGES:
+            if coverage is not None:
+                coverage["coverage_status"] = "partial"
+                coverage["coverage_warning"] = "PLACSP page limit reached before completing search"
             break
 
     return results, None
@@ -290,8 +306,8 @@ def _search_live_atom(
 def _search_zip_files(
     target: str,
     target_type: str,
-    desde: datetime.date,
-    hasta: datetime.date,
+    desde: date,
+    hasta: date,
     count: int,
 ) -> tuple[list[dict] | None, str | None]:
     """Descarga los ZIP anuales del rango y parsea los *.atom incluidos.
@@ -336,26 +352,28 @@ def _search_zip_files(
                     "Fallo al descargar ZIP",
                     extra_data={"url": zip_url, "error": str(exc)},
                 )
-                continue
+                return None, f"ZIP PLACSP unavailable for {year}: {exc}"
 
             if resp is None or resp.status_code != 200:
                 logger.warning(
                     "ZIP no disponible",
                     extra_data={"url": zip_url, "status_code": getattr(resp, "status_code", None)},
                 )
-                continue
+                if resp is not None:
+                    resp.close()
+                return None, f"ZIP PLACSP unavailable for {year}"
 
             try:
                 with open(zip_path, "wb") as fh:
                     for chunk in resp.iter_content(chunk_size=ZIP_CHUNK_SIZE):
                         if chunk:
                             fh.write(chunk)
-            except (OSError, Exception) as exc:
+            except Exception as exc:
                 logger.warning(
                     "Fallo al guardar ZIP",
                     extra_data={"url": zip_url, "error": str(exc)},
                 )
-                continue
+                return None, f"ZIP PLACSP download failed for {year}: {exc}"
             finally:
                 resp.close()
 
@@ -372,7 +390,7 @@ def _search_zip_files(
                                 "No se pudo parsear ATOM del ZIP",
                                 extra_data={"file": fname, "error": str(exc)},
                             )
-                            continue
+                            return None, f"invalid PLACSP ATOM in {year}: {fname}"
                         for entry in tree.getroot().findall("atom:entry", NS):
                             data = _parse_entry(entry, query_label)
                             d = _parse_date(data.get("date") or "")
@@ -382,11 +400,11 @@ def _search_zip_files(
                                 results.append(data)
                                 if len(results) >= count:
                                     return results, None
-            except zipfile.BadZipFile:
+            except zipfile.BadZipFile as exc:
                 logger.warning(
                     "ZIP corrupto", extra_data={"url": zip_url}
                 )
-                continue
+                return None, f"invalid PLACSP ZIP for {year}: {exc}"
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
@@ -399,6 +417,7 @@ def search_contratacion(
     date_from: str,
     date_to: str,
     count: int,
+    coverage: dict | None = None,
 ) -> tuple[list[dict] | None, str | None]:
     """Elige estrategia híbrida según la longitud del rango de fechas."""
     if not REQUESTS_AVAILABLE:
@@ -420,7 +439,7 @@ def search_contratacion(
         },
     )
     if span_days <= 90:
-        return _search_live_atom(target, target_type, desde, hasta, count)
+        return _search_live_atom(target, target_type, desde, hasta, count, coverage)
     return _search_zip_files(target, target_type, desde, hasta, count)
 
 
@@ -458,8 +477,9 @@ def main() -> None:
         if count <= 0:
             count = DEFAULT_COUNT
 
+        coverage = {}
         results, error = search_contratacion(
-            target, target_type, date_from, date_to, count
+            target, target_type, date_from, date_to, count, coverage
         )
         if error:
             write_response({
@@ -477,6 +497,8 @@ def main() -> None:
             f"({target_type})**\n",
             f"Rango de fechas: {desde.isoformat()} a {hasta.isoformat()}.\n",
         ]
+        if coverage.get("coverage_warning"):
+            lines.append("Cobertura parcial: " + coverage["coverage_warning"])
         if not results:
             lines.append("No se encontraron resultados.\n")
         else:
@@ -509,6 +531,8 @@ def main() -> None:
                 "evidence_type": "official_record",
                 "results": results,
                 "count": len(results),
+                "coverage_status": "partial" if len(results) >= count else "complete",
+                **coverage,
                 "date_from": desde.isoformat(),
                 "date_to": hasta.isoformat(),
                 "retrieved_at": retrieved_at,

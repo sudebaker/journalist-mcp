@@ -163,17 +163,21 @@ def fetch_borme_day(date_str: str) -> list[dict]:
             "BORME request failed",
             extra_data={"date": date_str, "error": str(exc)},
         )
+        raise RuntimeError(f"source unavailable for {date_str}") from exc
+    if resp.status_code == 404:
         return []
     if resp.status_code != 200:
-        return []
+        raise RuntimeError(f"source returned HTTP {resp.status_code} for {date_str}")
     try:
-        return iter_borme_items(resp.json())
+        payload = resp.json()
+        payload["data"]["sumario"]["diario"]
+        return iter_borme_items(payload)
     except Exception as exc:
         logger.warning(
             "BORME parse failed",
             extra_data={"date": date_str, "error": str(exc)},
         )
-        return []
+        raise RuntimeError(f"invalid source response for {date_str}") from exc
 
 
 def _evidence_from_secondary_item(item: dict, target: str, day_iso: str) -> list[dict] | None:
@@ -214,7 +218,11 @@ def _search_primary_day(
         for it, fut in zip(items, futures):
             xml_text = fut.result()
             if not xml_text:
-                continue
+                raise RuntimeError(f"province XML unavailable on {day_iso}")
+            try:
+                ET.fromstring(xml_text)
+            except ET.ParseError as exc:
+                raise RuntimeError(f"invalid province XML on {day_iso}") from exc
             for comp in parse_province_xml(xml_text):
                 if not name_matches(target, comp["name"]):
                     continue
@@ -263,7 +271,10 @@ def search_borme(
     results: list[dict] = []
     for d in dates:
         day_iso = datetime.strptime(d, "%Y%m%d").strftime("%Y-%m-%d")
-        items = fetch_borme_day(d)
+        try:
+            items = fetch_borme_day(d)
+        except RuntimeError as exc:
+            return None, str(exc)
         primary = [it for it in items if it.get("seccion") == "A"]
         secondary = [it for it in items if it.get("seccion") == "C"]
         for it in secondary:
@@ -274,7 +285,11 @@ def search_borme(
                     return results[:count], None
         if len(results) >= count:
             return results[:count], None
-        for ev in _search_primary_day(primary, target, count - len(results), day_iso):
+        try:
+            primary_results = _search_primary_day(primary, target, count - len(results), day_iso)
+        except RuntimeError as exc:
+            return None, str(exc)
+        for ev in primary_results:
             results.append(ev)
             if len(results) >= count:
                 return results[:count], None

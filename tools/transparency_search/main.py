@@ -119,12 +119,12 @@ def _search_publicidad_activa(
                 "transparencia_scrape_failed",
                 extra_data={"page": page, "status": resp.status_code},
             )
-            break
+            return [], f"Transparency portal HTTP {resp.status_code}, page {page}"
         parser = TransparenciaParser()
         parser.feed(resp.text)
         if not parser.results:
             logger.warning("PARSE_WARNING: no se encontraron resultados HTML")
-            break
+            return [], f"Unverified empty HTML response from Transparency portal (page {page})"
         for r in parser.results:
             title = r.get("title", "")
             if not title:
@@ -160,6 +160,8 @@ def search_transparency(
 ) -> tuple[list[dict] | None, str | None]:
     if not REQUESTS_AVAILABLE:
         return None, "la librería 'requests' no está disponible"
+    if search_scope not in ("all", "publicidad_activa"):
+        return None, f"Unsupported search scope: {search_scope}"
     results: list[dict] = []
     if search_scope in ("all", "publicidad_activa"):
         pa_results, err = _search_publicidad_activa(
@@ -219,8 +221,10 @@ def main() -> None:
         lines = [
             f"**Portal de Transparencia — Resultados para \"{target}\"**\n",
         ]
+        if search_scope == "all":
+            lines.append("Cobertura parcial: altos cargos no implementado.")
         if not results:
-            lines.append("No se encontraron resultados.")
+            lines.append("No se encontraron resultados en el ámbito consultado.")
         else:
             for i, r in enumerate(results, 1):
                 m = r.get("metadata", {}) or {}
@@ -241,6 +245,8 @@ def main() -> None:
                 "official": True, "confidence": 0.9,
                 "evidence_type": "official_record",
                 "results": results, "count": len(results),
+                "coverage_status": "partial" if search_scope == "all" or len(results) >= count else "bounded",
+                "unsupported_scopes": ["altos_cargos"] if search_scope == "all" else [],
                 "retrieved_at": retrieved_at, "query": target,
             },
         })
