@@ -9,39 +9,48 @@ from zipfile import ZipFile
 
 from .archive import Limits, observations, stage, validate_zip
 from .catalog import DATASETS
-from .parser import NS, first, nodes, parse_entry, read_atom, value
+from .parser import NS, first, nodes, parse_entry, parse_tombstone, read_atom, value, location
+from .buyers import BuyerIndex, burgos, normalized
 
-def loc_evidence(entry):
-    folder = first(entry, "ext:ContractFolderStatus")
-    execution = nodes(folder, "cac:ProcurementProject/cac:RealizedLocation")
-    for lot in nodes(folder, "cac:ProcurementProjectLot") + nodes(folder, "cac:ProcurementProject/cac:ProcurementProjectLot"):
-        execution += nodes(lot, "cac:ProcurementProject/cac:RealizedLocation") + nodes(lot, "cac:RealizedLocation")
-    codes = {value(loc, path) for loc in execution for path in
-             ("cbc:CountrySubentityCode", "cac:Address/cbc:CountrySubentityCode")}
-    names = {value(loc, path) for loc in execution for path in
-             ("cbc:CountrySubentity", "cac:Address/cbc:CountrySubentity")}
-    buyer = first(folder, "ext:LocatedContractingParty/cac:Party")
-    address = first(buyer, "cac:PostalAddress")
-    buyer_code = value(address, "cbc:CountrySubentityCode")
-    buyer_name = value(address, "cbc:CountrySubentity")
-    buyer_postal = value(address, "cbc:PostalZone") or ""
-    return {
-        "execution_nuts": "ES412" in codes,
-        "execution_name": "burgos" in {n.casefold() for n in names if n},
-        "buyer_nuts": buyer_code == "ES412",
-        "buyer_name": (buyer_name or "").casefold() == "burgos",
-        "buyer_postal_candidate": bool(re.fullmatch(r"09[0-9]{3}", buyer_postal)),
-        "execution_location_reported": bool(execution),
-    }
+def matches(location_data):
+    country = (location_data.get("country_code") or "").upper()
+    code = (location_data.get("country_subentity_code") or "").strip().upper()
+    return {"nuts": code == "ES412",
+            "name": country in ("", "ES") and normalized(location_data.get("country_subentity")) == "burgos",
+            "city": country in ("", "ES") and normalized(location_data.get("city")) == "burgos",
+            "postal_candidate": country in ("", "ES") and bool(re.fullmatch(r"09[0-9]{3}", location_data.get("postal_zone") or ""))}
 
-def summarize(path, dataset, sha, limits):
+def loc_evidence(entry, record=None):
+    record = record if record is not None else parse_entry(entry)
+    locations = [loc for project in [record["project"], *record["lots"]] for loc in project["execution_locations"]]
+    result = {"execution_location_reported": bool(locations)}
+    for kind in ("nuts", "name", "city", "postal_candidate"):
+        result["execution_"+kind] = any(matches(loc)[kind] for loc in locations)
+        result["buyer_"+kind] = matches((record["buyer"] or {}).get("location") or {})[kind]
+    result["buyer_parent_candidate"] = any(normalized(n) == "burgos" for n in (record["buyer"] or {}).get("parent_names", []))
+    return result
+
+def summarize(path, dataset, sha, limits, buyer_index=None):
     totals, warnings, signals, selected, failures = (Counter() for _ in range(5))
     ids, versions = set(), set()
     samples = []
+    other_tags, geo_codes, geo_paths, catalog_fields = (Counter() for _ in range(4))
     if dataset.kind == "xlsx":
+        rows = []
         for _, _, row in observations(path, dataset, sha, limits):
             totals["workbook_nonempty_rows"] += 1
-        return {"counts": dict(totals), "mapping_status": "unverified_snapshot_not_2025"}
+            if row.get("record_kind") == "catalog_header":
+                catalog_fields.update(row["catalog_fields"])
+            if row.get("buyer_catalog"):
+                rows.append(row)
+                totals["mapped_rows"] += 1
+                totals["burgos_current_candidates"] += burgos(row["buyer_catalog"])
+        index = BuyerIndex(rows)
+        totals["distinct_platform_ids"] = len(index.by_id)
+        totals["ambiguous_platform_ids"] = sum(len(r) > 1 for r in index.by_id.values())
+        totals["ambiguous_dir3"] = sum(len(r) > 1 for r in index.by_dir3.values())
+        return {"counts": dict(totals), "catalog_fields": dict(catalog_fields),
+                "mapping_status": "mapped_current_snapshot_not_2025" if rows else "unverified_snapshot_not_2025"}
     with ZipFile(path) as zf:
         members = sorted((i for i in validate_zip(zf, limits)
                           if not i.is_dir() and i.filename.lower().endswith(".atom")), key=lambda m: m.filename)
@@ -51,9 +60,20 @@ def summarize(path, dataset, sha, limits):
             with zf.open(member) as stream:
                 root = read_atom(stream)
                 totals["atom_members"] += 1
-                totals["non_entry_children"] += sum(1 for x in root if x.tag not in
-                    {f"{{{NS['a']}}}{tag}" for tag in ("entry","id","title","updated","link","author","generator","subtitle","rights","category","icon","logo","contributor")})
-                for ordinal, entry in enumerate(root.findall("a:entry", NS), 1):
+                known = {f"{{{NS['a']}}}{tag}" for tag in ("entry","id","title","updated","link","author","generator","subtitle","rights","category","icon","logo","contributor")}
+                for child in root:
+                    if child.tag not in known and isinstance(child.tag, str):
+                        other_tags[child.tag] += 1
+                events = (el for el in root if el.tag in (f"{{{NS['a']}}}entry", f"{{{NS['at']}}}deleted-entry"))
+                for ordinal, entry in enumerate(events, 1):
+                    if entry.tag == f"{{{NS['at']}}}deleted-entry":
+                        totals["withdrawal_events"] += 1
+                        try:
+                            parse_tombstone(entry)
+                            totals["valid_withdrawal_events"] += 1
+                        except ValueError:
+                            failures["invalid_withdrawal"] += 1
+                        continue
                     totals["source_entries"] += 1
                     try:
                         record = parse_entry(entry)
@@ -61,16 +81,30 @@ def summarize(path, dataset, sha, limits):
                         failures[type(exc).__name__] += 1
                         continue
                     totals["parsed_entries"] += 1
-                    geo = loc_evidence(entry)
+                    geo = loc_evidence(entry, record)
+                    folder = first(entry, "ext:ContractFolderStatus")
+                    # Count actual structural paths, never dump names or source IDs.
+                    for loc in folder.findall(".//cac:RealizedLocation", NS):
+                        for child in loc.iterdescendants():
+                            if not isinstance(child.tag, str):
+                                continue
+                            if child.tag == f"{{{NS['cbc']}}}CountrySubentityCode":
+                                token = (child.text or "").strip().upper()
+                                if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{0,3}", token):
+                                    geo_codes[token] += 1
+                                geo_paths["nuts_below_" + str(child.getparent().tag)] += 1
+                    if buyer_index is not None:
+                        match = buyer_index.candidates(record["buyer"], dataset.key)
+                        totals["catalog_unique_identity_matches"] += bool(match)
+                        geo["buyer_snapshot_candidate"] = bool(match and burgos(match))
                     totals["execution_location_reported"] += geo.pop("execution_location_reported")
+                    raw_nuts = any((el.text or "").strip().upper() == "ES412" for loc in folder.findall(".//cac:RealizedLocation", NS)
+                                   for el in loc.findall(".//cbc:CountrySubentityCode", NS))
+                    totals["raw_execution_nuts_missing_normalized"] += raw_nuts and not geo["execution_nuts"]
                     if not any(geo.values()):
                         continue
                     signals.update(k for k, v in geo.items() if v)
                     totals["burgos_candidate_observations"] += 1
-                    normalized_nuts = any(loc.get("country_subentity_code") == "ES412"
-                                          for project in [record["project"], *record["lots"]]
-                                          for loc in project["execution_locations"])
-                    totals["raw_execution_nuts_missing_normalized"] += geo["execution_nuts"] and not normalized_nuts
                     ids.add(record["source_id"])
                     key = (record["source_id"], record["version_sha256"])
                     if key in versions:
@@ -90,7 +124,9 @@ def summarize(path, dataset, sha, limits):
                     if len(samples) < 3 and geo["execution_nuts"]:
                         samples.append({"member": member.filename, "ordinal": ordinal,
                                         "version_sha256": record["version_sha256"]})
-    return {"counts": dict(totals), "geography_signals_observations_overlap": dict(signals),
+    totals["non_entry_children"] = sum(other_tags.values())
+    return {"counts": dict(totals), "other_feed_tags": dict(other_tags), "observed_nuts_codes": dict(geo_codes),
+            "geo_paths": dict(geo_paths), "geography_signals_observations_overlap": dict(signals),
             "candidate_distinct_source_ids": len(ids), "candidate_distinct_versions": len(versions),
             "quality_per_distinct_candidate_version": dict(selected),
             "warnings": dict(warnings), "parse_failures": dict(failures), "evidence_samples": samples}
@@ -100,7 +136,8 @@ def main(argv=None):
     p.add_argument("dataset", choices=DATASETS)
     p.add_argument("--file", type=Path)
     p.add_argument("--period", choices=["2025", *[f"2025-{m:02}" for m in range(1,13)]], default="2025")
-    p.add_argument("--deadline", type=int, default=180)
+    p.add_argument("--deadline", type=int, default=420)
+    p.add_argument("--with-buyers", action="store_true")
     args = p.parse_args(argv)
     dataset = DATASETS[args.dataset]
     period = "snapshot" if dataset.kind == "xlsx" else args.period
@@ -110,9 +147,21 @@ def main(argv=None):
         if not 1 <= args.deadline <= 600:
             raise ValueError("invalid deadline")
         limits = Limits(seconds=args.deadline)
-        with stage(dataset, period, args.file, limits) as (path, sha, size, _):
+        index = None
+        if args.with_buyers and dataset.kind != "xlsx":
+            buyer_diag = {}
+            output["buyer_catalog_acquisition"] = buyer_diag
+            try:
+                buyers = DATASETS["placsp_buyers"]
+                with stage(buyers, "snapshot", None, Limits(seconds=min(args.deadline,90)), buyer_diag) as (bp,bsha,bsz,_):
+                    index = BuyerIndex(row for _,_,row in observations(bp,buyers,bsha,limits))
+                    buyer_diag.update(status="inspected",sha256=bsha, distinct_platform_ids=len(index.by_id))
+            except Exception as exc:
+                buyer_diag.update(status="failed",error_kind=type(exc).__name__)
+        output["download"] = {}
+        with stage(dataset, period, args.file, limits, output["download"]) as (path, sha, size, _):
             output.update(sha256=sha, archive_bytes=size)
-            output.update(summarize(path, dataset, sha, limits))
+            output.update(summarize(path, dataset, sha, limits, index))
             output["status"] = "partial_parse" if output.get("parse_failures") else "inspected"
     except Exception as exc:
         output.update(status="failed", error_kind=type(exc).__name__)

@@ -2,6 +2,9 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
+import http.client
+import socket
+from urllib.error import HTTPError, URLError
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
@@ -11,7 +14,8 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 from zipfile import ZipFile
 
 from .catalog import Dataset
-from .parser import NS, read_atom, parse_entry
+from .parser import NS, read_atom, parse_entry, parse_tombstone
+from .buyers import header_map, buyer_row
 
 CHUNK = 256 * 1024
 
@@ -22,6 +26,8 @@ class Limits:
     member: int = 64 * 1024**2
     members: int = 50000
     seconds: int = 300
+    attempts: int = 3
+    socket_seconds: int = 45
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -43,23 +49,71 @@ def copy_bounded(src, dst, limit, deadline=None):
         dst.write(data)
     return digest.hexdigest(), size
 
+def download(url, path, limits, diagnostics=None):
+    """Retry transient acquisition failures from scratch, within one time budget."""
+    diagnostics = diagnostics if diagnostics is not None else {}
+    deadline = time.monotonic() + limits.seconds
+    failures = diagnostics.setdefault("attempt_failures", [])
+    opener = build_opener(NoRedirect())
+    for attempt in range(1, limits.attempts + 1):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("acquisition deadline reached")
+        diagnostics["attempts"] = attempt
+        try:
+            with opener.open(Request(url, headers={"User-Agent": "journalist-mcp-procurement/1.0", "Accept-Encoding": "identity"}),
+                             timeout=min(limits.socket_seconds, left)) as source, path.open("wb") as target:
+                if source.status != 200:
+                    raise ValueError(f"source HTTP {source.status}")
+                length = source.headers.get("Content-Length")
+                if length is not None and (not length.isascii() or not length.isdigit()):
+                    raise ValueError("invalid Content-Length")
+                expected = int(length) if length is not None else None
+                if expected is not None and expected > limits.archive:
+                    raise ValueError("archive byte limit exceeded")
+                if source.headers.get("Content-Encoding", "identity").lower() != "identity":
+                    raise ValueError("unexpected content encoding")
+                sha, size = copy_bounded(source, target, limits.archive, deadline)
+                if expected is not None and expected != size:
+                    raise http.client.IncompleteRead(b"", expected-size)
+                if not size:
+                    raise http.client.IncompleteRead(b"")
+                return sha, size
+        except (HTTPError, URLError, TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
+            code = getattr(exc, "code", None)
+            reason = getattr(exc, "reason", None)
+            transient = ((isinstance(exc, HTTPError) and code in (408, 429, 500, 502, 503, 504))
+                         or isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead))
+                         or isinstance(reason, (TimeoutError, ConnectionError, socket.gaierror)))
+            failures.append({"kind": type(exc).__name__, **({"http_status": code} if isinstance(code, int) else {})})
+            path.unlink(missing_ok=True)
+            if not transient or attempt >= limits.attempts or deadline <= time.monotonic():
+                raise
+            delay = min(2 ** attempt, 8)
+            # Honor numeric Retry-After within the total time budget; otherwise stop.
+            if isinstance(exc, HTTPError):
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                if retry_after:
+                    if not retry_after.isdigit():
+                        raise
+                    delay = max(delay, int(retry_after))
+                exc.close()
+            if delay >= deadline - time.monotonic():
+                raise
+            time.sleep(delay)
+    raise RuntimeError("no acquisition attempts configured")
+
 @contextmanager
-def stage(dataset: Dataset, period: str, file: Path | None, limits=Limits()):
+def stage(dataset: Dataset, period: str, file: Path | None, limits=Limits(), diagnostics=None):
     """Stage local fixture or official package, with no arbitrary URL argument."""
     url = dataset.package(period)
     with tempfile.TemporaryDirectory(prefix="procurement-") as tmp:
         path = Path(tmp) / "package"
-        with path.open("wb") as target:
-            if file is not None:
-                with file.open("rb") as source:
-                    sha, size = copy_bounded(source, target, limits.archive)
-            else:
-                deadline = time.monotonic() + limits.seconds
-                opener = build_opener(NoRedirect())
-                with opener.open(Request(url, headers={"User-Agent": "journalist-mcp-procurement/1.0"}), timeout=min(20, limits.seconds)) as source:
-                    if source.status != 200:
-                        raise ValueError(f"source HTTP {source.status}")
-                    sha, size = copy_bounded(source, target, limits.archive, deadline)
+        if file is not None:
+            with path.open("wb") as target, file.open("rb") as source:
+                sha, size = copy_bounded(source, target, limits.archive)
+        else:
+            sha, size = download(url, path, limits, diagnostics)
         yield path, sha, size, url
 
 def validate_zip(zf, limits):
@@ -94,15 +148,26 @@ def observations(path, dataset, sha, limits=Limits()):
                     for sheet in wb:
                         if sheet.max_row is not None and sheet.max_row > 100000 or sheet.max_column is not None and sheet.max_column > 256:
                             raise ValueError("workbook dimensions exceed limit")
+                        mapping = {}
                         for i, row in enumerate(sheet.iter_rows(values_only=True), 1):
                             if i > 100000 or len(row) > 256:
                                 raise ValueError("workbook row/column limit exceeded")
                             if not any(v is not None for v in row):
                                 continue
                             values = [str(v) if v is not None else None for v in row]
+                            if not mapping and i <= 10:
+                                mapping = header_map(row)
+                                if mapping:
+                                    yield sheet.title, i, {"source_id": f"{sha}:{sheet.title}:{i}", "version_sha256": sha,
+                                        "updated": None, "record_kind": "catalog_header", "catalog_fields": sorted(mapping),
+                                        "catalog_values": values, "warnings": []}
+                                    continue
+                            data = buyer_row(values, mapping) if mapping else None
                             yield sheet.title, i, {
                                 "source_id": f"{sha}:{sheet.title}:{i}", "version_sha256": sha,
-                                "updated": None, "catalog_values": values, "warnings": ["catalog_mapping_unverified"],
+                                "updated": None, "record_kind": "catalog_row", "catalog_values": values,
+                                "buyer_catalog": data if data and data["platform_id"] and data["name"] else None,
+                                "warnings": [] if data and data["platform_id"] and data["name"] else ["catalog_mapping_unverified"],
                             }
                 finally:
                     wb.close()
@@ -113,8 +178,9 @@ def observations(path, dataset, sha, limits=Limits()):
         for item in members:
             with zf.open(item) as source:
                 root = read_atom(source)
-                for i, entry in enumerate(root.findall("a:entry", NS), 1):
-                    yield item.filename, i, parse_entry(entry)
+                events = (el for el in root if el.tag in (f"{{{NS['a']}}}entry", f"{{{NS['at']}}}deleted-entry"))
+                for i, event in enumerate(events, 1):
+                    yield item.filename, i, parse_entry(event) if event.tag == f"{{{NS['a']}}}entry" else parse_tombstone(event)
 
 def archive_local(path, sha, size, directory):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)

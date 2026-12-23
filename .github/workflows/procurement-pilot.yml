@@ -18,7 +18,7 @@ jobs:
   inspect:
     name: Inspect ${{ matrix.dataset }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +36,7 @@ jobs:
           PILOT_PERIOD: ${{ inputs.period || '2025-01' }}
         run: |
           set -o pipefail
-          python -m procurement.pilot "${{ matrix.dataset }}" --period "$PILOT_PERIOD" --deadline 180 | tee pilot.json
+          python -m procurement.pilot "${{ matrix.dataset }}" --period "$PILOT_PERIOD" --deadline 420 --with-buyers | tee pilot.json
       - name: Upload aggregate report only
         if: always()
         uses: actions/upload-artifact@v4

@@ -7,6 +7,7 @@ from lxml import etree
 
 NS = {
     "a": "http://www.w3.org/2005/Atom",
+    "at": "http://purl.org/atompub/tombstones/1.0",
     "cbc": "urn:dgpe:names:draft:codice:schema:xsd:CommonBasicComponents-2",
     "cac": "urn:dgpe:names:draft:codice:schema:xsd:CommonAggregateComponents-2",
     "ext": "urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonAggregateComponents-2",
@@ -73,15 +74,24 @@ BUDGET = [("EstimatedOverallContractAmount", "estimated", "unknown"),
 AWARD = [("TaxExclusiveAmount", "award", "excluded"), ("TaxInclusiveAmount", "award", "included"),
          ("PayableAmount", "award_reported_payable", "unknown")]
 
+def location(node):
+    address = first(node, "cac:Address")
+    if address is None:
+        address = node
+    code = value(node, "cbc:CountrySubentityCode") or value(address, "cbc:CountrySubentityCode")
+    country_code = value(address, "cac:Country/cbc:IdentificationCode")
+    # Some documents nest the NUTS code in the Country name field; only accept code-shaped values.
+    nested = value(address, "cac:Country/cbc:Name")
+    if not code and nested and re.fullmatch(r"[A-Z]{2}[A-Z0-9]{1,3}", nested.upper()):
+        code = nested
+    return {"country_subentity": value(node, "cbc:CountrySubentity") or value(address, "cbc:CountrySubentity"),
+            "country_subentity_code": code, "country_code": country_code,
+            "city": value(address, "cbc:CityName"), "postal_zone": value(address, "cbc:PostalZone")}
+
 def project(node, warnings):
     return {"name": value(node, "cbc:Name"), "contract_type": value(node, "cbc:TypeCode"),
             "cpv": [text(e) for e in nodes(node, "cac:RequiredCommodityClassification/cbc:ItemClassificationCode") if text(e)],
-            "execution_locations": [
-                {"country_subentity": value(loc, "cbc:CountrySubentity") or value(loc, "cac:Address/cbc:CountrySubentity"),
-                 "country_subentity_code": value(loc, "cbc:CountrySubentityCode") or value(loc, "cac:Address/cbc:CountrySubentityCode"),
-                 "city": value(loc, "cac:Address/cbc:CityName"),
-                 "postal_zone": value(loc, "cac:Address/cbc:PostalZone")}
-                for loc in nodes(node, "cac:RealizedLocation")],
+            "execution_locations": [location(loc) for loc in nodes(node, "cac:RealizedLocation")],
             "amounts": amounts(first(node, "cac:BudgetAmount"), BUDGET, warnings)}
 
 def parse_entry(entry):
@@ -94,11 +104,16 @@ def parse_entry(entry):
     updated = timestamp(updated_raw)
     if updated is None:
         warnings.append("invalid_or_missing_update")
-    buyer = party(first(folder, "ext:LocatedContractingParty/cac:Party"))
+    located = first(folder, "ext:LocatedContractingParty")
+    buyer_node = first(located, "cac:Party")
+    buyer = party(buyer_node)
+    if buyer is not None:
+        buyer["location"] = location(first(buyer_node, "cac:PostalAddress"))
+        buyer["parent_names"] = [text(el) for el in located.findall(".//ext:ParentLocatedParty/cac:PartyName/cbc:Name", NS) if text(el)]
     if buyer is None or not buyer["identifiers"]:
         warnings.append("missing_buyer_identifier")
     project_node = first(folder, "cac:ProcurementProject")
-    result = {"source_id": source_id, "updated": updated, "updated_raw": updated_raw,
+    result = {"record_kind": "contract", "source_id": source_id, "updated": updated, "updated_raw": updated_raw,
               "folder_id": value(folder, "cbc:ContractFolderID"), "title": value(entry, "a:title"),
               "status": value(folder, "bext:ContractFolderStatusCode"),
               "procedure": value(folder, "cac:TenderingProcess/cbc:ProcedureCode"),
@@ -132,6 +147,13 @@ def parse_entry(entry):
     # XML hash identifies this source version; exact archive/member/ordinal retained separately.
     result["version_sha256"] = hashlib.sha256(etree.tostring(entry, method="c14n")).hexdigest()
     return result
+
+def parse_tombstone(node):
+    source_id, raw = node.get("ref"), node.get("when")
+    if not source_id or not raw or not timestamp(raw):
+        raise ValueError("invalid Atom tombstone")
+    return {"record_kind": "withdrawal", "source_id": source_id, "updated": timestamp(raw),
+            "updated_raw": raw, "warnings": [], "version_sha256": hashlib.sha256(etree.tostring(node, method="c14n")).hexdigest()}
 
 def read_atom(stream):
     parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)

@@ -92,3 +92,26 @@ per dataset; they are not cross-source contract counts. The current workbook
 snapshot is not historical evidence. The report compares raw execution NUTS
 against the normalizer, and measures identifier, award-date, amount and source
 link presence on distinct candidate versions; these are not corruption indicators.
+
+## Pilot hardening (parser v3)
+
+- Bounded acquisition retries transient socket/HTTP failures up to three attempts
+  with backoff, numeric Retry-After, Content-Length and size checks, no redirect,
+  and a shared deadline. Partial files are discarded, not concatenated. For
+  long downloads use monthly packages and `--deadline`; unavailable is not empty.
+- Atom withdrawals (RFC 6721) are preserved as record_kind=withdrawal with raw
+  reference/time, never as new contracts or physical deletions. The v3 ordinal
+  is the position among entries and withdrawal events. Unknown feed tags are
+  quantified by the pilot. Latest-state reconciliation remains a later phase.
+- Buyer workbook is mapped by recognized header aliases, not column position.
+  Raw rows remain available; unknown layout is explicitly unverified. ID_OC_PLAT
+  matching is restricted to hosted and minor sources; aggregated identities
+  cannot use that identifier globally. DIR3 unique concordance is allowed;
+  NIF-only/name-only matching is deliberately not automatic. A current snapshot
+  supplies candidate geography, not historical proof.
+- Location signals distinguish execution, contracting authority, current
+  catalogue and postal candidates. The pilot reports NUTS codes and XML tag
+  counts without outputting personal contact details.
+- Initial January 2025 pilot: aggregated file parsed 18,638 entries; 35,494
+  unclassified XML children and no Burgos matches with the original filter.
+  Profiles/minors timed out, so no complete 2025 coverage is inferred.
