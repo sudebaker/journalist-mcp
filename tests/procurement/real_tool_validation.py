@@ -1,5 +1,6 @@
 """Live annual validation against frozen official package hashes; aggregate-only output."""
 from collections import defaultdict
+from contextlib import closing
 from decimal import Decimal
 import json
 import os
@@ -121,15 +122,35 @@ def compact(tool, result, duration, manifest):
 
 def main():
     import psycopg2
-    manifest = json.loads(MANIFEST.read_text())
-    with psycopg2.connect(os.environ["PROCUREMENT_READ_DATABASE_URL"], connect_timeout=5) as conn:
+    preflight = sys.argv[1:] == ["--preflight"]
+    if sys.argv[1:] and not preflight:
+        raise ValueError("invalid arguments")
+    manifest = {} if preflight else json.loads(MANIFEST.read_text())
+    # closing does not start a transaction: verify_manifest and analytics.fetch
+    # each manage their own non-nested transaction on this connection.
+    with closing(psycopg2.connect(os.environ["PROCUREMENT_READ_DATABASE_URL"], connect_timeout=5)) as conn:
         verify_manifest(conn, manifest)
         rows, periods = analytics.fetch(conn, analytics.shape("concentration", BASE))
         awards, _, _ = analytics.observations(rows, analytics.shape("concentration", BASE))
-        if periods != BASE["periods"] or not awards:
+        if not preflight and (periods != BASE["periods"] or not awards):
             raise RuntimeError("empty annual scope")
         supplier, price, buyer = scope_selection(rows, awards)
-    conn.close()
+    if preflight:
+        if periods or rows or awards:
+            raise RuntimeError("preflight requires empty disposable DB")
+        scopes = {
+            "concentration": {}, "anomalies": {},
+            "supplier_profile": {"supplier_scheme": "NIF", "supplier_identifier": "TEST-FIXTURE"},
+            "price_comparison": {"cpv": "12345678", "contract_type": "2"},
+            "split_detection": {"buyer_scheme": "ID_PLATAFORMA", "buyer_identifier": "TEST-FIXTURE",
+                                "threshold_eur": str(THRESHOLD), "window_days": 30},
+        }
+        for tool, scope in scopes.items():
+            result, _ = call(tool, {**BASE, **scope})
+            if result["analysis_status"] != "no_imported_period":
+                raise RuntimeError("unexpected preflight status")
+        emit({"event": "preflight_passed", "tools_executed": len(scopes), "dedicated_read_only_role": True})
+        return 0
     emit({"event": "validated_input", "periods": periods, "eligible_award_observations": len(awards),
           "same_archive_hashes": True, "dedicated_read_only_role": True})
     specs = [("concentration", {}, True), ("anomalies", {}, True),
@@ -164,5 +185,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        emit({"event": "failed", "error_kind": type(exc).__name__})
+        emit({"event": "failed", "error_kind": type(exc).__name__, "sqlstate": getattr(exc, "pgcode", None)})
         sys.exit(1)
