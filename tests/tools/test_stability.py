@@ -38,6 +38,16 @@ class StabilityTests(unittest.TestCase):
         self.assertEqual(len(result["metadata"]["adjudicatarios"]), 2)
         self.assertTrue(contracts._entry_matches(result, "B12345678", "cif"))
 
+    def test_contract_page_limit_is_partial(self):
+        day = contracts.date(2026, 1, 1)
+        payload = b'<feed xmlns="http://www.w3.org/2005/Atom"><link rel="next" href="https://example.invalid/next"/></feed>'
+        coverage = {}
+        with patch.object(contracts, "REQUESTS_AVAILABLE", True), patch.object(contracts, "MAX_LIVE_PAGES", 1), patch.object(contracts, "request_with_retry", return_value=Mock(status_code=200, content=payload)):
+            results, error = contracts._search_live_atom("fixture", "name", day, day, 10, coverage)
+        self.assertIsNone(error)
+        self.assertEqual(results, [])
+        self.assertEqual(coverage["coverage_status"], "partial")
+
     def test_transparency_failure_not_empty_success(self):
         with patch.object(transparency, "REQUESTS_AVAILABLE", True):
             with patch.object(transparency, "request_with_retry", return_value=Mock(status_code=503)):

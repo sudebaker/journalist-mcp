@@ -159,8 +159,11 @@ def test_duplicate_ids_stable_across_calls():
 
 def test_search_borme_section_c_direct_match_no_xml(monkeypatch):
     items = borme.iter_borme_items(REAL_BORME_SUMARIO)
-    borme.fetch_borme_day = lambda d: items  # type: ignore[assignment]
-    monkeypatch.setattr(borme, "fetch_province_xml", lambda url: None)
+    c_items = [it for it in items if it["seccion"] == "C"]
+    monkeypatch.setattr(borme, "fetch_borme_day", lambda d: c_items)
+    def unexpected_xml(url):
+        raise AssertionError("Section C must not fetch province XML")
+    monkeypatch.setattr(borme, "fetch_province_xml", unexpected_xml)
     results, err = borme.search_borme(
         "SAN GREGORIO", "name", "2026-09-03", "2026-09-03", count=10
     )

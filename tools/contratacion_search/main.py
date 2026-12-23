@@ -230,6 +230,7 @@ def _search_live_atom(
     desde: date,
     hasta: date,
     count: int,
+    coverage: dict | None = None,
 ) -> tuple[list[dict] | None, str | None]:
     """Crawlea el feed ATOM live siguiendo paginacion rel="next"."""
     if not REQUESTS_AVAILABLE:
@@ -294,7 +295,10 @@ def _search_live_atom(
         if feed_url == LIVE_FEED:
             return None, "PLACSP pagination loop"
         if pages >= MAX_LIVE_PAGES:
-            return None, "PLACSP page limit reached before completing search"
+            if coverage is not None:
+                coverage["coverage_status"] = "partial"
+                coverage["coverage_warning"] = "PLACSP page limit reached before completing search"
+            break
 
     return results, None
 
@@ -413,6 +417,7 @@ def search_contratacion(
     date_from: str,
     date_to: str,
     count: int,
+    coverage: dict | None = None,
 ) -> tuple[list[dict] | None, str | None]:
     """Elige estrategia híbrida según la longitud del rango de fechas."""
     if not REQUESTS_AVAILABLE:
@@ -434,7 +439,7 @@ def search_contratacion(
         },
     )
     if span_days <= 90:
-        return _search_live_atom(target, target_type, desde, hasta, count)
+        return _search_live_atom(target, target_type, desde, hasta, count, coverage)
     return _search_zip_files(target, target_type, desde, hasta, count)
 
 
@@ -472,8 +477,9 @@ def main() -> None:
         if count <= 0:
             count = DEFAULT_COUNT
 
+        coverage = {}
         results, error = search_contratacion(
-            target, target_type, date_from, date_to, count
+            target, target_type, date_from, date_to, count, coverage
         )
         if error:
             write_response({
@@ -491,6 +497,8 @@ def main() -> None:
             f"({target_type})**\n",
             f"Rango de fechas: {desde.isoformat()} a {hasta.isoformat()}.\n",
         ]
+        if coverage.get("coverage_warning"):
+            lines.append("Cobertura parcial: " + coverage["coverage_warning"])
         if not results:
             lines.append("No se encontraron resultados.\n")
         else:
@@ -524,6 +532,7 @@ def main() -> None:
                 "results": results,
                 "count": len(results),
                 "coverage_status": "partial" if len(results) >= count else "complete",
+                **coverage,
                 "date_from": desde.isoformat(),
                 "date_to": hasta.isoformat(),
                 "retrieved_at": retrieved_at,

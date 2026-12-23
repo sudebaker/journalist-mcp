@@ -54,6 +54,8 @@ jobs:
           done
       - name: Offline stability regression tests
         run: python -m unittest tests.tools.test_stability
+      - name: Offline procurement and transparency fixtures
+        run: python -m pytest tests/tools/test_contratacion_search.py tests/tools/test_transparency_search.py -k "offline or missing_target or invalid_json or range_too_wide" -q
       - name: Offline smoke (DOUE without credentials)
         run: python3 tests/tools/test_doue_search.py
 
