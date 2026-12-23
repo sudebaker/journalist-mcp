@@ -179,3 +179,40 @@ rows fail without partial metrics.
 The original February hosted profile request failed after three URL errors before
 receiving bytes (run 51386587997). January minor import and query integration
 passed (48,315 events, 214 exact ES412 versions); hosted profiles remain unverified.
+
+## Annual monthly backfill (operator)
+
+Run the monthly packages in one dedicated PostgreSQL database per installation.
+Each import remains transactional, preserves full national source events (including
+withdrawals and older versions), archives the original ZIP by SHA-256, and reports
+success/failure separately. Filtering Burgos before storage would lose withdrawals
+and changes of geography across months. There is no cross-source merge.
+
+```sh
+export PYTHONPATH=tools
+# Set PROCUREMENT_DATABASE_URL to your dedicated writer database first.
+python -m procurement init-db
+python -m procurement.backfill placsp_minor 2025 --archive-dir /srv/procurement/archive
+python -m procurement.backfill placsp_aggregated 2025 --archive-dir /srv/procurement/archive
+python -m procurement.backfill placsp_profiles 2025 --archive-dir /srv/procurement/archive
+# Retry selected months without changing the annual report scope:
+python -m procurement.backfill placsp_profiles 2025 --month 2 --month 3 --archive-dir /srv/procurement/archive
+```
+
+Each line is a machine-readable progress event; the final annual report reconciles
+the latest observed versions across all processed monthly packages before applying
+the 2025 award-date and exact ES412 filter. Missing periods and failed attempts
+are explicit. Repeated identical packages are idempotent; changed packages retain
+their versions. Do not mix annual and monthly packages in a single analysis.
+The archive directory and database must have sufficient disk space for national
+records and original ZIPs; keep them private and backed up. Coverage is unknown
+even when all 12 months were successfully processed. Late publications outside
+2025 are not captured by this report. The buyer catalogue remains a current
+snapshot, not a historical census.
+
+The dedicated backfill workflow runs on disposable PostgreSQL services with no
+production credentials, keeps only aggregate NDJSON artifacts, and does not
+persist the database after job termination. A failed month does not stop the
+remaining imports. The operator CLI is used to persist real data on the intended
+server. A query timeout or scope cap yields a failed report, not a partial
+statistic. No individual suppliers, suspicion signals or raw archives are uploaded.

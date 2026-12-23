@@ -99,7 +99,7 @@ def fetch(conn,q):
          AND o.parser_version=r.parser_version AND b.dataset_id=r.dataset_id AND b.parser_version=r.parser_version
          AND b.period=ANY(%s) AND b.status='processed' AND b.acquisition_mode='official')"""
     params=[q["dataset"],PARSER_VERSION,q["periods"]]
-    sql="""WITH scoped AS MATERIALIZED ("""+base+"""), ids AS (
+    sql="""WITH scoped AS NOT MATERIALIZED ("""+base+"""), ids AS (
           SELECT DISTINCT r.source_id FROM scoped r WHERE r.payload->>'record_kind'='contract' AND """+cond+"""
           ), ranked AS (SELECT s.*, dense_rank() OVER (PARTITION BY s.source_id ORDER BY s.source_updated_at DESC NULLS FIRST) AS rk
           FROM scoped s JOIN ids ON ids.source_id=s.source_id)
