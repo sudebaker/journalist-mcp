@@ -29,7 +29,13 @@ def fixtures(folder):
         path = folder / name
         path.mkdir()
         shutil.copy(ROOT / "tools" / name / "tool.yaml", path)
-    (folder / "borme_search/main.py").write_text("import time; time.sleep(65)")
+    from test_corporate_events import TRANSITION, notice
+    sample = {"success": True, "structured_content": {"results": [notice(TRANSITION)]}}
+    (folder / "borme_search/main.py").write_text(
+        "import json, sys, time\n"
+        "if json.load(sys.stdin)['arguments']['date_from'] == '2025-01-02': time.sleep(65)\n"
+        f"print({json.dumps(sample)!r})")
+
     reference = dict(source_id="fixture:1", version_sha256="a"*64, award_date="2025-01-05",
                      result_index=1, lot_id=None, net_eur="15.00")
     for name, payload in [
@@ -114,6 +120,17 @@ if __name__ == "__main__":
     with server(Path(sys.argv[1]).resolve(), None, "fixture-only") as call:
         invalid = call(dict(SAMPLE, borme_to="2025-01-05"))
         assert invalid["isError"] and "INVALID_ARGUMENTS" in invalid["content"][0]["text"]
+        reply = call(dict(SAMPLE, borme_from="2025-01-03", borme_to="2025-01-03"))
+        result = reply["structuredContent"]
+        assert json.loads(reply["content"][0]["text"]) == result
+        publication = next(e for e in result["timeline_sample"] if e["type"] == "corporate_publication")
+        details = publication["corporate_events"]
+        assert publication["reference"]["numero_anuncio"] == "90001"
+        assert details["current_status"] == "unverified"
+        assert details["publication_date"] == "2025-01-03"
+        assert details["events"][0]["registry"]["registration_date"] == "2024-12-27"
+        assert [e["kind"] for e in details["events"]] == ["cessation", "appointment"]
+        print("MCP corporate events preserved")
         started = time.monotonic()
         reply = call(SAMPLE)
         elapsed = time.monotonic() - started

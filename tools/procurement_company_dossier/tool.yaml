@@ -1,5 +1,5 @@
 name: procurement_company_dossier
-description: "Expediente de persona jurídica. Contratación por identificador publicado y ejecución NUTS opcional, BDNS nacional por NIF/CIF y BORME nacional por nombre candidato. Consulta en vivo las dos fuentes públicas. Fechas de adjudicación y concesión comunes, etapa mercantil independiente de hasta 3 días. Cronología de muestra con referencias. No sumar canales ni inferir identidad por nombre, pago o irregularidad. Revisar status, missing_periods y límites por fuente."
+description: "Expediente de persona jurídica. Contratación por identificador publicado y ejecución NUTS opcional, BDNS nacional por NIF/CIF y BORME nacional por nombre candidato. Consulta en vivo las dos fuentes públicas. Fechas de adjudicación y concesión comunes, etapa mercantil independiente de hasta 3 días. Cronología con referencias y actos societarios por anuncio, sin vigencia verificada ni enlace de personas. No sumar canales ni inferir identidad por nombre, pago o irregularidad. Revisar status, missing_periods y límites por fuente."
 command: python3
 args: [main.py]
 timeout: 26s

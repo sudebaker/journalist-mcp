@@ -54,3 +54,23 @@ python tests/procurement/dossier_mcp_smoke.py "$test_dir/server"
 ```
 
 La prueba crea un servidor temporal autenticado en loopback con datos sintéticos. Comprueba descubrimiento, rechazo de intervalo inválido y una respuesta parcial con contrato reproducible mientras BORME simula una demora de 65 segundos. No necesita servicios externos.
+
+## Actos societarios de la sección A
+
+Cada elemento de `timeline_sample` con tipo `corporate_publication` conserva el anuncio original y sigue siendo un candidato por nombre. Cuando procede de la sección A, incluye un bloque opcional `corporate_events`. No cambia la llamada MCP. La fecha que ordena la cronología es la de publicación.
+
+| Campo | Interpretación |
+|---|---|
+| `reference.identificador`, `reference.numero_anuncio` | Documento provincial y anuncio. Ambos permiten localizar la fuente. |
+| `corporate_events.publication_date` | Día del boletín. |
+| `events[].act_index` | Posición desde cero en `record.metadata.actos`, con el texto original. |
+| `events[].registry` | Hoja, inscripción y fecha registral si se reconocen sin ambigüedad. No implica fecha de efectos ni vigencia. |
+| `events[].kind` | Cese o dimisión, nombramiento, revocación, reelección, mención de socio único, cambio de denominación o corrección. |
+| `events[].role`, `events[].published_name` | Cargo y denominación o nombre tal como se mencionan. Un nombre puede designar a una persona física o jurídica. |
+| `current_status`, `identity`, `extraction` | Vigencia sin verificar, menciones sin enlazar y extracción parcial. |
+
+El alcance es la ventana de publicaciones solicitada. Una búsqueda de hasta tres días no reconstruye el historial de la hoja. Un cese y un nombramiento del mismo nombre se conservan como menciones separadas, sin resolver la identidad. Un cambio de denominación no crea un alias fiscal ni enlaza empresas. Una fe de erratas se conserva como una corrección pendiente de revisión, incluso si cita un nombramiento. Cuando se reconoce un cargo en ese texto, `role_mentioned` describe solo la mención. No se reescriben publicaciones anteriores.
+
+La cronología omite duplicados de la misma referencia de documento y anuncio. Cada aviso conserva sus párrafos originales en la fuente. Se omiten párrafos idénticos al derivar menciones y se admiten hasta 32 por anuncio. La extracción se limita a encabezados y abreviaturas reconocidos. Una lista vacía, la falta de una fecha registral o `truncated` requieren revisar la publicación. Si el contenido derivado excede el presupuesto MCP se descartan las menciones derivadas y se mantienen los originales y sus referencias, con estado parcial.
+
+Las pruebas usan datos ficticios siguiendo la estructura del [BORME de 3 de enero de 2025](https://www.boe.es/diario_borme/txt.php?id=BORME-A-2025-2-09) y del [BORME de 26 de febrero de 2026](https://www.boe.es/borme/dias/2026/02/26/pdfs/BORME-A-2026-39-09.pdf). El primero permite distinguir inscripción y publicación en años consecutivos. El segundo separa una rectificación y un cambio de denominación en anuncios distintos.
