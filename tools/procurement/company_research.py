@@ -1,7 +1,4 @@
-"""Operator-only company dossier using the existing read-only public-source tools.
-
-No Aristeo integration or new MCP registration; no writes to the procurement DB.
-"""
+"""Company dossier shared by the operator CLI and the bounded research MCP adapter."""
 import argparse
 from datetime import date
 import json
@@ -60,14 +57,15 @@ def profile_args(args, dataset):
     return result
 
 
-def call_tool(tool, arguments):
+def call_tool(tool, arguments, *, timeout=None, env=None):
     """Fixed allowlist, JSON stdin and bounded subprocess time. No shell or raw errors."""
     if tool not in TIMEOUTS:
         raise ValueError("unsupported dossier tool")
     try:
         proc = subprocess.run([sys.executable, str(TOOLS_DIR / tool / "main.py")],
                               input=json.dumps({"request_id": "company_dossier", "arguments": arguments}),
-                              text=True, capture_output=True, timeout=TIMEOUTS[tool], check=False)
+                              text=True, capture_output=True, timeout=TIMEOUTS[tool] if timeout is None else min(timeout, TIMEOUTS[tool]),
+                              env=env, check=False)
         if proc.returncode:
             return None, "tool_exit"
         reply = json.loads(proc.stdout)

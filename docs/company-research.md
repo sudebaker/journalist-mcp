@@ -1,11 +1,8 @@
-# Company research dossier (operator pilot)
+# Expediente empresarial
 
-This is the first deterministic cross-source company investigation workflow.
-It composes the existing tools, without an LLM, without adding an MCP tool or
-changing the procurement-research allowlist, and without modifying Aristeo.
-It uses only the configured procurement reader and the existing public-source
-tools. No DB writes, schema changes, downloads of procurement archives, or
-automatic entity merges.
+La CLI y la herramienta [procurement_company_dossier](expediente-mcp.md) comparten el mismo recopilador determinista. La CLI admite ventanas y plazos más amplios. La herramienta solo se anuncia en el perfil de investigación.
+
+## Operator CLI
 
 Run from the Journalist-MCP checkout using the existing read-only configuration.
 Replace the placeholder identity with a legal entity and its published name:

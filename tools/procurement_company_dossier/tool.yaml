@@ -1,0 +1,33 @@
+name: procurement_company_dossier
+description: "Expediente de persona jurídica. Contratación por identificador publicado y ejecución NUTS opcional, BDNS nacional por NIF/CIF y BORME nacional por nombre candidato. Consulta en vivo las dos fuentes públicas. Fechas de adjudicación y concesión comunes, etapa mercantil independiente de hasta 3 días. Cronología de muestra con referencias. No sumar canales ni inferir identidad por nombre, pago o irregularidad. Revisar status, missing_periods y límites por fuente."
+command: python3
+args: [main.py]
+timeout: 26s
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [identifier, name, periods, award_from, award_to, borme_from, borme_to]
+  properties:
+    identifier: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$', description: "Identificador fiscal publicado de persona jurídica"}
+    scheme: {type: string, enum: [NIF, CIF], default: NIF}
+    name: {type: string, minLength: 1, maxLength: 200, description: "Razón social publicada para buscar candidatos en BORME"}
+    datasets:
+      type: array
+      minItems: 1
+      maxItems: 3
+      uniqueItems: true
+      items: {type: string, enum: [placsp_minor, placsp_profiles, placsp_aggregated]}
+      description: "Por defecto, los tres canales por separado"
+    periods:
+      type: array
+      minItems: 1
+      maxItems: 12
+      uniqueItems: true
+      items: {type: string, pattern: '^[0-9]{4}(-[0-9]{2})?$'}
+      description: "Paquetes de publicación importados. Evitar solapamiento anual y mensual."
+    award_from: {type: string, format: date, description: "Inicio YYYY-MM-DD, hasta 367 días inclusivos"}
+    award_to: {type: string, format: date}
+    borme_from: {type: string, format: date, description: "Inicio YYYY-MM-DD, hasta 3 días inclusivos"}
+    borme_to: {type: string, format: date}
+    execution_nuts: {type: string, pattern: '^[A-Z]{2}[A-Z0-9]{1,3}$', description: "Solo contratación. Si se omite el alcance es nacional."}
+    limit: {type: integer, minimum: 1, maximum: 5, default: 3, description: "Muestra por canal o fuente"}
