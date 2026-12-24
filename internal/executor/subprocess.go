@@ -585,16 +585,29 @@ func validateInputArguments(inputSchema map[string]interface{}, args map[string]
 		}
 
 		// Validate type if specified
-		if expectedType, ok := propSchema["type"].(string); ok {
-			if !validateType(argValue, expectedType) {
-				return fmt.Errorf("argument '%s' has invalid type: expected %s, got %T", argName, expectedType, argValue)
+		switch expected := propSchema["type"].(type) {
+		case string:
+			if !validateType(argValue, expected) {
+				return fmt.Errorf("argument '%s' has invalid type: expected %s, got %T", argName, expected, argValue)
+			}
+		case []interface{}:
+			// JSON Schema permits a union of types (for example number or string).
+			matched := false
+			for _, candidate := range expected {
+				if kind, ok := candidate.(string); ok && validateType(argValue, kind) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return fmt.Errorf("argument '%s' has invalid type: expected one of %v, got %T", argName, expected, argValue)
 			}
 		}
 
 		// Validate enum if specified
 		if enumVals, ok := propSchema["enum"].([]interface{}); ok {
 			if !validateEnum(argValue, enumVals) {
-				return fmt.Errorf("argument '%s' has invalid value: not in allowed enum values", argName)
+				return fmt.Errorf("argument '%s' has invalid value: allowed enum values %v", argName, enumVals)
 			}
 		}
 	}

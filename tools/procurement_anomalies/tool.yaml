@@ -1,5 +1,5 @@
 name: procurement_anomalies
-description: "Indicadores descriptivos de oferta única e importes declarados por encima de presupuesto neto comparable, para revisión humana."
+description: "Indicadores descriptivos de oferta única e importes declarados por encima de presupuesto neto comparable, para revisión humana. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas."
 command: python3
 args: [main.py]
 timeout: 30s
@@ -9,6 +9,7 @@ input_schema:
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]
+      description: "Obligatorio: placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP). Usar el literal exacto; no traducir ni inventar valores."
     periods:
       type: array
       items: {type: string}
@@ -17,7 +18,7 @@ input_schema:
       description: "Periodos de archivos importados YYYY o YYYY-MM; no son fechas de adjudicación."
     award_from: {type: string, description: "Fecha inicial de adjudicación YYYY-MM-DD"}
     award_to: {type: string, description: "Fecha final de adjudicación YYYY-MM-DD"}
-    execution_nuts: {type: string}
+    execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
     cpv: {type: string}
     contract_type: {type: string}
     buyer_scheme: {type: string}
