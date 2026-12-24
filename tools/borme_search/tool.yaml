@@ -1,5 +1,5 @@
 name: borme_search
-description: "Busca actos mercantiles en BORME por NOMBRE de empresa (el BORME abierto no publica NIF/CIF). Descarga sumarios por rango y extrae actos desde los XML por provincia (Sección Primera) y anuncios (Sección Segunda). Coincidencias por denominación, no prueba de identidad fiscal. Devuelve identificador de publicación y URL oficial."
+description: "Busca actos mercantiles en BORME por NOMBRE de empresa (el BORME abierto no publica NIF/CIF). Con archivo configurado consulta primero y exclusivamente la sección A provincial local, sin fechas usa el último año registrado. Para consultar en red indica online y ambas fechas. Coincidencias por denominación, no prueba de identidad fiscal. Devuelve identificador de publicación y URL oficial."
 command: python3
 args:
   - main.py
@@ -7,6 +7,8 @@ timeout: 300s
 input_schema:
   type: object
   properties:
+    borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige fechas de publicación de 1 a 3 días y busca a escala nacional."}
+    borme_province: {type: string, pattern: '^(0[1-9]|[1-4][0-9]|5[0-2])$', description: "Código provincial registral de dos cifras para archivo. Nunca inferir de NUTS. Sin fechas consulta el último año registrado, máximo 366 días."}
     target:
       type: string
       description: "Nombre de empresa a buscar. Normaliza variantes de puntuación, espacios, acentos y formas societarias; los resultados son candidatos por nombre, no identidad fiscal confirmada."
@@ -17,13 +19,13 @@ input_schema:
       description: "Solo 'name' está soportado; 'nif'/'cif' devuelven SEARCH_FAILED (BORME no publica NIF)."
     date_from:
       type: string
-      description: "Inicio del rango (YYYY-MM-DD). Default: BORME_LOOKBACK_DAYS días atrás."
+      description: "Inicio del rango (YYYY-MM-DD). Archivo sin fechas usa el último año registrado."
     date_to:
       type: string
-      description: "Fin del rango (YYYY-MM-DD). Default: hoy."
+      description: "Fin del rango (YYYY-MM-DD). En archivo, omite ambas fechas o proporciona ambas."
     count:
       type: integer
       default: 20
-      description: "Máximo de resultados a devolver."
+      description: "Máximo de resultados a devolver. Archivo limitado a 5."
   required:
     - target

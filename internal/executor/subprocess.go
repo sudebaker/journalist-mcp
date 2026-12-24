@@ -237,6 +237,10 @@ func (e *Executor) Execute(ctx context.Context, toolName string, arguments map[s
 	if timeout == 0 {
 		timeout = e.config.Execution.DefaultTimeout
 	}
+	// Keep explicit live BORME calls inside the HTTP response window.
+	if toolName == "borme_search" && arguments["borme_mode"] == "online" && timeout > 20*time.Second {
+		timeout = 20 * time.Second
+	}
 	execCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -275,7 +279,7 @@ func (e *Executor) Execute(ctx context.Context, toolName string, arguments map[s
 
 	cmd := exec.CommandContext(execCtx, toolCfg.Command, toolCfg.Args...)
 	cmd.Dir = e.config.Execution.WorkingDir
-	cmd.Env = buildEnvironment(e.config.Execution.Environment)
+	cmd.Env = buildEnvironment(e.config.Execution.Environment, toolName)
 
 	// When context is cancelled, send SIGTERM first, SIGKILL after 5s grace period
 	cmd.Cancel = func() error {
@@ -518,7 +522,7 @@ func parseStreamingOutput(output string, requestID string) ([]map[string]interfa
 // Returns:
 //
 //	a slice of "KEY=value" strings suitable for cmd.Env
-func buildEnvironment(envMap map[string]string) []string {
+func buildEnvironment(envMap map[string]string, toolName string) []string {
 	merged := make(map[string]string)
 
 	// Inherit all env vars from the parent process
@@ -533,6 +537,12 @@ func buildEnvironment(envMap map[string]string) []string {
 		merged[k] = v
 	}
 
+	delete(merged, "BORME_WRITE_DSN")
+	if toolName != "borme_search" && toolName != "procurement_company_dossier" {
+		delete(merged, "BORME_READ_DSN")
+		delete(merged, "BORME_ARCHIVE")
+		delete(merged, "BORME_DEFAULT_PROVINCE")
+	}
 	env := make([]string, 0, len(merged))
 	for k, v := range merged {
 		env = append(env, fmt.Sprintf("%s=%s", k, v))

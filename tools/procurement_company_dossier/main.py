@@ -8,11 +8,12 @@ from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from procurement import company_research as company
+from procurement.borme_scope import route
 from procurement.query import CONTRACT_DATASETS, integer, string
 
 REQUIRED = {"name", "identifier", "periods", "award_from", "award_to"}
 WINDOW = {"borme_from", "borme_to"}
-OPTIONAL = {"scheme", "datasets", "execution_nuts", "limit"}
+OPTIONAL = {"scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
 SOURCE_SECONDS = {"procurement_supplier_profile": 3, "bdns_search": 5, "borme_search": 9}
 TOTAL_SECONDS = 23
 SOURCE_BYTES = 24000
@@ -41,10 +42,11 @@ def arguments(raw):
         raise ValueError("limit debe ser un entero de 1 a 5. Omítelo para usar 3 y conserva los demás filtros.") from None
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
                               execution_nuts=nuts, limit=limit)
+    args.borme_scope = route(raw, args.borme_from, args.borme_to)
     company.validate(args)
     if len(set(args.periods)) != len(args.periods):
         raise ValueError("periods must be distinct")
-    if args.borme_from and (company.iso_day(args.borme_to) - company.iso_day(args.borme_from)).days >= 3:
+    if not args.borme_scope and args.borme_from and (company.iso_day(args.borme_to) - company.iso_day(args.borme_from)).days >= 3:
         raise ValueError("BORME window must contain 1-3 days")
     return args
 
@@ -59,8 +61,14 @@ def source_summary(section):
     summary = {"source": section.get("dataset", section["tool"]), "status": section["status"]}
     if section["status"] == "not_queried" or error == "deadline_exceeded":
         return dict(summary, outcome="not_queried")
+    if error and section["arguments"].get("borme_mode") == "archive":
+        return dict(summary, outcome="unavailable", mode="archive", error_code=error,
+                    province=section["arguments"]["borme_province"])
     if error:
         return dict(summary, outcome="failed", error_code=error)
+    if data.get("mode") == "archive":
+        return dict(summary, **{k: data.get(k) for k in (
+            "mode", "province", "section", "start", "end", "days", "coverage", "outcome", "truncated", "count")})
     if "dataset" in section:
         count = data.get("eligible_award_observations")
         summary.update(publication_packages_imported=data.get("imported_periods"),
@@ -100,7 +108,7 @@ def reading_guide(args, result):
         "PLACSP_ejecucion_NUTS": args.execution_nuts,
         "PLACSP_ambito": "ejecución filtrada" if args.execution_nuts else "nacional, sin filtro territorial",
         "BDNS_concesion_nacional": [args.award_from, args.award_to],
-        "BORME_publicacion_nacional_solo_nombre": [args.borme_from, args.borme_to] if args.borme_from else None,
+        "BORME_publicacion_nacional_solo_nombre": [args.borme_from, args.borme_to] if args.borme_from and args.borme_scope.get("borme_mode") != "archive" else None,
         "cobertura": [source_summary(section) for section in result["sources"]],
         "registros_BDNS": grants,
     }
@@ -117,6 +125,10 @@ def dossier(args):
         if tool == "procurement_supplier_profile":
             env["PROCUREMENT_READ_DATABASE_URL"] = os.environ["PROCUREMENT_READ_DATABASE_URL"]
             env["PGOPTIONS"] = "-c default_transaction_read_only=on"
+        elif tool == "borme_search" and params.get("borme_mode") == "archive":
+            for key in ("BORME_READ_DSN", "BORME_ARCHIVE"):
+                if key in os.environ:
+                    env[key] = os.environ[key]
         else:
             # Preserve configured TLS trust and egress proxies, never database credentials.
             for key in ("REQUESTS_CA_BUNDLE", "SSL_CERT_FILE", "HTTPS_PROXY", "https_proxy",

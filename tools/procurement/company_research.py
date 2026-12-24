@@ -40,7 +40,10 @@ def validate(args):
         raise ValueError("award window must contain 1-367 days")
     if args.borme_from is not None or args.borme_to is not None:
         bs, be = iso_day(args.borme_from), iso_day(args.borme_to)
-        if bs > be or (be-bs).days >= 90:
+        if getattr(args, "borme_scope", {}).get("borme_mode") == "archive":
+            if not 0 <= (be-bs).days < 366:
+                raise ValueError("archive window must contain 1-366 days")
+        elif bs > be or (be-bs).days >= 90:
             raise ValueError("BORME window must contain 1-90 days; begin with a short interval")
     if not 1 <= args.limit <= 20:
         raise ValueError("limit must be 1-20 per source")
@@ -121,7 +124,13 @@ def collect(args, call=call_tool):
 
     bdns = query_source("bdns_search", {"target": args.identifier, "target_type": args.scheme.lower(),
                                        "date_from": args.award_from, "date_to": args.award_to, "count": args.limit})
-    if args.borme_from is None:
+    scope = getattr(args, "borme_scope", {})
+    if scope:
+        params = dict(scope, target=args.name, target_type="name", count=args.limit)
+        if args.borme_from:
+            params.update(date_from=args.borme_from, date_to=args.borme_to)
+        borme = query_source("borme_search", params)
+    elif args.borme_from is None:
         borme = {"tool": "borme_search", "status": "not_queried", "arguments": {},
                  "data": None, "reason": "no_publication_window"}
         sections.append(borme)
@@ -139,6 +148,11 @@ def collect(args, call=call_tool):
             continue
         section["result_limit_reached"] = len(results) >= args.limit
         section["coverage_status"] = "unknown"
+        if kind == "corporate_publication" and data.get("mode") == "archive":
+            section["coverage_status"] = data["coverage"]
+            section["result_limit_reached"] = data.get("truncated", False)
+            if data["coverage"] != "requested_days_accounted":
+                section["status"] = "partial"
         seen_notices = set()
         for record in results:
             if not isinstance(record,dict):
@@ -159,6 +173,9 @@ def collect(args, call=call_tool):
                                  url_kind=metadata.get("url_kind", "unknown"))
             else:
                 identity = "name_candidate"
+                for key in ("xml_sha256", "url_xml", "url_pdf", "parser", "provincia"):
+                    if key in metadata:
+                        reference[key] = metadata[key]
                 reference.update(identificador=metadata.get("identificador"),
                                  seccion=metadata.get("seccion"),
                                  numero_anuncio=metadata.get("numero_anuncio"))

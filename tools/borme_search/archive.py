@@ -310,6 +310,116 @@ class Archive:
         return status
 
 
+def read_notice(db, cur, args):
+    cur.execute(
+        """SELECT day,province,title,xml,pdf,summary_sha FROM borme.documents
+        JOIN borme.headings USING(cve,sha,parser)
+        WHERE cve=%s AND number=%s AND sha=%s AND parser=%s""",
+        (args.cve, args.number, args.sha, VERSION),
+    )
+    row = cur.fetchone()
+    require(row, "unknown notice version")
+    day, province, title, xml, pdf, summary_sha = row
+    archive = Archive(db, Path(os.environ["BORME_ARCHIVE"]), True)
+    raw = archive.verified(args.sha)
+    summary = archive.verified(summary_sha)
+    require(
+        {"cve": args.cve, "xml": xml, "pdf": pdf} in documents(summary, day, province),
+        "summary_mismatch",
+    )
+    records = [
+        item
+        for item in parse_province_xml(raw.decode("utf-8-sig"))
+        if item["numero_anuncio"] == args.number and item["name"] == title
+    ]
+    require(len(records) == 1, "notice_mismatch")
+    return dict(
+        publication=day,
+        province=province,
+        cve=args.cve,
+        xml=xml,
+        pdf=pdf,
+        sha256=args.sha,
+        parser=VERSION,
+        identity="name_candidate",
+        current_status="unverified",
+        **records[0],
+    )
+
+
+def lookup(db, args):
+    count = (args.end - args.start).days + 1
+    params = (VERSION, args.province, args.start, args.end)
+    with db.cursor() as cur:
+        cur.execute(
+            """SELECT day,status FROM borme.days WHERE parser=%s AND province=%s
+                       AND day BETWEEN %s AND %s ORDER BY day""",
+            params,
+        )
+        ledger = dict(cur.fetchall())
+        states = Counter(ledger.values())
+        states["pending"] = count - len(ledger)
+        result = {
+            "source": "BOE",
+            "section": "A",
+            "parser": VERSION,
+            "province": args.province,
+            "start": args.start,
+            "end": args.end,
+            "days": states,
+            "failed": [day for day in ledger if ledger[day] == "failed"],
+            "coverage": "unknown"
+            if not ledger
+            else "partial"
+            if states["pending"] or states["failed"]
+            else "requested_days_accounted",
+        }
+        base = """ FROM borme.documents d JOIN borme.days l USING(parser,day,province)
+                   WHERE d.parser=%s AND d.province=%s AND d.day BETWEEN %s AND %s
+                   AND l.status='indexed' AND l.manifest->>d.xml=d.sha"""
+        cur.execute("SELECT count(*),coalesce(sum(notices),0)" + base, params)
+        result["documents"], result["notices"] = cur.fetchone()
+        if args.action == "find":
+            key = company_name_key(args.name)
+            require(key and len(args.name) <= 200, "company name required")
+            cur.execute(
+                """SELECT day,h.title,h.cve,h.number,d.xml,d.pdf,h.sha FROM
+                (SELECT d.*"""
+                + base
+                + """) d JOIN borme.headings h USING(cve,sha,parser)
+                WHERE normalized=%s ORDER BY day,h.cve,h.number LIMIT 21""",
+                params + (key,),
+            )
+            rows = cur.fetchall()
+            result.update(
+                current_status="unverified",
+                truncated=len(rows) > 20,
+                outcome="name_candidate"
+                if rows
+                else "not_found_in_scope"
+                if result["coverage"] == "requested_days_accounted"
+                else "inconclusive",
+                results=[
+                    dict(
+                        zip(
+                            (
+                                "publication",
+                                "title",
+                                "cve",
+                                "notice",
+                                "xml",
+                                "pdf",
+                                "sha256",
+                            ),
+                            row,
+                        )
+                    )
+                    for row in rows[:20]
+                ],
+            )
+        return result
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
@@ -364,46 +474,8 @@ def main():
             )
             return
         if args.action == "notice":
-            cur.execute(
-                """SELECT day,province,title,xml,pdf,summary_sha FROM borme.documents
-                JOIN borme.headings USING(cve,sha,parser)
-                WHERE cve=%s AND number=%s AND sha=%s AND parser=%s""",
-                (args.cve, args.number, args.sha, VERSION),
-            )
-            row = cur.fetchone()
-            require(row, "unknown notice version")
-            day, province, title, xml, pdf, summary_sha = row
-            archive = Archive(db, Path(os.environ["BORME_ARCHIVE"]), True)
-            raw = archive.verified(args.sha)
-            summary = archive.verified(summary_sha)
-            require(
-                {"cve": args.cve, "xml": xml, "pdf": pdf}
-                in documents(summary, day, province),
-                "summary_mismatch",
-            )
-            records = [
-                item
-                for item in parse_province_xml(raw.decode("utf-8-sig"))
-                if item["numero_anuncio"] == args.number and item["name"] == title
-            ]
-            require(len(records) == 1, "notice_mismatch")
             print(
-                json.dumps(
-                    dict(
-                        publication=day,
-                        province=province,
-                        cve=args.cve,
-                        xml=xml,
-                        pdf=pdf,
-                        sha256=args.sha,
-                        parser=VERSION,
-                        identity="name_candidate",
-                        current_status="unverified",
-                        **records[0],
-                    ),
-                    default=str,
-                    ensure_ascii=False,
-                )
+                json.dumps(read_notice(db, cur, args), default=str, ensure_ascii=False)
             )
             return
         check_province(args.province)
@@ -433,73 +505,7 @@ def main():
         if counts["failed"]:
             raise SystemExit(2)
         return
-    params = (VERSION, args.province, args.start, args.end)
-    with db, db.cursor() as cur:
-        cur.execute(
-            """SELECT day,status FROM borme.days WHERE parser=%s AND province=%s
-                       AND day BETWEEN %s AND %s ORDER BY day""",
-            params,
-        )
-        ledger = dict(cur.fetchall())
-        states = Counter(ledger.values())
-        states["pending"] = count - len(ledger)
-        result = {
-            "source": "BOE",
-            "section": "A",
-            "parser": VERSION,
-            "province": args.province,
-            "start": args.start,
-            "end": args.end,
-            "days": states,
-            "failed": [day for day in ledger if ledger[day] == "failed"],
-            "coverage": "partial"
-            if states["pending"] or states["failed"]
-            else "requested_days_accounted",
-        }
-        base = """ FROM borme.documents d JOIN borme.days l USING(parser,day,province)
-                   WHERE d.parser=%s AND d.province=%s AND d.day BETWEEN %s AND %s
-                   AND l.status='indexed' AND l.manifest->>d.xml=d.sha"""
-        cur.execute("SELECT count(*),coalesce(sum(notices),0)" + base, params)
-        result["documents"], result["notices"] = cur.fetchone()
-        if args.action == "find":
-            key = company_name_key(args.name)
-            require(key and len(args.name) <= 200, "company name required")
-            cur.execute(
-                """SELECT day,h.title,h.cve,h.number,d.xml,d.pdf,h.sha FROM
-                (SELECT d.*"""
-                + base
-                + """) d JOIN borme.headings h USING(cve,sha,parser)
-                WHERE normalized=%s ORDER BY day,h.cve,h.number LIMIT 21""",
-                params + (key,),
-            )
-            rows = cur.fetchall()
-            result.update(
-                current_status="unverified",
-                truncated=len(rows) > 20,
-                outcome="name_candidate"
-                if rows
-                else "not_found_in_scope"
-                if result["documents"]
-                else "unavailable",
-                results=[
-                    dict(
-                        zip(
-                            (
-                                "publication",
-                                "title",
-                                "cve",
-                                "notice",
-                                "xml",
-                                "pdf",
-                                "sha256",
-                            ),
-                            row,
-                        )
-                    )
-                    for row in rows[:20]
-                ],
-            )
-        print(json.dumps(result, default=str, ensure_ascii=False))
+    print(json.dumps(lookup(db, args), default=str, ensure_ascii=False))
 
 
 if __name__ == "__main__":
