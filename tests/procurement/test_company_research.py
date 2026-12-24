@@ -27,6 +27,7 @@ class CompanyResearchTests(unittest.TestCase):
         if tool=="bdns_search":
             self.assertEqual(args["target"],self.args.identifier)
             return {"results":[{"title":"B12345678 EMPRESA DE PRUEBA SL","date":"2025-02-01",
+                                "metadata":{"title_source":"beneficiario"},
                                 "source":"BDNS","id":"fixture-grant","url":"https://example.invalid/grant"},
                                {"title":"EMPRESA DE PRUEBA SL","date":"2025-02-02","id":"unconfirmed"}]},None
         self.assertEqual(args["target"],self.args.name)
@@ -47,6 +48,33 @@ class CompanyResearchTests(unittest.TestCase):
         self.assertEqual(timeline[1]["evidence_replay"]["arguments"]["version_sha256"],"a"*64)
         self.assertEqual(result["sources"][0]["data"]["analysis_reference"]["reference_id"],"example-ref")
         self.assertNotIn("total_eur",result)
+
+    def test_grant_references_and_missing_beneficiary(self):
+        from bdns_search.main import _item_to_evidence
+        def call(tool, args):
+            if tool != "bdns_search":
+                return self.fake_call(tool, args)
+            item = {"fechaConcesion": "2025-03-07", "convocatoria": "Programa para B12345678", "id": 123,
+                    "codConcesion": "grant-1", "urlBR": "https://example.invalid/bases"}
+            return {"results": [_item_to_evidence(item, "fixture", "", "nif")]}, None
+
+        events = company.collect(self.args, call)["timeline_sample"]
+        grant = next(e for e in events if e["type"] == "grant")
+        self.assertEqual(grant["identity_match"], "fiscal_id_query_only")
+        self.assertEqual(grant["reference"]["bdns_id"], 123)
+        self.assertEqual(grant["reference"]["codConcesion"], "grant-1")
+        self.assertEqual(grant["reference"]["url_kind"], "regulatory_basis")
+
+        self.assertEqual(grant["reference"]["record_lookup_url"],
+                         "https://www.pap.hacienda.gob.es/bdnstrans/api/concesiones/busqueda?"
+                         "codConcesion=grant-1&fechaDesde=07%2F03%2F2025&fechaHasta=07%2F03%2F2025&page=0&pageSize=5")
+
+    def test_no_invented_grant_url_for_incomplete_record(self):
+        from bdns_search.main import _item_to_evidence
+        for item in ({"id": 123}, {"codConcesion": "fixture", "fechaConcesion": "invalid"}):
+            ev = _item_to_evidence(item, "fixture", "", "nif")
+            self.assertEqual(ev["url"], "")
+            self.assertEqual(ev["metadata"]["url_kind"], "unavailable")
 
     def test_one_failed_source_does_not_prevent_other_sources(self):
         def call(tool,args):

@@ -18,7 +18,7 @@ TIMEOUTS = {"procurement_supplier_profile": 30, "bdns_search": 120, "borme_searc
 COMPANY_ID = re.compile(r"[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]")
 NOTE = ("Published observations, not a census or evidence of wrongdoing. "
         "Contract totals are per dataset and must not be added across datasets or to grants. "
-        "BDNS results are a bounded fiscal-ID query, not a grant total. "
+        "BDNS results are a bounded fiscal-ID query, not a grant total. Regulatory bases do not establish an individual award. "
         "BORME names are candidates only; acts require documentary verification. "
         "The timeline is a sample, not the complete history or identity of related persons.")
 
@@ -137,16 +137,27 @@ def collect(args, call=call_tool):
         for record in results:
             if not isinstance(record,dict):
                 continue
-            # Verify only an explicitly returned full identifier, not a name or
-            # a successful fiscal-ID query. Retain the original source record.
-            title = record.get("title","")
-            explicit_id = isinstance(title,str) and bool(re.search(
-                r"(?<![A-Z0-9])"+re.escape(args.identifier)+r"(?![A-Z0-9])",title.upper()))
-            identity = ("name_candidate" if kind=="corporate_publication" else
-                        "explicit_fiscal_id_in_record" if explicit_id else "fiscal_id_query_only")
+            metadata = record.get("metadata") or {}
+            reference = {key: record.get(key) for key in ("id", "url", "source")}
+            if kind == "grant":
+                # A call title can replace a missing beneficiary in BDNS.
+                title = record.get("title")
+                explicit_id = (metadata.get("title_source") == "beneficiario"
+                               and isinstance(title, str)
+                               and re.search(r"(?<![A-Z0-9])" + re.escape(args.identifier)
+                                             + r"(?![A-Z0-9])", title.upper()))
+                identity = "explicit_fiscal_id_in_record" if explicit_id else "fiscal_id_query_only"
+                reference.update(bdns_id=metadata.get("bdns_id"),
+                                 codConcesion=metadata.get("codConcesion"),
+                                 record_lookup_url=metadata.get("record_lookup_url"),
+                                 url_kind=metadata.get("url_kind", "unknown"))
+            else:
+                identity = "name_candidate"
+                reference.update(identificador=metadata.get("identificador"),
+                                 seccion=metadata.get("seccion"),
+                                 numero_anuncio=metadata.get("numero_anuncio"))
             timeline.append({"date": record.get("date"), "type": kind, "identity_match": identity,
-                             "reference": {"id": record.get("id"), "url": record.get("url"),
-                                           "source": record.get("source")},
+                             "reference": reference,
                              "record": record})
     timeline.sort(key=lambda event: (str(event.get("date") or ""), event["type"]))
     return {"schema_version": "company-research-dossier-v1",

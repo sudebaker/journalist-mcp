@@ -27,6 +27,7 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urlencode
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from common.http import request_with_retry, REQUESTS_AVAILABLE
@@ -103,14 +104,25 @@ def _item_to_evidence(item: dict, query: str, norm_target: str, target_type: str
     else:
         title = f"Concesión BDNS {cod_concesion or bdns_id or ''}".strip()
 
-    # URL canónica: se prioriza urlBR (documento base/regulador); si falta, se
-    # construye una URL de consulta a la ficha BDNS.
-    canonical_url = url_br or (
-        f"https://www.pap.hacienda.gob.es/bdnstrans/GE/es/concesiones/consulta?id={bdns_id}"
-        if bdns_id is not None else ""
-    )
+    # Keep the published URL for existing evidence IDs. The separate query
+    # retrieves the grant by code and day, without embedding a beneficiary.
+    lookup = ""
+    if cod_concesion and fecha:
+        try:
+            day = datetime.strptime(fecha, "%Y-%m-%d").strftime("%d/%m/%Y")
+        except ValueError:
+            pass
+        else:
+            lookup = BDNS_URL + "?" + urlencode({
+                "codConcesion": cod_concesion, "fechaDesde": day, "fechaHasta": day,
+                "page": 0, "pageSize": 5,
+            })
+    canonical_url = url_br or lookup
 
     metadata = {
+        "record_lookup_url": lookup,
+        "title_source": "beneficiario" if beneficiario else "convocatoria" if convocatoria else "generated",
+        "url_kind": "regulatory_basis" if url_br else "record_lookup" if canonical_url else "unavailable",
         "codConcesion": cod_concesion,
         "numeroConvocatoria": item.get("numeroConvocatoria"),
         "idConvocatoria": item.get("idConvocatoria"),
@@ -321,8 +333,10 @@ def main() -> None:
                     lines.append(f"  ID registro BDNS: {m['bdns_id']}")
                 if ev.get("id"):
                     lines.append(f"  Referencia: {ev['id']}")
-                if ev.get("url"):
-                    lines.append(f"  Fuente: {ev['url']}")
+                if m.get("record_lookup_url"):
+                    lines.append(f"  Consulta del registro BDNS por código y fecha: {m['record_lookup_url']}")
+                if m.get("urlBR"):
+                    lines.append(f"  Bases reguladoras (no acreditan la concesión individual ni el pago): {m['urlBR']}")
                 lines.append("")
 
         write_response({
