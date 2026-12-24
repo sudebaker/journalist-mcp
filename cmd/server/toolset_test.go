@@ -25,7 +25,7 @@ func toolsetFixture(t *testing.T, withToolsets bool) (string, []string) {
 		"procurement_concentration", "procurement_split_detection",
 		"procurement_price_comparison", "procurement_anomalies",
 	}
-	names := append(append([]string{}, procurement...), "echo", "boe_search")
+	names := append(append([]string{}, procurement...), "echo", "boe_search", "borme_search", "bdns_search")
 	var yaml strings.Builder
 	yaml.WriteString("tools:\n")
 	for _, name := range names {
@@ -63,12 +63,13 @@ func TestToolsetControlsBuiltinRegistration(t *testing.T) {
 		want            []string
 	}{
 		{"procurement", "procurement", procurement},
+		{"procurement research", "procurement-research", append(append([]string{}, procurement...), "borme_search", "bdns_search")},
 		{"default implicit", "", []string{"echo"}},
 		{"default explicit", "default", []string{"echo"}},
-		{"osint", "osint-es", []string{"boe_search", config.InvestigationToolName}},
-		{"ocu", "ocu-investigacion", []string{"boe_search", config.InvestigationToolName}},
+		{"osint", "osint-es", []string{"boe_search", "borme_search", "bdns_search", config.InvestigationToolName}},
+		{"ocu", "ocu-investigacion", []string{"boe_search", "borme_search", "bdns_search", config.InvestigationToolName}},
 		{"union without builtin", "procurement, default", append(append([]string{}, procurement...), "echo")},
-		{"union with builtin", "procurement, osint-es", append(append([]string{}, procurement...), "boe_search", config.InvestigationToolName)},
+		{"union with builtin", "procurement, osint-es", append(append([]string{}, procurement...), "boe_search", "borme_search", "bdns_search", config.InvestigationToolName)},
 		{"unknown selection", "does-not-exist", []string{}},
 		{"unknown plus procurement", "does-not-exist,procurement", procurement},
 	}
@@ -139,7 +140,7 @@ func TestExplicitToolsetRequiresDefinitionFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.InvestigationEnabled || len(cfg.Tools) != 12 {
+	if !cfg.InvestigationEnabled || len(cfg.Tools) != 14 {
 		t.Fatal("standalone configuration without explicit selection must retain legacy behavior")
 	}
 }

@@ -1,5 +1,5 @@
 name: borme_search
-description: "Busca actos mercantiles en BORME por NOMBRE de empresa (el BORME abierto no publica NIF/CIF). Descarga sumarios por rango y extrae actos desde los XML por provincia (Sección Primera) y anuncios (Sección Segunda)."
+description: "Busca actos mercantiles en BORME por NOMBRE de empresa (el BORME abierto no publica NIF/CIF). Descarga sumarios por rango y extrae actos desde los XML por provincia (Sección Primera) y anuncios (Sección Segunda). Coincidencias por denominación, no prueba de identidad fiscal. Devuelve identificador de publicación y URL oficial."
 command: python3
 args:
   - main.py

@@ -196,6 +196,7 @@ def _evidence_from_secondary_item(item: dict, target: str, day_iso: str) -> list
             "identificador": item.get("identificador", ""),
             "seccion": item.get("seccion", "C"),
             "apartado": item.get("apartado", ""),
+            "identity_match": "name_candidate",
         },
         entity=target,
         query=target,
@@ -238,6 +239,7 @@ def _search_primary_day(
                         "provincia": it.get("titulo", ""),
                         "seccion": it.get("seccion", "A"),
                         "actos": comp["acts"],
+                        "identity_match": "name_candidate",
                     },
                     entity=target,
                     query=target,
@@ -305,7 +307,8 @@ def _render_results(target: str, results: list[dict]) -> str:
       the section apartado as context.
     BORME masks NIFs by design, so no nif field is ever present.
     """
-    lines = [f"**BORME — Actos mercantiles para {target}**\n"]
+    lines = [f"**BORME — Actos mercantiles para {target}**\n",
+             "Coincidencias por denominación: candidatos a verificar; no identidad fiscal confirmada."]
     for r in results:
         m = r.get("metadata", {}) or {}
         lines.append(f"Fecha: {r['date']} | {r['title']}")
@@ -315,6 +318,10 @@ def _render_results(target: str, results: list[dict]) -> str:
                 lines.append(f"  → {acto}")
         elif m.get("apartado"):
             lines.append(f"  → Apartado: {m['apartado']}")
+        if m.get("identificador"):
+            lines.append(f"  Publicación: {m['identificador']}")
+        if r.get("url"):
+            lines.append(f"  Fuente: {r['url']}")
         lines.append("")
     if not results:
         lines.append("No se encontraron resultados.")
