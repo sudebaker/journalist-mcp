@@ -324,8 +324,7 @@ def read_notice(db, cur, args):
     raw = archive.verified(args.sha)
     summary = archive.verified(summary_sha)
     require(
-        {"cve": args.cve, "xml": xml, "pdf": pdf}
-        in documents(summary, day, province),
+        {"cve": args.cve, "xml": xml, "pdf": pdf} in documents(summary, day, province),
         "summary_mismatch",
     )
     records = [
@@ -334,9 +333,18 @@ def read_notice(db, cur, args):
         if item["numero_anuncio"] == args.number and item["name"] == title
     ]
     require(len(records) == 1, "notice_mismatch")
-    return dict(publication=day, province=province, cve=args.cve,
-                xml=xml, pdf=pdf, sha256=args.sha, parser=VERSION,
-                identity="name_candidate", current_status="unverified", **records[0])
+    return dict(
+        publication=day,
+        province=province,
+        cve=args.cve,
+        xml=xml,
+        pdf=pdf,
+        sha256=args.sha,
+        parser=VERSION,
+        identity="name_candidate",
+        current_status="unverified",
+        **records[0],
+    )
 
 
 def lookup(db, args):
@@ -360,7 +368,9 @@ def lookup(db, args):
             "end": args.end,
             "days": states,
             "failed": [day for day in ledger if ledger[day] == "failed"],
-            "coverage": "partial"
+            "coverage": "unknown"
+            if not ledger
+            else "partial"
             if states["pending"] or states["failed"]
             else "requested_days_accounted",
         }
@@ -387,8 +397,8 @@ def lookup(db, args):
                 outcome="name_candidate"
                 if rows
                 else "not_found_in_scope"
-                if result["documents"]
-                else "unavailable",
+                if result["coverage"] == "requested_days_accounted"
+                else "inconclusive",
                 results=[
                     dict(
                         zip(
@@ -464,7 +474,9 @@ def main():
             )
             return
         if args.action == "notice":
-            print(json.dumps(read_notice(db, cur, args), default=str, ensure_ascii=False))
+            print(
+                json.dumps(read_notice(db, cur, args), default=str, ensure_ascii=False)
+            )
             return
         check_province(args.province)
         count = (args.end - args.start).days + 1

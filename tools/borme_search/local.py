@@ -64,8 +64,6 @@ def search(target, province, start, end, limit):
                 end=date.fromisoformat(end),
             )
             result = lookup(db, scope)
-            if result["days"]["pending"] == (scope.end - scope.start).days + 1:
-                result["coverage"] = "unknown"
             matches = result.pop("results")
             result["truncated"] |= len(matches) > limit
             records = []
@@ -109,12 +107,6 @@ def search(target, province, start, end, limit):
                     result["truncated"] = True
                     break
                 records.append(evidence)
-            if not records:
-                result["outcome"] = (
-                    "not_found_in_scope"
-                    if result["coverage"] == "requested_days_accounted"
-                    else "inconclusive"
-                )
             result.update(
                 mode="archive",
                 start=start,

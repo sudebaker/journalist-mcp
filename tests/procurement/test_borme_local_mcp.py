@@ -1,5 +1,6 @@
 """No credentials or external sources required."""
 
+import io
 import json
 import os
 import sys
@@ -10,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from borme_search import local
+from borme_search import local, main
 from procurement.borme_scope import route
 from procurement_company_dossier import main as adapter
 
@@ -44,6 +45,56 @@ class LocalTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             route({"borme_province": "99"}, None, None)
+
+    def test_empty_scope_requires_all_days_accounted(self):
+        day = date(2025, 1, 2)
+        for ledger, end, expected, count in (
+            ([(day, "no_document")], day, "not_found_in_scope", 0),
+            ([(day, "no_issue")], day, "not_found_in_scope", 0),
+            ([(day, "indexed")], date(2025, 1, 3), "inconclusive", None),
+            ([(day, "failed")], day, "inconclusive", None),
+            ([], day, "inconclusive", None),
+        ):
+            with (
+                self.subTest(ledger=ledger),
+                patch.object(local.psycopg2, "connect") as connect,
+            ):
+                cursor = connect.return_value.cursor.return_value.__enter__.return_value
+                cursor.fetchone.side_effect = [
+                    (False,),
+                    (int((day, "indexed") in ledger), 0),
+                ]
+                cursor.fetchall.side_effect = [ledger, []]
+                result = local.search(
+                    "EJEMPLO SL", "09", day.isoformat(), end.isoformat(), 3
+                )
+                self.assertEqual(result["outcome"], expected)
+                self.assertEqual(result["count"], count)
+
+    def test_integrity_error_is_not_an_empty_result(self):
+        request = {"arguments": {"target": "EJEMPLO SL"}}
+        scope = {
+            "results": [
+                {"cve": "BORME-A-2025-999-09", "notice": "901", "sha256": "a" * 64}
+            ],
+            "truncated": False,
+        }
+        with (
+            patch.object(local.psycopg2, "connect") as connect,
+            patch.object(local, "lookup", return_value=scope),
+            patch.object(local, "read_notice", side_effect=ValueError("hash_mismatch")),
+            patch.object(sys, "stdin", io.StringIO(json.dumps(request))),
+            patch.object(main, "write_response") as output,
+            patch.object(main, "search_borme") as online,
+        ):
+            cursor = connect.return_value.cursor.return_value.__enter__.return_value
+            cursor.fetchone.side_effect = [(False,), (date(2025, 12, 31),)]
+            main.main()
+            reply = output.call_args.args[0]
+            self.assertFalse(reply["success"])
+            self.assertEqual(reply["error"]["code"], "SEARCH_FAILED")
+            self.assertNotIn("structured_content", reply)
+            online.assert_not_called()
 
     def test_homonyms_and_partial_text(self):
         cve = "BORME-A-2025-999-09"
