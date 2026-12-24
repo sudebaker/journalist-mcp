@@ -2,10 +2,11 @@ import os
 import unittest
 import uuid
 import io
+from datetime import date
 from test_acquisition import DATASETS, entry, feed
 from procurement.parser import read_atom, parse_entry, parse_tombstone, NS
-from procurement.storage import ingest, migrate
-from procurement.query import shape, build, query
+from procurement.storage import ingest, migrate, record_failure
+from procurement.query import shape, build, query, coverage_scope, coverage_summary
 
 class QueryTests(unittest.TestCase):
     def test_literal_filters_and_validation(self):
@@ -19,6 +20,47 @@ class QueryTests(unittest.TestCase):
                      {"dataset":"placsp_minor","period":"2025-01","title":"x","limit":True}):
             with self.assertRaises(ValueError):
                 shape("search",args)
+    def test_period_alias_multi_and_invalid(self):
+        base={"dataset":"placsp_minor","title":"fixture"}
+        one=shape("search",{**base,"period":"2025-01"})
+        self.assertEqual(one,shape("search",{**base,"periods":["2025-01"]}))
+        many=shape("search",{**base,"periods":["2025-02","2025-01","2025-01"]})
+        sql,params=build("search",many)
+        self.assertIn("b.period=ANY(%s)",sql)
+        self.assertIn(["2025-01","2025-02"],params)
+        for args in ({}, {"period":"2025-01","periods":["2025-01"]},
+                     {"periods":[]},{"periods":"2025"},{"periods":["2025","2025-01"]},
+                     {"periods":["2025-01",True]},{"periods":["2025-13"]}):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                shape("search",{**base,**args})
+        self.assertIsNone(shape("contract",{"dataset":"placsp_minor","source_id":"x"})["periods"])
+        self.assertEqual(shape("contract",{"dataset":"placsp_minor","source_id":"x","periods":["2025-01","2025-02"]})["periods"],["2025-01","2025-02"])
+    def test_year_summary_distinguishes_annual_and_monthly(self):
+        q=shape("coverage",{"dataset":"placsp_minor","periods":["2025"]})
+        self.assertEqual(q["inspected_periods"],["2025"]+[f"2025-{m:02d}" for m in range(1,13)])
+        self.assertEqual(coverage_scope(["2025"],date(2025,3,7)),["2025","2025-01","2025-02","2025-03"])
+        self.assertIn(q["inspected_periods"],build("coverage",q)[1])
+        monthly=[(p,1,0,0,0,0) for p in q["inspected_periods"][1:]]
+        complete=coverage_summary(q,monthly)
+        self.assertEqual(complete["archive_import_status"],"all_requested_packages_processed")
+        self.assertEqual(complete["recommended_analysis_periods"],q["inspected_periods"][1:])
+        partial=coverage_summary(q,monthly[:1]+[("2025-02",0,1,0,1,1)])
+        self.assertEqual(partial["archive_import_status"],"partial")
+        self.assertEqual(partial["recommended_imported_periods"],["2025-01"])
+        self.assertIn("2025-02",partial["recommended_missing_periods"])
+        self.assertEqual(partial["period_status"][2]["local_processed_batches"],1)
+        annual=coverage_summary(q,monthly[:1]+[("2025",1,0,0,0,0)])
+        self.assertEqual(annual["recommended_analysis_periods"],["2025"])
+        both=coverage_summary(q,monthly+[("2025",1,0,0,0,0)])
+        self.assertEqual(both["recommended_analysis_periods"],q["inspected_periods"][1:])
+        self.assertEqual(coverage_summary(q,[])["archive_import_status"],"none")
+    def test_snapshot_and_explicit_months(self):
+        q=shape("coverage",{"dataset":"placsp_buyers","periods":["snapshot"]})
+        self.assertEqual(q["inspected_periods"],["snapshot"])
+        self.assertIsNone(coverage_summary(q,[])["recommended_analysis_periods"])
+        q=shape("coverage",{"dataset":"placsp_minor","periods":["2025-01","2025-03"]})
+        self.assertEqual(q["inspected_periods"],["2025-01","2025-03"])
+
     def test_disabled_without_reader_dsn(self):
         import subprocess,sys,json
         from pathlib import Path
@@ -57,3 +99,34 @@ class QueryPostgresTests(unittest.TestCase):
             self.assertEqual(call("evidence",source_id=identifier,version_sha256=tomb["version_sha256"])["rows"][0]["ordinal"],2)
         finally:
             conn.close()
+
+    def test_annual_summary_is_complete_despite_pagination(self):
+        import psycopg2
+        conn=psycopg2.connect(os.environ["PROCUREMENT_TEST_DATABASE_URL"])
+        ds=DATASETS["placsp_minor"]
+        year="2019"
+        def seed(period,mode):
+            return ingest(conn,ds,period,uuid.uuid4().hex*2,100,"local:fixture",ds.package(period),mode,[])
+        try:
+            migrate(conn)
+            for month in range(1,13):
+                seed(f"{year}-{month:02d}","official")
+            seed(f"{year}-01","local_unverified")
+            record_failure(conn,ds,f"{year}-02",uuid.uuid4().hex*2,100,"local:fixture",
+                           ds.package(f"{year}-02"),"official","fixture")
+            q=shape("coverage",{"dataset":ds.key,"period":year,"limit":1})
+            result=query(conn,"coverage",q)
+            self.assertEqual(result["count"],1)
+            self.assertTrue(result["has_more"])
+            self.assertEqual(result["coverage_status"],"unknown")
+            summary=result["coverage_summary"]
+            self.assertEqual(summary["recommended_analysis_periods"],[f"{year}-{m:02d}" for m in range(1,13)])
+            self.assertEqual(summary["recommended_missing_periods"],[])
+            self.assertEqual(summary["archive_import_status"],"all_requested_packages_processed")
+            self.assertEqual(summary["period_status"][1]["local_processed_batches"],1)
+            self.assertEqual(summary["period_status"][2]["official_failed_batches"],1)
+            q2=shape("coverage",{"dataset":ds.key,"periods":[year],"limit":1,"offset":1000})
+            empty=query(conn,"coverage",q2)
+            self.assertEqual(empty["count"],0)
+            self.assertEqual(empty["coverage_summary"],summary)
+        finally: conn.close()

@@ -39,3 +39,17 @@ class RealToolValidationTests(unittest.TestCase):
         result["metric"]["eligible_net_eur"] = "999"
         with self.assertRaises(RuntimeError):
             verify_reference("concentration", BASE, result, {"2025-01": "a"*64})
+
+    def test_unavailable_reference_verifier(self):
+        args={**BASE,"periods":["2025"]}
+        with patch("procurement.analytics.fetch",return_value=([],[],[])):
+            result=analytics.run(None,"concentration",analytics.shape("concentration",args))
+        verify_reference("concentration",args,result,{})
+        result["metric"]={"eligible_net_eur":"0"}
+        # Recompute integrity hashes to ensure the verifier rejects semantically
+        # invalid zero metrics, not just a stale digest.
+        ref=result["analysis_reference"]
+        ref["result_sha256"]=analytics.canonical_sha256({k:v for k,v in result.items() if k!="analysis_reference"})
+        ref["reference_id"]="sha256:"+analytics.canonical_sha256({k:v for k,v in ref.items() if k!="reference_id"})
+        with self.assertRaises(RuntimeError):
+            verify_reference("concentration",args,result,{})

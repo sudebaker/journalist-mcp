@@ -86,6 +86,24 @@ def verified(refs, manifest):
     return checked
 
 
+def verify_annual_coverage(manifest):
+    # The fixture contains monthly archives only; a single year query must expose
+    # all of them even with a deliberately tiny page of batch details.
+    result,_=call("coverage",{"dataset":BASE["dataset"],"periods":["2025"],"limit":1})
+    summary=result["coverage_summary"]
+    if result["coverage_status"]!="unknown" or summary["recommended_analysis_periods"]!=BASE["periods"]:
+        raise RuntimeError("annual coverage scope mismatch")
+    expected=sorted(manifest)
+    if summary["official_processed_periods"]!=expected:
+        raise RuntimeError("annual coverage available periods mismatch")
+    if summary["recommended_missing_periods"]!=sorted(set(BASE["periods"])-set(expected)):
+        raise RuntimeError("annual coverage missing periods mismatch")
+    if manifest and (summary["archive_import_status"]!="all_requested_packages_processed" or not result["has_more"]):
+        raise RuntimeError("annual coverage inconsistent with paginated batch details")
+    if not manifest and summary["archive_import_status"]!="none":
+        raise RuntimeError("annual coverage empty preflight mismatch")
+
+
 def verify_reference(tool, args, result, manifest):
     reference = result["analysis_reference"]
     scope = analytics.applied_filters(analytics.shape(tool, args))
@@ -103,10 +121,25 @@ def verify_reference(tool, args, result, manifest):
     if reference["reference_id"] != "sha256:" + analytics.canonical_sha256(
             {k: v for k, v in reference.items() if k != "reference_id"}):
         raise RuntimeError("reference identifier mismatch")
+    if reference["schema_version"]!="procurement-analysis-reference-v2":
+        raise RuntimeError("unexpected analysis reference version")
+    if result["analysis_available"]!=bool(manifest):
+        raise RuntimeError("analysis availability mismatch")
     if reference["eligible_observations_count"] != result["eligible_award_observations"]:
         raise RuntimeError("reference observation count mismatch")
-    if not all(re.fullmatch(r"[a-f0-9]{64}", reference[k])
-               for k in ("candidate_versions_sha256", "eligible_observations_sha256")):
+    if not manifest:
+        if result["analysis_status"]!="no_imported_period" or result["archive_import_status"]!="none":
+            raise RuntimeError("unavailable status mismatch")
+        if any(result[k] is not None for k in ("metric","latest_source_ids","eligible_award_observations",
+                                              "distinct_eligible_source_ids","exclusions")):
+            raise RuntimeError("unavailable analysis returned a metric or count")
+        if any(reference[k] is not None for k in ("candidate_versions_count","eligible_observations_count",
+                                                 "candidate_versions_sha256","eligible_observations_sha256")):
+            raise RuntimeError("unavailable analysis returned population evidence")
+        if result["next_step"]!={"tool":"procurement_coverage","arguments":{"dataset":scope["dataset"],"periods":scope["periods"]}}:
+            raise RuntimeError("unavailable recovery guidance mismatch")
+    elif not all(re.fullmatch(r"[a-f0-9]{64}", reference[k])
+                 for k in ("candidate_versions_sha256", "eligible_observations_sha256")):
         raise RuntimeError("invalid population hash")
 
 
@@ -159,6 +192,7 @@ def main():
         if not preflight and (periods != BASE["periods"] or not awards):
             raise RuntimeError("empty annual scope")
         supplier, price, buyer = scope_selection(rows, awards)
+    verify_annual_coverage(manifest)
     if preflight:
         if periods or rows or awards:
             raise RuntimeError("preflight requires empty disposable DB")
@@ -176,8 +210,14 @@ def main():
                 raise RuntimeError("unexpected preflight status")
         emit({"event": "preflight_passed", "tools_executed": len(scopes), "dedicated_read_only_role": True})
         return 0
+    # Reproduce the actual pilot failure: annual package absent, monthly packages present.
+    # An empty annual scope must not emit zero-valued analytics or silently widen the query.
+    annual_args={**BASE,"periods":["2025"]}
+    unavailable,_=call("concentration",annual_args)
+    verify_reference("concentration",annual_args,unavailable,{})
+    emit({"event":"unimported_annual_package_verified","analysis_available":False})
     emit({"event": "validated_input", "periods": periods, "eligible_award_observations": len(awards),
-          "same_archive_hashes": True, "dedicated_read_only_role": True})
+          "same_archive_hashes": True, "dedicated_read_only_role": True,"annual_coverage_verified":True})
     specs = [("concentration", {}, True), ("anomalies", {}, True),
              ("supplier_profile", {"supplier_scheme": supplier[0], "supplier_identifier": supplier[1]} if supplier else {}, bool(supplier)),
              ("price_comparison", {"cpv": price[0], "contract_type": price[1]} if price else {}, bool(price)),

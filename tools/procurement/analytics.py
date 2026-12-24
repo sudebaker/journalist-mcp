@@ -9,7 +9,7 @@ import re
 import sys
 from . import PARSER_VERSION
 from .catalog import DATASETS
-from .query import CONTRACT_DATASETS, string, integer
+from .query import CONTRACT_DATASETS, string, integer, period_selection
 
 TOOLS = ("supplier_profile","concentration","split_detection","price_comparison","anomalies")
 CAP = 10000
@@ -39,13 +39,7 @@ def shape(tool,a):
     if not isinstance(a,dict): raise ValueError("arguments must be object")
     ds=string(a,"dataset",True,64)
     if ds not in CONTRACT_DATASETS: raise ValueError("unknown dataset; use "+", ".join(CONTRACT_DATASETS))
-    periods=a.get("periods")
-    if not isinstance(periods,list) or not 1<=len(periods)<=12 or any(not isinstance(p,str) for p in periods):
-        raise ValueError("periods must contain 1-12 published archive periods")
-    periods=sorted(set(periods))
-    for p in periods: DATASETS[ds].package(p)
-    if any(len(p)==4 and any(s.startswith(p+"-") for s in periods) for p in periods):
-        raise ValueError("do not mix annual and monthly packages of the same year")
+    periods=period_selection(a,ds)
     start,end=day(a.get("award_from")),day(a.get("award_to"))
     if not start or not end or start>end or (end-start).days>366:
         raise ValueError("award_from/to require an ordered ISO date range of at most 367 days")
@@ -74,8 +68,11 @@ def shape(tool,a):
                 raw=format(Decimal(str(raw)),"f") if Decimal(str(raw)).is_finite() else None
             except (InvalidOperation, ValueError):
                 raw=None
+        # Spanish decimal comma, at most cents; reject ambiguous grouping and mixed separators.
+        if isinstance(raw,str) and re.fullmatch(r"[0-9]+,[0-9]{1,2}",raw):
+            raw=raw.replace(",",".")
         threshold=amount(raw)
-        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal number or string chosen by investigator")
+        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal number or string (dot or ungrouped comma with 1-2 decimals), chosen by investigator")
         # Equivalent numeric and string thresholds produce the same replay argument.
         normalized=decimal_text(threshold)
         if "." in normalized:
@@ -305,43 +302,73 @@ def analysis_reference(tool, result, rows, awards, packages):
     candidates=sorted([sid,sha] for sid,sha,_,_ in rows)
     eligible=sorted((ref(a) for a in awards),key=lambda a:(a["source_id"],a["version_sha256"],a["result_index"]))
     arguments={k:v for k,v in result["applied_filters"].items() if v is not None}
+    available=result["analysis_available"]
     reference={
-        "schema_version":"procurement-analysis-reference-v1",
+        "schema_version":"procurement-analysis-reference-v2",
         "method_version":"procurement-analytics-v1",
         "parser_version":PARSER_VERSION,
         "replay":{"tool":"procurement_"+tool,"arguments":arguments},
         "official_archives":packages,
-        "candidate_versions_count":len(candidates),
-        "candidate_versions_sha256":canonical_sha256(candidates),
-        "eligible_observations_count":len(eligible),
-        "eligible_observations_sha256":canonical_sha256(eligible),
+        # No input archives means no analytical population, not an empty population.
+        "candidate_versions_count":len(candidates) if available else None,
+        "candidate_versions_sha256":canonical_sha256(candidates) if available else None,
+        "eligible_observations_count":len(eligible) if available else None,
+        "eligible_observations_sha256":canonical_sha256(eligible) if available else None,
         "result_sha256":canonical_sha256(result),
         "covers":["/metric","/eligible_award_observations","/distinct_eligible_source_ids",
                   "/latest_source_ids","/exclusions","/applied_filters","/coverage_status",
-                  "/analysis_status","/imported_periods","/missing_periods","/currency","/tax_basis","/note"],
+                  "/analysis_status","/analysis_available","/archive_import_status","/interpretation",
+                  "/imported_periods","/missing_periods","/currency","/tax_basis","/note"],
         "document_lookup":{"tool":"procurement_evidence","dataset":result["dataset"],
                            "required_from_sample":["source_id","version_sha256"]},
     }
+    if "next_step" in result:
+        reference["covers"].append("/next_step")
     reference["reference_id"]="sha256:"+canonical_sha256(reference)
     return reference
 
 def run(conn,tool,q):
     rows,imported,packages=fetch(conn,q,with_manifest=True)
-    awards,omitted,n=observations(rows,q)
-    if tool=="price_comparison":
-        comparable=[a for a in awards if a["cpv"]==(q["cpv"],)]
-        omitted["multiple_cpv_not_comparable"]=len(awards)-len(comparable)
-        awards=comparable
-    with localcontext() as ctx:
-        ctx.prec=160
-        metric=calculate(tool,awards,q)
+    missing=sorted(set(q["periods"])-set(imported))
+    available=bool(imported)
+    awards=[]
+    omitted=n=metric=None
+    if available:
+        awards,omitted,n=observations(rows,q)
+        if tool=="price_comparison":
+            comparable=[a for a in awards if a["cpv"]==(q["cpv"],)]
+            omitted["multiple_cpv_not_comparable"]=len(awards)-len(comparable)
+            awards=comparable
+        with localcontext() as ctx:
+            ctx.prec=160
+            metric=calculate(tool,awards,q)
+    if not available:
+        interpretation=("ANALYSIS UNAVAILABLE: none of the exact requested official archives were "
+                        "processed with the current parser. Null metrics and counts are unknown, "
+                        "not zero. Do not conclude that there are no contracts, suppliers or anomalies. "
+                        "Call procurement_coverage and use its recommended_analysis_periods if available.")
+    elif missing:
+        interpretation=("PARTIAL ARCHIVE INPUT: results describe only the imported packages. "
+                        "Do not interpret zero observations or indicators as absence in missing periods.")
+    elif not awards:
+        interpretation=("No eligible observations in the imported archive scope, after filters and "
+                        "exclusions. This is not evidence that no contracts were awarded.")
+    else:
+        interpretation=("Results describe eligible observations of the imported archive scope, "
+                        "not a complete census or a finding of irregularity.")
     result={"dataset":q["dataset"],"requested_periods":q["periods"],"imported_periods":imported,
-        "missing_periods":sorted(set(q["periods"])-set(imported)),"coverage_status":"unknown","note":NOTE,
-        "analysis_status":"no_imported_period" if not imported else "no_eligible_awards" if not awards else "observed_sample",
-        "latest_source_ids":n,"eligible_award_observations":len(awards),"distinct_eligible_source_ids":len({a["source_id"] for a in awards}),
+        "missing_periods":missing,"coverage_status":"unknown","note":NOTE,
+        "analysis_status":"no_imported_period" if not available else "no_eligible_awards" if not awards else "observed_sample",
+        "analysis_available":available,
+        "archive_import_status":"none" if not available else "partial" if missing else "all_requested_packages_processed",
+        "interpretation":interpretation,
+        "latest_source_ids":n,"eligible_award_observations":len(awards) if available else None,
+        "distinct_eligible_source_ids":len({a["source_id"] for a in awards}) if available else None,
         "exclusions":omitted,"award_from":q["award_from"].isoformat(),"award_to":q["award_to"].isoformat(),
         "applied_filters":applied_filters(q),"currency":"EUR","tax_basis":"excluded",
         "metric":metric}
+    if not available:
+        result["next_step"]={"tool":"procurement_coverage","arguments":{"dataset":q["dataset"],"periods":q["periods"]}}
     result["analysis_reference"]=analysis_reference(tool,result,rows,awards,packages)
     return result
 

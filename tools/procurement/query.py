@@ -1,4 +1,5 @@
 """Read-only, version-aware procurement queries. Never performs a download."""
+from datetime import date
 import json
 import os
 import re
@@ -23,21 +24,85 @@ def integer(args,key,default,low,high):
         raise ValueError(f"invalid {key}")
     return v
 
+def period_selection(a,ds,required=True):
+    """Canonical exact package list; the singular form is a backward-compatible alias."""
+    if "period" in a and "periods" in a:
+        raise ValueError("use periods (list) OR period (single package), not both")
+    if "periods" in a:
+        raw=a["periods"]
+        if not isinstance(raw,list) or not 1<=len(raw)<=12 or any(not isinstance(p,str) for p in raw):
+            raise ValueError("periods must contain 1-12 published archive periods")
+        periods=sorted(set(raw))
+    elif "period" in a and a["period"] is not None:
+        periods=[string(a,"period",True,8)]
+    elif required:
+        raise ValueError("provide periods (list) or period (single package)")
+    else:
+        return None
+    for p in periods: DATASETS[ds].package(p)
+    if any(len(p)==4 and any(s.startswith(p+"-") for s in periods) for p in periods):
+        raise ValueError("do not mix annual and monthly packages of the same year")
+    return periods
+
+def coverage_scope(periods,today=None):
+    """One year request inspects both the annual archive and elapsed monthly packages."""
+    today=today or date.today()
+    if len(periods)==1 and len(periods[0])==4:
+        year=int(periods[0])
+        last_month=today.month if year==today.year else 12
+        return periods+[f"{year:04d}-{m:02d}" for m in range(1,last_month+1)]
+    return periods
+
+def coverage_summary(q,counts):
+    columns=("official_processed_batches","official_failed_batches","official_processing_batches",
+             "local_processed_batches","other_parser_batches")
+    per_period=[]
+    by_period={r[0]:dict(zip(columns,r[1:])) for r in counts}
+    for p in q["inspected_periods"]:
+        per_period.append({"period":p,**by_period.get(p,dict.fromkeys(columns,0))})
+    available=[p["period"] for p in per_period if p["official_processed_batches"]]
+    periods=q["periods"]
+    if len(periods)==1 and len(q["inspected_periods"])>1:
+        annual=periods[0]
+        months=q["inspected_periods"][1:]
+        # Never combine annual and monthly archives in the same analytic scope.
+        selected=months if all(p in available for p in months) or annual not in available else [annual]
+    else:
+        selected=periods
+    missing=[p for p in selected if p not in available]
+    imported=[p for p in selected if p in available]
+    status="all_requested_packages_processed" if not missing else "partial" if imported else "none"
+    return {"inspected_periods":q["inspected_periods"],"period_status":per_period,
+            "official_processed_periods":available,
+            "recommended_analysis_periods":selected if q["dataset"] in CONTRACT_DATASETS else None,
+            "recommended_imported_periods":imported,"recommended_missing_periods":missing,
+            "archive_import_status":status,
+            "guidance":("Coverage is unknown even with all requested archives processed. "
+                "The summary inspects all selected packages, independent of rows pagination. "
+                "Do not repeat coverage month by month. Use recommended_analysis_periods for "
+                "analytical calls; report missing periods as limitations. "
+                "If official packages are available, proceed to concentration/anomalies for broad scope, "
+                "then supplier profile, split screening or price comparison as relevant, "
+                "and evidence for document provenance. If none are available, report unavailable data. "
+                "No indicator alone establishes misconduct." if q["dataset"] in CONTRACT_DATASETS else
+                "Buyer registry snapshot only; not contract coverage. Use contract datasets for award analysis.")}
+
 def shape(tool,a):
     if not isinstance(a,dict):
         raise ValueError("arguments must be object")
     ds=string(a,"dataset",required=True,maxlen=64)
     if ds not in (DATASETS if tool=="coverage" else CONTRACT_DATASETS):
         raise ValueError("unknown dataset; use "+", ".join(DATASETS if tool=="coverage" else CONTRACT_DATASETS))
-    period=string(a,"period",required=tool in ("coverage","search","party"),maxlen=8)
-    if period:
-        DATASETS[ds].package(period)
+    periods=period_selection(a,ds,required=tool in ("coverage","search","party"))
+    period=periods[0] if periods and len(periods)==1 else None
     limit=integer(a,"limit",20,1,50)
     offset=integer(a,"offset",0,0,10000)
     local=a.get("include_local_unverified",False)
     if not isinstance(local,bool):
         raise ValueError("invalid include_local_unverified")
-    q=dict(dataset=ds,period=period,limit=limit,offset=offset,include_local_unverified=local)
+    q=dict(dataset=ds,period=period,periods=periods,limit=limit,offset=offset,include_local_unverified=local)
+    if tool=="coverage":
+        q["inspected_periods"]=coverage_scope(periods)
     if tool in ("contract","evidence"):
         q["source_id"]=string(a,"source_id",True)
     if tool=="evidence":
@@ -64,9 +129,9 @@ def shape(tool,a):
 def scope(q):
     where = ["b.dataset_id=%s","b.parser_version=%s","b.status='processed'"]
     args = [q["dataset"],PARSER_VERSION]
-    if q["period"]:
-        where.append("b.period=%s")
-        args.append(q["period"])
+    if q["periods"]:
+        where.append("b.period=ANY(%s)")
+        args.append(q["periods"])
     if not q["include_local_unverified"]:
         where.append("b.acquisition_mode='official'")
     return " AND ".join(where),args
@@ -77,8 +142,8 @@ def build(tool,q):
         # Include failed and local batches for transparency, regardless of search availability.
         return ("""SELECT period, status, acquisition_mode, parser_version, archive_sha256,
              rows_seen, rows_warned, error_kind, observed_at FROM procurement.batch
-             WHERE dataset_id=%s AND period=%s ORDER BY observed_at DESC,batch_id DESC LIMIT %s OFFSET %s""",
-                [q["dataset"],q["period"],q["limit"]+1,q["offset"]])
+             WHERE dataset_id=%s AND period=ANY(%s) ORDER BY observed_at DESC,batch_id DESC LIMIT %s OFFSET %s""",
+                [q["dataset"],q["inspected_periods"],q["limit"]+1,q["offset"]])
     if tool=="evidence":
         return ("""SELECT b.period,b.source_url,b.archive_sha256,b.archive_size,b.acquisition_mode,
                  b.parser_version,o.member,o.ordinal,b.observed_at
@@ -129,10 +194,22 @@ def build(tool,q):
 
 def query(conn,tool,q):
     sql,params=build(tool,q)
+    summary=None
     with conn:
         with conn.cursor() as cur:
-            cur.execute("SET TRANSACTION READ ONLY")
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             cur.execute("SET LOCAL statement_timeout = '8000ms'")
+            if tool=="coverage":
+                # Aggregate all relevant batch statuses, independent of page size/offset.
+                cur.execute("""SELECT period,
+                    count(*) FILTER (WHERE parser_version=%s AND acquisition_mode='official' AND status='processed'),
+                    count(*) FILTER (WHERE parser_version=%s AND acquisition_mode='official' AND status='failed'),
+                    count(*) FILTER (WHERE parser_version=%s AND acquisition_mode='official' AND status='processing'),
+                    count(*) FILTER (WHERE parser_version=%s AND acquisition_mode='local_unverified' AND status='processed'),
+                    count(*) FILTER (WHERE parser_version<>%s)
+                    FROM procurement.batch WHERE dataset_id=%s AND period=ANY(%s)
+                    GROUP BY period""",[PARSER_VERSION]*5+[q["dataset"],q["inspected_periods"]])
+                summary=coverage_summary(q,cur.fetchall())
             cur.execute(sql,params)
             columns=[d[0] for d in cur.description]
             rows=[dict(zip(columns,x)) for x in cur.fetchall()]
@@ -155,10 +232,13 @@ def query(conn,tool,q):
         # Coverage deliberately reports failed and local batches, regardless of the flag.
         applied.pop("include_local_unverified")
         applied["acquisition_modes"]="all"
-    return {"dataset":q["dataset"],"period":q["period"],"parser_version":PARSER_VERSION,
+    result={"dataset":q["dataset"],"period":q["period"],"periods":q["periods"],"parser_version":PARSER_VERSION,
             "applied_filters":applied,
             "coverage_status":"unknown","note":NOTE,"rows":bounded,"count":len(bounded),
             "has_more":more,"next_offset":q["offset"]+len(bounded) if more else None}
+    if summary is not None:
+        result["coverage_summary"]=summary
+    return result
 
 def main(tool):
     request_id=""

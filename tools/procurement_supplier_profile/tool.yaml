@@ -1,5 +1,5 @@
 name: procurement_supplier_profile
-description: "Historial de adjudicaciones observadas por identificador fiscal exacto de proveedor; importe neto EUR atribuible y muestras de evidencia. No afirma cobertura completa. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas."
+description: "Historial de adjudicaciones observadas por identificador fiscal exacto de proveedor; importe neto EUR atribuible y muestras de evidencia. No afirma cobertura completa. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
 command: python3
 args: [main.py]
 timeout: 30s
@@ -15,7 +15,10 @@ input_schema:
       items: {type: string}
       minItems: 1
       maxItems: 12
-      description: "Periodos de archivos importados YYYY o YYYY-MM; no son fechas de adjudicación."
+      description: "Preferido: lista de 1-12 paquetes publicados exactos YYYY o YYYY-MM. Usar recommended_analysis_periods de coverage. No mezclar anual y mensual del mismo año. No combinar con period."
+    period:
+      type: string
+      description: "Alias compatible para UN paquete publicado exacto. Usar period O periods, obligatorio uno de ellos."
     award_from: {type: string, description: "Fecha inicial de adjudicación YYYY-MM-DD"}
     award_to: {type: string, description: "Fecha final de adjudicación YYYY-MM-DD"}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
@@ -26,4 +29,4 @@ input_schema:
     limit: {type: integer, minimum: 1, maximum: 50, default: 20}
     supplier_scheme: {type: string, enum: [NIF, CIF, VAT]}
     supplier_identifier: {type: string}
-  required: [dataset, periods, award_from, award_to, supplier_scheme, supplier_identifier]
+  required: [dataset, award_from, award_to, supplier_scheme, supplier_identifier]

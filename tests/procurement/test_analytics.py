@@ -54,6 +54,12 @@ class AnalyticsTests(unittest.TestCase):
         result=calculate("split_detection",awards,split)
         self.assertGreater(result["candidate_windows"],0)
         self.assertEqual(result["signals"][0]["net_eur"],"150")
+    def test_single_period_alias_is_exact(self):
+        args={k:v for k,v in BASE.items() if k!="periods"}
+        self.assertEqual(shape("concentration",BASE),shape("concentration",{**args,"period":"2024-06"}))
+        with self.assertRaises(ValueError):
+            shape("concentration",{**BASE,"period":"2024-06"})
+
     def test_scope_and_threshold_validation(self):
         for args in ({**BASE,"periods":["2024","2024-06"]},{**BASE,"award_from":"2024-02-31"},{**BASE,"execution_nuts":"ES412;"}):
             with self.assertRaises(ValueError): shape("concentration",args)
@@ -106,6 +112,45 @@ class ReferenceTests(unittest.TestCase):
         result=self.execute("anomalies")
         self.assertEqual(result["analysis_status"],"no_eligible_awards")
         self.assertEqual(result["analysis_reference"]["eligible_observations_sha256"],canonical_sha256([]))
+    def test_no_imported_archive_is_unavailable_for_all_tools(self):
+        cases={"concentration":{},"anomalies":{},
+               "supplier_profile":{"supplier_scheme":"NIF","supplier_identifier":"B001"},
+               "price_comparison":{"cpv":"12345678","contract_type":"2"},
+               "split_detection":{"buyer_scheme":"ID_PLATAFORMA","buyer_identifier":"buyer1","threshold_eur":15000}}
+        for tool,args in cases.items():
+            with self.subTest(tool=tool):
+                q=shape(tool,{**BASE,**args})
+                with patch("procurement.analytics.fetch",return_value=([],[],[])), patch("procurement.analytics.calculate") as calc:
+                    result=run(None,tool,q)
+                    calc.assert_not_called()
+                self.assertEqual(result["analysis_status"],"no_imported_period")
+                self.assertFalse(result["analysis_available"])
+                self.assertEqual(result["archive_import_status"],"none")
+                self.assertEqual(result["missing_periods"],BASE["periods"])
+                self.assertEqual(result["next_step"],{"tool":"procurement_coverage","arguments":{"dataset":BASE["dataset"],"periods":BASE["periods"]}})
+                for key in ("metric","latest_source_ids","eligible_award_observations","distinct_eligible_source_ids","exclusions"):
+                    self.assertIsNone(result[key])
+                reference=result["analysis_reference"]
+                self.assertEqual(reference["schema_version"],"procurement-analysis-reference-v2")
+                self.assertEqual(reference["official_archives"],[])
+                for key in ("candidate_versions_count","eligible_observations_count","candidate_versions_sha256","eligible_observations_sha256"):
+                    self.assertIsNone(reference[key])
+                self.assertEqual(reference["result_sha256"],canonical_sha256({k:v for k,v in result.items() if k!="analysis_reference"}))
+    def test_imported_empty_vs_partial_are_observations(self):
+        self.rows=[]
+        empty=self.execute("concentration")
+        self.assertTrue(empty["analysis_available"])
+        self.assertEqual(empty["archive_import_status"],"all_requested_packages_processed")
+        self.assertEqual(empty["analysis_status"],"no_eligible_awards")
+        self.assertEqual(empty["eligible_award_observations"],0)
+        self.assertEqual(empty["metric"]["eligible_net_eur"],"0")
+        partial=self.execute("concentration",periods=["2024-06","2024-07"])
+        self.assertTrue(partial["analysis_available"])
+        self.assertEqual(partial["archive_import_status"],"partial")
+        self.assertEqual(partial["missing_periods"],["2024-07"])
+        self.assertEqual(partial["eligible_award_observations"],0)
+        self.assertIn("missing periods",partial["interpretation"])
+
     def test_excluded_candidate_changes_candidate_digest_only(self):
         a=self.execute("concentration")["analysis_reference"]
         excluded=record("excluded",date_="2024-05-01")
@@ -115,11 +160,11 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(a["eligible_observations_sha256"],b["eligible_observations_sha256"])
     def test_threshold_forms_and_rejections(self):
         args={"buyer_scheme":"ID_PLATAFORMA","buyer_identifier":"buyer1"}
-        for value in (15000,15000.0,"15000.00"):
+        for value in (15000,15000.0,"15000.00","15000,00"):
             result=self.execute("split_detection",threshold_eur=value,**args)
             self.assertEqual(result["applied_filters"]["threshold_eur"],"15000")
         self.assertEqual(self.execute("split_detection",threshold_eur=15000.25,**args)["applied_filters"]["threshold_eur"],"15000.25")
-        for value in (True,None,0,-1,float("nan"),float("inf"),"1e5","bad",[],{}):
+        for value in (True,None,0,-1,float("nan"),float("inf"),"1e5","bad","15,000","15.000,00","15000,","1,2,3",[],{}):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 shape("split_detection",{**BASE,**args,"threshold_eur":value})
 
