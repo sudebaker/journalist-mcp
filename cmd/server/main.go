@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -284,6 +285,21 @@ func registerInvestigationTool(mcpServer *server.MCPServer, cfg *config.Config, 
 	})
 }
 
+// recoverableArgumentError provides a text fallback for clients that do not
+// consume structuredContent. Only boundary-validated messages may reach it.
+func recoverableArgumentError(message string) *mcp.CallToolResult {
+	message = truncateClientError(message)
+	result := mcp.NewToolResultError("INVALID_ARGUMENTS: " + message)
+	result.StructuredContent = map[string]interface{}{
+		"error": map[string]interface{}{
+			"code":        "INVALID_ARGUMENTS",
+			"message":     message,
+			"recoverable": true,
+		},
+	}
+	return result
+}
+
 func truncateClientError(msg string) string {
 	if len(msg) > 500 {
 		msg = msg[:500] + "... (truncated)"
@@ -399,12 +415,21 @@ func createToolHandler(exec *executor.Executor, toolName string) server.ToolHand
 
 		resultExec, err := exec.Execute(ctx, toolName, args)
 		if err != nil {
+			var invalid *executor.ArgumentValidationError
+			if errors.As(err, &invalid) {
+				return recoverableArgumentError(invalid.Error()), nil
+			}
 			log.Error().Err(err).Str("tool", toolName).Msg("Tool execution failed")
 			return mcp.NewToolResultError("Tool execution failed. Check server logs for details."), nil
 		}
 
 		if !resultExec.Success {
 			if resultExec.Error != nil {
+				// Procurement entrypoints emit this code only for deliberately
+				// classified, client-safe validation and scope errors.
+				if strings.HasPrefix(toolName, "procurement_") && resultExec.Error.Code == "INVALID_ARGUMENTS" {
+					return recoverableArgumentError(resultExec.Error.Message), nil
+				}
 				log.Error().
 					Str("tool", toolName).
 					Str("error_code", resultExec.Error.Code).

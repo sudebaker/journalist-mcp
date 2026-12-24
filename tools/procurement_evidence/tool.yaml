@@ -33,5 +33,7 @@ input_schema:
       type: boolean
       default: false
     source_id: {type: string}
-    version_sha256: {type: string}
+    version_sha256:
+      type: string
+      description: "Huella SHA-256 completa de 64 caracteres hexadecimales en minúsculas, no abreviada. Recuperarla con procurement_contract usando dataset y source_id."
   required: [dataset, source_id, version_sha256]

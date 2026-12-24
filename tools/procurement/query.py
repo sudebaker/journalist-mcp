@@ -10,38 +10,47 @@ from .catalog import DATASETS
 CONTRACT_DATASETS = tuple(k for k,v in DATASETS.items() if v.kind == "atom_zip")
 NOTE = "Records are published observations, not a complete census. Multiple versions or withdrawals can share a source ID. Missing results do not prove absence."
 
+class RecoverableQueryError(ValueError):
+    """Deliberately client-safe validation/scope errors; never wrap runtime errors."""
+
+
 def string(args,key,required=False,maxlen=2500):
     v=args.get(key)
     if v is None and not required:
         return None
     if not isinstance(v,str) or not v.strip() or len(v)>maxlen or "\x00" in v:
-        raise ValueError(f"invalid {key}")
+        raise RecoverableQueryError(f"invalid {key}")
     return v.strip()
 
 def integer(args,key,default,low,high):
     v=args.get(key,default)
     if isinstance(v,bool) or not isinstance(v,int) or not low<=v<=high:
-        raise ValueError(f"invalid {key}")
+        raise RecoverableQueryError(f"invalid {key}")
     return v
 
 def period_selection(a,ds,required=True):
     """Canonical exact package list; the singular form is a backward-compatible alias."""
     if "period" in a and "periods" in a:
-        raise ValueError("use periods (list) OR period (single package), not both")
+        raise RecoverableQueryError("use periods (list) OR period (single package), not both")
     if "periods" in a:
         raw=a["periods"]
         if not isinstance(raw,list) or not 1<=len(raw)<=12 or any(not isinstance(p,str) for p in raw):
-            raise ValueError("periods must contain 1-12 published archive periods")
+            raise RecoverableQueryError("periods must contain 1-12 published archive periods")
         periods=sorted(set(raw))
     elif "period" in a and a["period"] is not None:
         periods=[string(a,"period",True,8)]
     elif required:
-        raise ValueError("provide periods (list) or period (single package)")
+        raise RecoverableQueryError("provide periods (list) or period (single package), e.g. periods=['2025-01']; for queries use recommended_analysis_periods from procurement_coverage")
     else:
         return None
-    for p in periods: DATASETS[ds].package(p)
+    for p in periods:
+        try:
+            DATASETS[ds].package(p)
+        except ValueError as exc:
+            # Catalog validation emits fixed messages, not the supplied value.
+            raise RecoverableQueryError(str(exc)) from None
     if any(len(p)==4 and any(s.startswith(p+"-") for s in periods) for p in periods):
-        raise ValueError("do not mix annual and monthly packages of the same year")
+        raise RecoverableQueryError("do not mix annual and monthly packages of the same year")
     return periods
 
 def coverage_scope(periods,today=None):
@@ -89,41 +98,44 @@ def coverage_summary(q,counts):
 
 def shape(tool,a):
     if not isinstance(a,dict):
-        raise ValueError("arguments must be object")
+        raise RecoverableQueryError("arguments must be object")
     ds=string(a,"dataset",required=True,maxlen=64)
     if ds not in (DATASETS if tool=="coverage" else CONTRACT_DATASETS):
-        raise ValueError("unknown dataset; use "+", ".join(DATASETS if tool=="coverage" else CONTRACT_DATASETS))
+        raise RecoverableQueryError("unknown dataset; use "+", ".join(DATASETS if tool=="coverage" else CONTRACT_DATASETS))
     periods=period_selection(a,ds,required=tool in ("coverage","search","party"))
     period=periods[0] if periods and len(periods)==1 else None
     limit=integer(a,"limit",20,1,50)
     offset=integer(a,"offset",0,0,10000)
     local=a.get("include_local_unverified",False)
     if not isinstance(local,bool):
-        raise ValueError("invalid include_local_unverified")
+        raise RecoverableQueryError("invalid include_local_unverified")
     q=dict(dataset=ds,period=period,periods=periods,limit=limit,offset=offset,include_local_unverified=local)
     if tool=="coverage":
         q["inspected_periods"]=coverage_scope(periods)
     if tool in ("contract","evidence"):
         q["source_id"]=string(a,"source_id",True)
     if tool=="evidence":
-        sha=string(a,"version_sha256",True,64)
-        if not re.fullmatch(r"[a-f0-9]{64}",sha):
-            raise ValueError("invalid version_sha256")
+        sha=a.get("version_sha256")
+        if not isinstance(sha,str) or not re.fullmatch(r"[a-f0-9]{64}",sha):
+            raise RecoverableQueryError(
+                "version_sha256 must be the full 64-character lowercase hexadecimal hash; "
+                "no abbreviations. Call procurement_contract with dataset and source_id to "
+                "retrieve the exact version_sha256, then retry procurement_evidence.")
         q["version_sha256"]=sha
     if tool=="search":
         q["title"]=string(a,"title",maxlen=200)
         q["nuts"]=string(a,"execution_nuts",maxlen=5)
         if q["nuts"] and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{1,3}",q["nuts"]):
-            raise ValueError("invalid execution_nuts")
+            raise RecoverableQueryError("invalid execution_nuts")
         q["folder_id"]=string(a,"folder_id",maxlen=200)
         if not any((q["title"],q["nuts"],q["folder_id"])):
-            raise ValueError("supply at least one search filter")
+            raise RecoverableQueryError("supply at least one search filter")
     if tool=="party":
         q["scheme"]=string(a,"scheme",True,50)
         q["identifier"]=string(a,"identifier",True,200)
         q["role"]=a.get("role","both")
         if q["role"] not in ("buyer","winner","both"):
-            raise ValueError("invalid role")
+            raise RecoverableQueryError("invalid role")
     return q
 
 def scope(q):
@@ -221,7 +233,7 @@ def query(conn,tool,q):
     for row in rows:
         size=len(json.dumps(row,default=str,ensure_ascii=False).encode())
         if size>128000 and not bounded:
-            raise ValueError("record exceeds response budget; narrow query")
+            raise RecoverableQueryError("record exceeds response budget; narrow query")
         if total+size>128000:
             more=True
             break
@@ -244,9 +256,12 @@ def main(tool):
     request_id=""
     conn=None
     try:
-        request=json.loads(sys.stdin.read(100000))
+        try:
+            request=json.loads(sys.stdin.read(100000))
+        except json.JSONDecodeError:
+            raise RecoverableQueryError("invalid request JSON") from None
         if not isinstance(request,dict):
-            raise ValueError("invalid request")
+            raise RecoverableQueryError("invalid request")
         request_id=request.get("request_id","")
         q=shape(tool,request.get("arguments",{}))
         dsn=os.environ.get("PROCUREMENT_READ_DATABASE_URL")
@@ -259,7 +274,7 @@ def main(tool):
             result={"success":True,"request_id":request_id,
                     "content":[{"type":"text","text":json.dumps(data,ensure_ascii=False,default=str)}],
                     "structured_content":data}
-    except ValueError as exc:
+    except RecoverableQueryError as exc:
         result={"success":False,"request_id":request_id,"error":{"code":"INVALID_ARGUMENTS","message":str(exc)}}
     except Exception:
         result={"success":False,"request_id":request_id,"error":{"code":"QUERY_FAILED","message":"Procurement query unavailable; check configured read-only database and schema"}}

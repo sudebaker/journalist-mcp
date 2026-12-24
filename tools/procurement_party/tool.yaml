@@ -1,5 +1,5 @@
 name: procurement_party
-description: "Busca observaciones por identificador exacto publicado de comprador o adjudicatario; no fusiona entidades."
+description: "Busca observaciones por identificador exacto publicado de comprador o adjudicatario; no fusiona entidades. Requiere dataset, scheme, identifier y period o periods (preferido); usar recommended_analysis_periods de coverage."
 command: python3
 args: [main.py]
 timeout: 20s
