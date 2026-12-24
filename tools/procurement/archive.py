@@ -29,9 +29,37 @@ class Limits:
     attempts: int = 3
     socket_seconds: int = 45
 
+class AcquisitionError(ValueError):
+    """Fixed, client-safe acquisition error; never contains a URL, header or path."""
+    def __init__(self, code, message, *, retryable=False, http_status=None):
+        super().__init__(message)
+        self.code = code
+        self.retryable = retryable
+        self.http_status = http_status
+
+
+def acquisition_error(exc):
+    """Only trusted, fixed messages are suitable for operator JSON reports."""
+    if isinstance(exc, AcquisitionError):
+        return {"error_kind": type(exc).__name__, "error_code": exc.code,
+                "error_message": str(exc)}
+    if isinstance(exc, HTTPError):
+        return {"error_kind": type(exc).__name__, "error_code": "SOURCE_HTTP",
+                "error_message": "official source returned an HTTP error"}
+    if isinstance(exc, TimeoutError):
+        return {"error_kind": type(exc).__name__, "error_code": "DEADLINE_OR_TIMEOUT",
+                "error_message": "acquisition deadline or socket timeout reached"}
+    if isinstance(exc, (http.client.IncompleteRead, http.client.BadStatusLine,
+                        ConnectionError, URLError)):
+        return {"error_kind": type(exc).__name__, "error_code": "SOURCE_TRANSPORT",
+                "error_message": "official source transport interrupted or malformed"}
+    return {"error_kind": type(exc).__name__, "error_code": "ACQUISITION_FAILED",
+            "error_message": "acquisition failed; see recorded stage and attempt diagnostics"}
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise ValueError("unexpected redirect from official source")
+        raise AcquisitionError("SOURCE_REDIRECT", "unexpected redirect from official source")
 
 def copy_bounded(src, dst, limit, deadline=None, progress=None):
     digest = hashlib.sha256()
@@ -39,14 +67,22 @@ def copy_bounded(src, dst, limit, deadline=None, progress=None):
     while True:
         if deadline is not None and time.monotonic() >= deadline:
             raise TimeoutError("acquisition deadline reached")
-        data = (getattr(src, "read1", src.read))(CHUNK)
+        try:
+            data = (getattr(src, "read1", src.read))(CHUNK)
+        except ValueError as exc:
+            if progress is None:
+                raise
+            # A ValueError at the network body-read boundary (e.g. a closed
+            # stream) is distinct from archive/size validation. Discard and retry.
+            raise AcquisitionError("SOURCE_READ_FAILED", "official source body read failed",
+                                   retryable=True) from exc
         if not data:
             break
         size += len(data)
         if progress is not None:
             progress["bytes_received"] = size
         if size > limit:
-            raise ValueError("archive byte limit exceeded")
+            raise AcquisitionError("ARCHIVE_LIMIT", "archive byte limit exceeded")
         digest.update(data)
         dst.write(data)
     return digest.hexdigest(), size
@@ -62,46 +98,61 @@ def download(url, path, limits, diagnostics=None):
         if left <= 0:
             raise TimeoutError("acquisition deadline reached")
         diagnostics["attempts"] = attempt
-        progress = {"bytes_received": 0}
+        for key in ("http_status", "expected_bytes", "bytes_received", "phase"):
+            diagnostics.pop(key, None)
+        progress = {"bytes_received": 0, "phase": "connect"}
         try:
             with opener.open(Request(url, headers={"User-Agent": "journalist-mcp-procurement/1.0", "Accept-Encoding": "identity"}),
                              timeout=min(limits.socket_seconds, left)) as source, path.open("wb") as target:
+                progress.update(phase="headers", http_status=source.status)
                 if source.status != 200:
-                    raise ValueError(f"source HTTP {source.status}")
+                    raise AcquisitionError("SOURCE_HTTP", "unexpected HTTP status from official source",
+                                           retryable=source.status in (408, 429, 500, 502, 503, 504),
+                                           http_status=source.status)
                 length = source.headers.get("Content-Length")
                 if length is not None and (not length.isascii() or not length.isdigit()):
-                    raise ValueError("invalid Content-Length")
+                    raise AcquisitionError("INVALID_CONTENT_LENGTH", "invalid Content-Length")
                 expected = int(length) if length is not None else None
                 if expected is not None and expected > limits.archive:
-                    raise ValueError("archive byte limit exceeded")
+                    raise AcquisitionError("ARCHIVE_LIMIT", "archive byte limit exceeded")
                 if source.headers.get("Content-Encoding", "identity").lower() != "identity":
-                    raise ValueError("unexpected content encoding")
-                progress["expected_bytes"] = expected
+                    raise AcquisitionError("SOURCE_ENCODING", "unexpected content encoding", retryable=True)
+                progress.update(expected_bytes=expected, phase="body")
                 sha, size = copy_bounded(source, target, limits.archive, deadline, progress)
                 if expected is not None and expected != size:
                     raise http.client.IncompleteRead(b"", expected-size)
                 if not size:
                     raise http.client.IncompleteRead(b"")
+                diagnostics.update(progress, phase="complete")
                 return sha, size
-        except (HTTPError, URLError, TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
-            code = getattr(exc, "code", None)
+        except (HTTPError, URLError, TimeoutError, ConnectionError, http.client.IncompleteRead,
+                http.client.BadStatusLine, ValueError) as exc:
+            code = exc.http_status if isinstance(exc, AcquisitionError) else getattr(exc, "code", None)
             reason = getattr(exc, "reason", None)
             transient = ((isinstance(exc, HTTPError) and code in (408, 429, 500, 502, 503, 504))
-                         or isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead))
+                         or isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead,
+                                             http.client.BadStatusLine))
+                         or (isinstance(exc, AcquisitionError) and exc.retryable)
                          or isinstance(reason, (TimeoutError, ConnectionError, socket.gaierror)))
-            failures.append({**progress, "kind": type(exc).__name__, **({"http_status": code} if isinstance(code, int) else {})})
+            failure = {**progress, **acquisition_error(exc), "kind": type(exc).__name__,
+                       "retryable": transient, **({"http_status": code} if isinstance(code, int) else {})}
+            failures.append(failure)
+            diagnostics.update(progress)
+            if isinstance(code, int):
+                diagnostics["http_status"] = code
             path.unlink(missing_ok=True)
+            retry_after = None
+            if isinstance(exc, HTTPError):
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                exc.close()
             if not transient or attempt >= limits.attempts or deadline <= time.monotonic():
                 raise
             delay = min(2 ** attempt, 8)
             # Honor numeric Retry-After within the total time budget; otherwise stop.
-            if isinstance(exc, HTTPError):
-                retry_after = exc.headers.get("Retry-After") if exc.headers else None
-                if retry_after:
-                    if not retry_after.isdigit():
-                        raise
-                    delay = max(delay, int(retry_after))
-                exc.close()
+            if retry_after:
+                if not retry_after.isascii() or not retry_after.isdigit():
+                    raise
+                delay = max(delay, int(retry_after))
             if delay >= deadline - time.monotonic():
                 raise
             time.sleep(delay)
