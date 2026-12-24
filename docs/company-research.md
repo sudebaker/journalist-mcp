@@ -38,9 +38,9 @@ source failure is not a zero result. A BORME person named in an act is not
 automatically an identified individual or a proven link to another company.
 Before publication, retrieve the original documents, validate dates and
 identities, and distinguish contracts from grants. The workflow does not claim
-corruption or any fault. This pilot neither extracts administrator roles into a
-canonical graph nor infers relations; those are the next planned step after
-reviewing document-level evidence.
+corruption or any fault. The [documented corporate events](expediente-mcp.md#actos-societarios-de-la-sección-a)
+remain scoped to a notice. Current roles and links between people or companies
+require further evidence.
 
 For Aristeo, the same investigation can be performed using its existing
 procurement_supplier_profile, procurement_evidence, bdns_search and borme_search

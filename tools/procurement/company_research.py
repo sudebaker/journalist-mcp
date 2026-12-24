@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from . import analytics
+from . import analytics, corporate_events
 from .query import CONTRACT_DATASETS
 
 TOOLS_DIR = Path(__file__).resolve().parents[1]
@@ -132,6 +132,7 @@ def collect(args, call=call_tool):
             continue
         section["result_limit_reached"] = len(results) >= args.limit
         section["coverage_status"] = "unknown"
+        seen_notices = set()
         for record in results:
             if not isinstance(record,dict):
                 continue
@@ -154,9 +155,19 @@ def collect(args, call=call_tool):
                 reference.update(identificador=metadata.get("identificador"),
                                  seccion=metadata.get("seccion"),
                                  numero_anuncio=metadata.get("numero_anuncio"))
-            timeline.append({"date": record.get("date"), "type": kind, "identity_match": identity,
-                             "reference": reference,
-                             "record": record})
+            event = {"date": record.get("date"), "type": kind, "identity_match": identity,
+                     "reference": reference, "record": record}
+            if kind == "corporate_publication":
+                notice = (reference["identificador"], reference["numero_anuncio"])
+                if all(isinstance(part, str) and part for part in notice):
+                    # Same documented notice only. Never group by name or generated evidence ID.
+                    if notice in seen_notices:
+                        continue
+                    seen_notices.add(notice)
+                details = corporate_events.extract(record)
+                if details is not None:
+                    event["corporate_events"] = details
+            timeline.append(event)
     timeline.sort(key=lambda event: (str(event.get("date") or ""), event["type"]))
     return {"schema_version": "company-research-dossier-v1",
             "status": "partial" if any(s["status"]!="observed" for s in sections) else "observed_sample",

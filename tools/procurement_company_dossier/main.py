@@ -68,7 +68,15 @@ def dossier(args):
             return None, "source_budget_exceeded"
         return data, None
 
-    return company.collect(args, bounded)
+    result = company.collect(args, bounded)
+    # Preserve all original source data and references if derived mentions overflow.
+    if len(encode(result).encode()) > RESULT_BYTES:
+        for event in result["timeline_sample"]:
+            details = event.get("corporate_events")
+            if details:
+                details.update(events=[], truncated=True, reason="result_budget_exceeded")
+        result["status"] = "partial"
+    return result
 
 
 def respond(request):
