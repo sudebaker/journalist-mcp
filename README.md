@@ -191,6 +191,16 @@ Contract rules:
 
 ### Aggregation (`journalist_investigate`)
 
+`MCP_TOOLSET` selects a comma-separated union of named toolsets from the
+`toolsets.yaml` beside the server configuration. The built-in
+`journalist_investigate` follows the same allowlist as manifest tools:
+`procurement` and `default` do not register it, while `osint-es` and
+`ocu-investigacion` explicitly include it. A disabled tool is neither listed
+nor callable directly. An explicitly selected toolset requires the adjacent
+`toolsets.yaml`; startup fails if it is missing rather than exposing unfiltered
+tools. Legacy standalone configurations with neither the file nor an explicit
+selection remain unfiltered.
+
 The orchestrator runs every `*_search` source in parallel and returns, per
 source: `count`, `duration_ms`, `official`, `error_code`, and
 `duplicates_removed`. `total_results` is the number of **unique records** (not

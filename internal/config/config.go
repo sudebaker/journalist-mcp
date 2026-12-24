@@ -48,6 +48,9 @@ type Config struct {
 	Tools []ToolConfig `yaml:"tools"`
 	// Prompts is the list of available prompts
 	Prompts []PromptConfig `yaml:"prompts,omitempty"`
+	// InvestigationEnabled is resolved by Load from the same toolset as Tools.
+	// It is not a YAML override.
+	InvestigationEnabled bool `yaml:"-"`
 }
 
 // ServerConfig holds HTTP server-specific settings including network binding,
@@ -329,6 +332,7 @@ func Load(path string) (*Config, error) {
 
 	// Determine active toolset: MCP_TOOLSET env var, or "default" if not set.
 	toolsetEnv := os.Getenv("MCP_TOOLSET")
+	explicitToolset := toolsetEnv != ""
 	if toolsetEnv == "" {
 		toolsetEnv = "default"
 	}
@@ -339,9 +343,16 @@ func Load(path string) (*Config, error) {
 		if err != nil {
 			return nil, fmt.Errorf("loading toolsets config: %w", err)
 		}
-		cfg.Tools = filterToolsByToolset(cfg.Tools, toolsetEnv, tc.Toolsets)
+		allowed := allowedToolNames(toolsetEnv, tc.Toolsets)
+		cfg.Tools = filterToolsByToolset(cfg.Tools, allowed)
+		cfg.InvestigationEnabled = allowed[InvestigationToolName]
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("stat toolsets file: %w", err)
+	} else if explicitToolset {
+		return nil, fmt.Errorf("MCP_TOOLSET is set but %s is missing", toolsetsPath)
+	} else {
+		// Legacy standalone configurations without a toolsets file remain unfiltered.
+		cfg.InvestigationEnabled = true
 	}
 
 	return &cfg, nil
@@ -440,14 +451,12 @@ func loadToolsets(path string) (*ToolsetsConfig, error) {
 	return &tc, nil
 }
 
-// filterToolsByToolset keeps only tools whose names appear in the active toolset(s).
-// The toolsetEnv can be a single name or a comma-separated list (union).
-// Tools not found among the discovered tools are logged as warnings and skipped.
-func filterToolsByToolset(tools []ToolConfig, toolsetEnv string, toolsets map[string]ToolsetDefinition) []ToolConfig {
-	if toolsetEnv == "" {
-		return tools
-	}
+// InvestigationToolName identifies the built-in investigation orchestrator.
+const InvestigationToolName = "journalist_investigate"
 
+// allowedToolNames resolves a comma-separated union once for both manifest tools
+// and built-ins. An unknown toolset grants no tools.
+func allowedToolNames(toolsetEnv string, toolsets map[string]ToolsetDefinition) map[string]bool {
 	names := strings.Split(toolsetEnv, ",")
 	allowed := make(map[string]bool)
 
@@ -463,12 +472,18 @@ func filterToolsByToolset(tools []ToolConfig, toolsetEnv string, toolsets map[st
 		}
 	}
 
+	return allowed
+}
+
+// filterToolsByToolset keeps only tools whose names appear in the active toolset(s).
+// Allowed built-ins are registered separately, not discovered via manifests.
+func filterToolsByToolset(tools []ToolConfig, allowed map[string]bool) []ToolConfig {
 	discoveredNames := make(map[string]bool, len(tools))
 	for _, t := range tools {
 		discoveredNames[t.Name] = true
 	}
 	for toolName := range allowed {
-		if !discoveredNames[toolName] {
+		if toolName != InvestigationToolName && !discoveredNames[toolName] {
 			log.Warn().Str("tool", toolName).Msg("Tool in active toolset not found; skipping")
 		}
 	}
