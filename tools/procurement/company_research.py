@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from . import analytics, corporate_events
+from . import analytics, corporate_events, documented_relations
 from .query import CONTRACT_DATASETS
 
 TOOLS_DIR = Path(__file__).resolve().parents[1]
@@ -173,6 +173,7 @@ def collect(args, call=call_tool):
             "status": "partial" if any(s["status"]!="observed" for s in sections) else "observed_sample",
             "company": {"published_identifier": args.identifier, "scheme": args.scheme,
                         "user_supplied_name": args.name},
+            "documented_relations": documented_relations.project(timeline, args.scheme, args.identifier),
             "sources": sections, "timeline_sample": timeline, "interpretation": NOTE,
             "coverage_status": "unknown"}
 

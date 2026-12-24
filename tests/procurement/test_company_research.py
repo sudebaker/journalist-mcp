@@ -76,6 +76,27 @@ class CompanyResearchTests(unittest.TestCase):
             self.assertEqual(ev["url"], "")
             self.assertEqual(ev["metadata"]["url_kind"], "unavailable")
 
+    def test_document_scoped_authorities_and_unconfirmed_grant(self):
+        def call(tool, args):
+            data, error = self.fake_call(tool, args)
+            if tool == "procurement_supplier_profile" and data["metric"]:
+                data["metric"]["observations"][0]["buyer"] = {
+                    "name": "ORGANISMO FICTICIO", "identifiers": [{"scheme": "DIR3", "value": "fixture"}]}
+            if tool == "bdns_search":
+                for pos, record in enumerate(data["results"]):
+                    record.setdefault("metadata", {}).update(nivel3="ORGANISMO FICTICIO", bdns_id=pos+1,
+                                                            idPersona="not-an-authority-id")
+            return data, error
+        result = company.collect(self.args, call)
+        award, grant, candidate = result["documented_relations"]["items"]
+        self.assertEqual(award["subject"]["identifiers"][0]["value"], "fixture")
+        self.assertEqual(award["object"]["identifier"], self.args.identifier)
+        self.assertEqual(grant["object"]["identifier"], self.args.identifier)
+        self.assertEqual(grant["subject"], {"identity": "unresolved",
+                                             "published_authority_levels": {"nivel3": "ORGANISMO FICTICIO"}})
+        self.assertEqual(candidate["object"], {"identity": "unresolved"})
+        self.assertEqual(candidate["evidence"], "/timeline_sample/3")
+
     def test_one_failed_source_does_not_prevent_other_sources(self):
         def call(tool,args):
             if tool=="bdns_search":

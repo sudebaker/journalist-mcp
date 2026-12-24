@@ -205,7 +205,7 @@ def observations(rows,q):
             money=one_amount(projects[0].get("amounts",[]),"award")
             if money is None:
                 omitted["missing_or_ambiguous_net_eur_amount"]+=1; continue
-            awards.append(dict(supplier=key,amount=money,date=awarded,source_id=sid,version_sha256=sha,
+            awards.append(dict(buyer=rec.get("buyer"),supplier=key,amount=money,date=awarded,source_id=sid,version_sha256=sha,
                 result_index=i+1,lot_id=lots[i],cpv=tuple(sorted(set(project.get("cpv",[])))),
                 contract_type=project.get("contract_type"),received_tenders=r.get("received_tenders"),
                 single_result=len(results)==1 and not rec.get("lots"),
@@ -218,6 +218,18 @@ def decimal_text(v):
 
 def ref(a):
     return {k:a[k] for k in ("source_id","version_sha256","result_index","lot_id")} | {"award_date":a["date"].isoformat(),"net_eur":decimal_text(a["amount"])}
+
+def supplier_ref(award):
+    item = ref(award)
+    buyer = award.get("buyer") or {}
+    ids = [{"scheme": ident["scheme"], "value": ident["value"]}
+           for ident in buyer.get("identifiers", [])
+           if ident.get("scheme") in ("ID_OC_PLAT", "ID_PLATAFORMA", "DIR3")
+           and isinstance(ident.get("value"), str) and ident["value"].strip()]
+    if ids:
+        item["buyer"] = {"name": buyer.get("name"), "identifiers": ids}
+    return item
+
 
 def group_totals(awards):
     by=defaultdict(list)
@@ -233,7 +245,7 @@ def calculate(tool,awards,q):
     limit=q["limit"]
     total=sum((a["amount"] for a in awards),Decimal(0))
     if tool=="supplier_profile":
-        return {"net_eur":decimal_text(total),"observations":[ref(a) for a in sorted(awards,key=lambda x:(x["date"],x["source_id"]),reverse=True)[:limit]],"truncated":len(awards)>limit}
+        return {"net_eur":decimal_text(total),"observations":[supplier_ref(a) for a in sorted(awards,key=lambda x:(x["date"],x["source_id"]),reverse=True)[:limit]],"truncated":len(awards)>limit}
     if tool=="concentration":
         groups=group_totals(awards)
         shares=[v/total for _,v,_ in groups] if total else []
