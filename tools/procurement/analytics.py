@@ -9,7 +9,7 @@ import re
 import sys
 from . import PARSER_VERSION
 from .catalog import DATASETS
-from .query import CONTRACT_DATASETS, string, integer, period_selection
+from .query import CONTRACT_DATASETS, RecoverableQueryError, string, integer, period_selection
 
 TOOLS = ("supplier_profile","concentration","split_detection","price_comparison","anomalies")
 CAP = 10000
@@ -36,31 +36,31 @@ def ident(party, scheme, value):
     return any(i.get("scheme")==scheme and i.get("value")==value for i in (party or {}).get("identifiers",[]))
 
 def shape(tool,a):
-    if not isinstance(a,dict): raise ValueError("arguments must be object")
+    if not isinstance(a,dict): raise RecoverableQueryError("arguments must be object")
     ds=string(a,"dataset",True,64)
-    if ds not in CONTRACT_DATASETS: raise ValueError("unknown dataset; use "+", ".join(CONTRACT_DATASETS))
+    if ds not in CONTRACT_DATASETS: raise RecoverableQueryError("unknown dataset; use "+", ".join(CONTRACT_DATASETS))
     periods=period_selection(a,ds)
     start,end=day(a.get("award_from")),day(a.get("award_to"))
     if not start or not end or start>end or (end-start).days>366:
-        raise ValueError("award_from/to require an ordered ISO date range of at most 367 days")
+        raise RecoverableQueryError("award_from/to require an ordered ISO date range of at most 367 days")
     q=dict(dataset=ds,periods=periods,award_from=start,award_to=end,
            nuts=string(a,"execution_nuts",maxlen=5),cpv=string(a,"cpv",maxlen=20),
            contract_type=string(a,"contract_type",maxlen=20),buyer_scheme=string(a,"buyer_scheme",maxlen=50),
            buyer_identifier=string(a,"buyer_identifier",maxlen=200),limit=integer(a,"limit",20,1,50))
-    if q["nuts"] and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{1,3}",q["nuts"]): raise ValueError("invalid execution_nuts")
-    if q["cpv"] and not re.fullmatch(r"[0-9]{8}(?:-[0-9])?",q["cpv"]): raise ValueError("invalid exact CPV")
-    if bool(q["buyer_scheme"])!=bool(q["buyer_identifier"]): raise ValueError("buyer scheme and identifier required together")
+    if q["nuts"] and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{1,3}",q["nuts"]): raise RecoverableQueryError("invalid execution_nuts")
+    if q["cpv"] and not re.fullmatch(r"[0-9]{8}(?:-[0-9])?",q["cpv"]): raise RecoverableQueryError("invalid exact CPV")
+    if bool(q["buyer_scheme"])!=bool(q["buyer_identifier"]): raise RecoverableQueryError("buyer scheme and identifier required together")
     if tool=="supplier_profile":
         q["supplier_scheme"]=string(a,"supplier_scheme",True,50)
         q["supplier_identifier"]=string(a,"supplier_identifier",True,200)
-        if q["supplier_scheme"] not in ("NIF","CIF","VAT"): raise ValueError("use an exact published NIF/CIF/VAT")
+        if q["supplier_scheme"] not in ("NIF","CIF","VAT"): raise RecoverableQueryError("use an exact published NIF/CIF/VAT")
     elif not any(q[k] for k in ("nuts","cpv","buyer_identifier")):
-        raise ValueError("scope by execution NUTS, exact CPV or buyer")
+        raise RecoverableQueryError("scope by execution NUTS, exact CPV or buyer")
     if tool=="price_comparison" and not all(q[k] for k in ("nuts","cpv","contract_type")):
-        raise ValueError("comparison requires exact NUTS, CPV and contract type")
+        raise RecoverableQueryError("comparison requires exact NUTS, CPV and contract type")
     if tool=="split_detection":
         if ds!="placsp_minor" or q["buyer_scheme"] not in ("ID_OC_PLAT","ID_PLATAFORMA") or not q["buyer_identifier"]:
-            raise ValueError("split indicator requires hosted minor dataset and exact buyer platform identifier")
+            raise RecoverableQueryError("split indicator requires hosted minor dataset and exact buyer platform identifier")
         raw=a.get("threshold_eur")
         if isinstance(raw,(int,float)) and not isinstance(raw,bool):
             # JSON numeric values may arrive via Go float64; use decimal text, not binary arithmetic.
@@ -72,7 +72,7 @@ def shape(tool,a):
         if isinstance(raw,str) and re.fullmatch(r"[0-9]+,[0-9]{1,2}",raw):
             raw=raw.replace(",",".")
         threshold=amount(raw)
-        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal number or string (dot or ungrouped comma with 1-2 decimals), chosen by investigator")
+        if threshold is None or threshold<=0: raise RecoverableQueryError("threshold_eur must be a positive decimal number or string (dot or ungrouped comma with 1-2 decimals), chosen by investigator")
         # Equivalent numeric and string thresholds produce the same replay argument.
         normalized=decimal_text(threshold)
         if "." in normalized:
@@ -126,7 +126,7 @@ def fetch(conn,q,*,with_manifest=False):
             cur.execute(sql,params+args+[CAP+1])
             rows=cur.fetchall()
     if len(rows)>CAP:
-        raise ValueError("scope exceeds 10000 latest-version rows; narrow scope; no partial statistics")
+        raise RecoverableQueryError("scope exceeds 10000 latest-version rows; narrow scope; no partial statistics")
     return (rows,imported,packages) if with_manifest else (rows,imported)
 
 def supplier(party):
@@ -375,8 +375,11 @@ def run(conn,tool,q):
 def main(tool):
     request_id="";conn=None
     try:
-        request=json.loads(sys.stdin.read(100000))
-        if not isinstance(request,dict): raise ValueError("invalid request")
+        try:
+            request=json.loads(sys.stdin.read(100000))
+        except json.JSONDecodeError:
+            raise RecoverableQueryError("invalid request JSON") from None
+        if not isinstance(request,dict): raise RecoverableQueryError("invalid request")
         request_id=request.get("request_id","")
         q=shape(tool,request.get("arguments",{}))
         dsn=os.environ.get("PROCUREMENT_READ_DATABASE_URL")
@@ -388,9 +391,9 @@ def main(tool):
             data=run(conn,tool,q)
             serialized=json.dumps(data,ensure_ascii=False)
             if len(serialized.encode())>128000:
-                raise ValueError("response exceeds byte budget; reduce limit or scope")
+                raise RecoverableQueryError("response exceeds byte budget; reduce limit or scope")
             result={"success":True,"request_id":request_id,"content":[{"type":"text","text":serialized}],"structured_content":data}
-    except ValueError as exc:
+    except RecoverableQueryError as exc:
         result={"success":False,"request_id":request_id,"error":{"code":"INVALID_ARGUMENTS","message":str(exc)}}
     except Exception:
         result={"success":False,"request_id":request_id,"error":{"code":"QUERY_FAILED","message":"Procurement analytics unavailable; narrow scope or check reader database"}}

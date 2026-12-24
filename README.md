@@ -207,6 +207,17 @@ source: `count`, `duration_ms`, `official`, `error_code`, and
 the number of sources that answered). A failing source never cancels the
 others; each source keeps its configured order in the response.
 
+### Correctable tool arguments
+
+The MCP bridge returns schema validation errors as `isError: true`, with
+`INVALID_ARGUMENTS` in text and `structuredContent.error` containing
+`code`, `message` and `recoverable: true`. Procurement input/scope
+validation uses the same contract; unexpected runtime failures are not
+classified as validation errors. Retry only after correcting the arguments.
+Use the recommended exact periods from coverage for party searches. Evidence
+requires the complete 64-character lowercase SHA-256: obtain the exact
+version via `procurement_contract`, not a shortened reference.
+
 ### Adding a new search source
 
 1. Create `tools/<name>_search/main.py` + `tool.yaml` following an existing

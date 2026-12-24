@@ -163,6 +163,15 @@ type ExecuteResult struct {
 	Chunks []map[string]interface{}
 }
 
+// ArgumentValidationError is emitted only by the schema validator, before
+// launching a subprocess. Its message describes the public schema, not the
+// submitted value or an internal runtime error.
+type ArgumentValidationError struct {
+	message string
+}
+
+func (e *ArgumentValidationError) Error() string { return "invalid arguments: " + e.message }
+
 // Execute runs a tool by name with the provided arguments.
 //
 // This is the main entry point for tool execution. It performs the following:
@@ -221,7 +230,7 @@ func (e *Executor) Execute(ctx context.Context, toolName string, arguments map[s
 	// Validate arguments against the tool's input schema
 	if err := validateInputArguments(toolCfg.InputSchema, arguments); err != nil {
 		span.RecordError(err)
-		return nil, fmt.Errorf("invalid arguments: %w", err)
+		return nil, &ArgumentValidationError{message: err.Error()}
 	}
 
 	timeout := toolCfg.Timeout
