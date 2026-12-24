@@ -334,3 +334,29 @@ All five analytics explicitly distinguish:
 
 The `interpretation` field states the relevant limitation explicitly.
 No database migration, new permissions or changes to the client are needed.
+
+
+### Paging and selected-month exit status
+
+Search and party return up to 50 **record versions** per call (also capped by
+response bytes), not a census of awards. Follow `next_arguments` exactly while
+`has_more` is true; it contains the same canonical filters and an opaque keyset
+cursor ordered by update time, source ID and version hash. Legacy `offset` is
+supported up to 10,000; cursors can continue beyond that bound. Do not mix a
+cursor with nonzero offset or change filters. Each call is read-only and has
+its own transaction; freeze imports during a census if consistent pagination
+is needed. Count/aggregate awards with the version-aware analytical tools, not
+by summing search rows. Coverage, contract and evidence retain bounded offset
+pagination and report the offset limit explicitly.
+
+Prefer `periods` for every procurement call, copying
+`recommended_analysis_periods` from coverage; singular `period` remains
+supported. An explicit monthly backfill subset returns zero when its requested
+months succeeded (including `already_processed`); the annual report still
+marks absent months as partial and includes `attempted_status` and
+`missing_attempted_periods`. Full-year runs still require all 12 months.
+
+BORME normalizes accents, spacing, punctuation and recognized terminal corporate
+forms for candidate retrieval only. Original names and documents are retained;
+name matches, including token-boundary partial matches, do not establish NIF
+identity. A zero result is limited to the requested dates and successful search.

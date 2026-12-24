@@ -112,10 +112,16 @@ def main(argv=None):
             if result["status"] not in ("processed", "already_processed"):
                 failures.append(period)
         summary = yearly_summary(conn, dataset, args.year, args.execution_nuts)
-        complete = not failures and not summary["missing_periods"]
+        missing_requested = sorted(set(periods) & set(summary["missing_periods"]))
+        requested_complete = not failures and not missing_requested
+        annual_complete = not failures and not summary["missing_periods"]
         emit({"event": "annual_report", **summary, "failed_attempt_periods": failures,
-              "status": "all_requested_months_imported" if complete else "partial"})
-        return 0 if complete else 1
+              "attempted_periods": periods, "missing_attempted_periods": missing_requested,
+              "attempted_status": "complete" if requested_complete else "partial",
+              "status": "all_requested_months_imported" if annual_complete else "partial"})
+        # A successful explicitly selected month is not a failure just because
+        # other months were not requested. Full-year runs still require all 12.
+        return 0 if requested_complete else 1
     except Exception as exc:
         emit({"event": "failed", "error_kind": type(exc).__name__})
         return 1

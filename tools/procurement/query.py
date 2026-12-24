@@ -1,5 +1,7 @@
 """Read-only, version-aware procurement queries. Never performs a download."""
-from datetime import date
+from datetime import date, datetime
+import base64
+import hashlib
 import json
 import os
 import re
@@ -96,6 +98,39 @@ def coverage_summary(q,counts):
                 "No indicator alone establishes misconduct." if q["dataset"] in CONTRACT_DATASETS else
                 "Buyer registry snapshot only; not contract coverage. Use contract datasets for award analysis.")}
 
+CURSOR_TOOLS = ("search", "party")
+MAX_OFFSET = 10000
+
+def cursor_scope(tool,q):
+    # A continuation is bound to the same dataset, parser and filters, not a credential.
+    filters={k:v for k,v in q.items() if k not in ("offset","limit","cursor","after")}
+    return hashlib.sha256(json.dumps([tool,PARSER_VERSION,filters],sort_keys=True).encode()).hexdigest()
+
+def encode_cursor(tool,q,row):
+    updated=row["source_updated_at"]
+    data=[cursor_scope(tool,q),updated.isoformat() if updated is not None else None,
+          row["source_id"],row["version_sha256"]]
+    return base64.urlsafe_b64encode(json.dumps(data,ensure_ascii=False).encode()).decode()
+
+def decode_cursor(tool,q,token):
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+={0,2}",token):
+            raise ValueError()
+        scope,updated,source_id,sha=json.loads(base64.b64decode(token,altchars=b"-_",validate=True))
+        if scope!=cursor_scope(tool,q):
+            raise ValueError()
+        if not isinstance(source_id,str) or not source_id or "\x00" in source_id or len(source_id)>20000:
+            raise ValueError()
+        if not isinstance(sha,str) or not re.fullmatch(r"[a-f0-9]{64}",sha):
+            raise ValueError()
+        if updated is not None:
+            updated=datetime.fromisoformat(updated)
+            if updated.tzinfo is None:
+                raise ValueError()
+        return updated,source_id,sha
+    except (ValueError,TypeError,OverflowError,UnicodeError):
+        raise RecoverableQueryError("invalid cursor or changed filters; restart without cursor") from None
+
 def shape(tool,a):
     if not isinstance(a,dict):
         raise RecoverableQueryError("arguments must be object")
@@ -105,7 +140,7 @@ def shape(tool,a):
     periods=period_selection(a,ds,required=tool in ("coverage","search","party"))
     period=periods[0] if periods and len(periods)==1 else None
     limit=integer(a,"limit",20,1,50)
-    offset=integer(a,"offset",0,0,10000)
+    offset=integer(a,"offset",0,0,MAX_OFFSET)
     local=a.get("include_local_unverified",False)
     if not isinstance(local,bool):
         raise RecoverableQueryError("invalid include_local_unverified")
@@ -136,6 +171,11 @@ def shape(tool,a):
         q["role"]=a.get("role","both")
         if q["role"] not in ("buyer","winner","both"):
             raise RecoverableQueryError("invalid role")
+    if "cursor" in a:
+        if tool not in CURSOR_TOOLS or offset:
+            raise RecoverableQueryError("cursor is supported for search/party only; omit offset")
+        q["cursor"]=string(a,"cursor",True,32000)
+        q["after"]=decode_cursor(tool,q,q["cursor"])
     return q
 
 def scope(q):
@@ -201,6 +241,15 @@ def build(tool,q):
             parts.append("r.payload @> %s::jsonb")
             params.append(json.dumps({"results":[{"winners":[ident]}]}))
         sql+=" AND ("+" OR ".join(parts)+")"
+    if q.get("after"):
+        updated,source_id,sha=q["after"]
+        if updated is None:
+            sql+=" AND r.source_updated_at IS NULL AND (r.source_id,r.content_sha256) > (%s,%s)"
+            params.extend([source_id,sha])
+        else:
+            sql+=(" AND (r.source_updated_at < %s OR r.source_updated_at IS NULL OR "
+                  "(r.source_updated_at = %s AND (r.source_id,r.content_sha256) > (%s,%s)))")
+            params.extend([updated,updated,source_id,sha])
     sql+=" ORDER BY r.source_updated_at DESC NULLS LAST,r.source_id,r.content_sha256 LIMIT %s OFFSET %s"
     return sql,params+[q["limit"]+1,q["offset"]]
 
@@ -239,7 +288,7 @@ def query(conn,tool,q):
             break
         total+=size
         bounded.append(row)
-    applied={("execution_nuts" if k=="nuts" else k):v for k,v in q.items()}
+    applied={("execution_nuts" if k=="nuts" else k):v for k,v in q.items() if k not in ("after","cursor")}
     if tool=="coverage":
         # Coverage deliberately reports failed and local batches, regardless of the flag.
         applied.pop("include_local_unverified")
@@ -248,6 +297,21 @@ def query(conn,tool,q):
             "applied_filters":applied,
             "coverage_status":"unknown","note":NOTE,"rows":bounded,"count":len(bounded),
             "has_more":more,"next_offset":q["offset"]+len(bounded) if more else None}
+    # The legacy offset remains supported; cursor continuation can go beyond its cap.
+    next_offset=q["offset"]+len(bounded) if more and not q.get("cursor") else None
+    result["next_offset"]=next_offset if next_offset is not None and next_offset<=MAX_OFFSET else None
+    if tool in CURSOR_TOOLS:
+        next_cursor=encode_cursor(tool,q,bounded[-1]) if more else None
+        result["next_cursor"]=next_cursor
+        if next_cursor:
+            next_args={k:v for k,v in applied.items() if k not in ("period","offset") and v is not None}
+            next_args["cursor"]=next_cursor
+            result["next_arguments"]=next_args
+        else:
+            result["next_arguments"]=None
+        result["pagination_note"]="Use next_arguments unchanged until has_more=false. Pages are not a shared database snapshot; imports between calls may change results. Versions are not unique awards."
+    elif more and result["next_offset"] is None:
+        result["pagination_note"]="Offset limit reached; narrow the query. Results are incomplete."
     if summary is not None:
         result["coverage_summary"]=summary
     return result

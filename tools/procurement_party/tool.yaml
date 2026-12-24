@@ -1,5 +1,5 @@
 name: procurement_party
-description: "Busca observaciones por identificador exacto publicado de comprador o adjudicatario; no fusiona entidades. Requiere dataset, scheme, identifier y period o periods (preferido); usar recommended_analysis_periods de coverage."
+description: "Busca observaciones por identificador exacto publicado de comprador o adjudicatario; no fusiona entidades. Requiere dataset, scheme, identifier y period o periods (preferido); usar recommended_analysis_periods de coverage. Para continuar una búsqueda, usa next_arguments hasta has_more=false."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -24,11 +24,16 @@ input_schema:
       minimum: 1
       maximum: 50
       default: 20
+      description: "Máximo por página, no límite total de resultados. La respuesta puede contener menos por presupuesto de bytes."
     offset:
       type: integer
       minimum: 0
       maximum: 10000
       default: 0
+      description: "Paginación compatible: copiar next_offset si has_more. Preferir next_arguments con cursor; no combinar con offset distinto de cero."
+    cursor:
+      type: string
+      description: "Continuación opaca; copiar next_arguments devuelto por la página anterior sin cambiar filtros. Omitir offset."
     include_local_unverified:
       type: boolean
       default: false
