@@ -82,7 +82,7 @@ def name_matches(target: str, candidate: str) -> bool:
     return bool(tn and cn and (f" {tn} " in f" {cn} " or f" {cn} " in f" {tn} "))
 
 
-_COMPANY_PREFIX_RE = re.compile(r'^\s*\d+\s*[-–]\s*')
+_COMPANY_PREFIX_RE = re.compile(r'^\s*(\d+)\s*[-–]\s*')
 
 
 def _clean_company_name(raw: str) -> str:
@@ -115,7 +115,9 @@ def parse_province_xml(xml_text: str) -> list[dict]:
         if not text:
             continue
         if cls == "articulo":
-            current = {"name": _clean_company_name(text), "acts": []}
+            prefix = _COMPANY_PREFIX_RE.match(text)
+            current = {"name": _clean_company_name(text), "acts": [],
+                       "numero_anuncio": prefix.group(1) if prefix else None}
             companies.append(current)
         elif cls == "parrafo" and current is not None:
             current["acts"].append(text)
@@ -248,6 +250,7 @@ def _search_primary_day(
                         "provincia": it.get("titulo", ""),
                         "seccion": it.get("seccion", "A"),
                         "actos": comp["acts"],
+                        "numero_anuncio": comp.get("numero_anuncio"),
                         "identity_match": "name_candidate",
                     },
                     entity=target,
@@ -329,6 +332,8 @@ def _render_results(target: str, results: list[dict]) -> str:
             lines.append(f"  → Apartado: {m['apartado']}")
         if m.get("identificador"):
             lines.append(f"  Publicación: {m['identificador']}")
+        if m.get("numero_anuncio"):
+            lines.append(f"  Anuncio: {m['numero_anuncio']}")
         if r.get("url"):
             lines.append(f"  Fuente: {r['url']}")
         lines.append("")

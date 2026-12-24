@@ -86,6 +86,7 @@ PROVINCE_XML = """<?xml version="1.0" encoding="UTF-8"?>
 def test_parse_province_xml_groups_companies_and_acts():
     companies = borme.parse_province_xml(PROVINCE_XML)
     assert len(companies) == 2
+    assert [company["numero_anuncio"] for company in companies] == ["401698", "401699"]
     assert companies[0]["name"] == "QUALIS CONSULTORES DE TALENTO SOCIEDAD LIMITADA"
     assert companies[0]["acts"] == ["Declaración de unipersonalidad. Socio único: TRISKELION INVESTMENTS SL."]
     assert companies[1]["name"] == "SEÑALIZACION Y BALIZAMIENTOS JUNDIZ, SOCIEDAD LIMITADA"
