@@ -30,7 +30,15 @@ def fixtures(folder):
         path.mkdir()
         shutil.copy(ROOT / "tools" / name / "tool.yaml", path)
     from test_corporate_events import TRANSITION, notice
-    sample = {"success": True, "structured_content": {"results": [notice(TRANSITION)]}}
+    ownership = ("Declaración de unipersonalidad. Socio único: EJEMPLO GRUPO SL. "
+                 "Datos registrales. H BU 99992, I/A 1 (27.12.24).")
+    cessation = ("Ceses/Dimisiones. Adm. Unico: EJEMPLO GRUPO SL. "
+                 "Datos registrales. H BU 99993, I/A 3 (28.12.24).")
+    correction = ("Fe de erratas: Texto. Nombramientos. Adm. Unico: EJEMPLO GRUPO SL. "
+                  "Datos registrales. H BU 99993, I/A 3 (28.12.24).")
+    sample = {"success": True, "structured_content": {"results": [
+        notice(TRANSITION), notice(ownership, "90002"), notice(cessation, "90003"),
+        notice(correction, "90004")]}}
     (folder / "borme_search/main.py").write_text(
         "import json, sys, time\n"
         "if json.load(sys.stdin)['arguments']['date_from'] == '2025-01-02': time.sleep(65)\n"
@@ -120,7 +128,7 @@ if __name__ == "__main__":
     with server(Path(sys.argv[1]).resolve(), None, "fixture-only") as call:
         invalid = call(dict(SAMPLE, borme_to="2025-01-05"))
         assert invalid["isError"] and "INVALID_ARGUMENTS" in invalid["content"][0]["text"]
-        reply = call(dict(SAMPLE, borme_from="2025-01-03", borme_to="2025-01-03"))
+        reply = call(dict(SAMPLE, borme_from="2025-01-03", borme_to="2025-01-03", limit=4))
         result = reply["structuredContent"]
         assert json.loads(reply["content"][0]["text"]) == result
         publication = next(e for e in result["timeline_sample"] if e["type"] == "corporate_publication")
@@ -130,7 +138,19 @@ if __name__ == "__main__":
         assert details["publication_date"] == "2025-01-03"
         assert details["events"][0]["registry"]["registration_date"] == "2024-12-27"
         assert [e["kind"] for e in details["events"]] == ["cessation", "appointment"]
-        print("MCP corporate events preserved")
+        projection = result["documented_relations"]
+        assert projection["current_status"] == "unverified"
+        first, second = projection["items"]
+        assert [first["kind"], second["kind"]] == ["sole_shareholder_declaration", "cessation"]
+        assert first["object"]["published_name"] == second["object"]["published_name"]
+        assert first["subject"]["registry"]["sheet"] != second["subject"]["registry"]["sheet"]
+        for edge in (first, second):
+            assert edge["object"]["identity"] == "unresolved" and "identifier" not in edge["object"]
+            assert edge["subject"]["match_to_query"] == "name_candidate"
+            parent = result["timeline_sample"][int(edge["evidence"].split("/")[-1])]
+            assert parent["reference"]["numero_anuncio"] == edge["notice"]
+            assert parent["corporate_events"]["events"][edge["event_index"]]["kind"] == edge["kind"]
+        print("MCP separate registry mentions, correction excluded")
         started = time.monotonic()
         reply = call(SAMPLE)
         elapsed = time.monotonic() - started

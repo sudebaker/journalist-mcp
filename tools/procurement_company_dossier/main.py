@@ -69,6 +69,10 @@ def dossier(args):
         return data, None
 
     result = company.collect(args, bounded)
+    # Drop only derived statements first. Their evidence pointers must never dangle.
+    if len(encode(result).encode()) > RESULT_BYTES:
+        result["documented_relations"].update(items=[], truncated=True, reason="result_budget_exceeded")
+        result["status"] = "partial"
     # Preserve all original source data and references if derived mentions overflow.
     if len(encode(result).encode()) > RESULT_BYTES:
         for event in result["timeline_sample"]:

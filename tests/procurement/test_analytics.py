@@ -24,6 +24,19 @@ def row(r):
 BASE={"dataset":"placsp_minor","periods":["2024-06"],"award_from":"2024-06-01","award_to":"2024-06-30","execution_nuts":"ES412"}
 
 class AnalyticsTests(unittest.TestCase):
+    def test_profile_carries_only_published_buyer_codes(self):
+        q = shape("supplier_profile", dict(BASE, supplier_scheme="NIF", supplier_identifier="B001"))
+        contract = record()
+        buyer = contract["buyer"]
+        buyer["name"] = "ORGANISMO DE PRUEBA"
+        buyer["identifiers"].append({"scheme": "OTHER", "value": "omitted"})
+        awards, _, _ = observations([row(contract)], q)
+        ref = calculate("supplier_profile", awards, q)["observations"][0]
+        self.assertEqual(ref["buyer"], {"name": buyer["name"], "identifiers": buyer["identifiers"][:1]})
+        buyer["identifiers"] = []
+        awards, _, _ = observations([row(contract)], q)
+        self.assertNotIn("buyer", calculate("supplier_profile", awards, q)["observations"][0])
+
     def test_exact_concentration_and_flags(self):
         q=shape("concentration",BASE)
         awards,omitted,n=observations([row(record("a",money="75")),row(record("b",supplier="B002",money="25"))],q)
