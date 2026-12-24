@@ -126,7 +126,8 @@ def parse_province_xml(xml_text: str) -> list[dict]:
 
 def fetch_province_xml(url_xml: str) -> str | None:
     """GET a BORME province XML. Returns text, or None on failure."""
-    if not url_xml:
+    if not isinstance(url_xml, str) or not re.fullmatch(
+            r"https://www\.boe\.es/diario_borme/xml\.php\?id=BORME-A-[0-9]+-[0-9]+-[0-9]+", url_xml):
         return None
     try:
         resp = request_with_retry(
@@ -134,7 +135,7 @@ def fetch_province_xml(url_xml: str) -> str | None:
             url_xml,
             headers={"Accept": "application/xml, text/xml, */*"},
             timeout=15,
-            max_retries=2,
+            max_retries=2, allow_redirects=False,
         )
     except Exception as exc:
         logger.warning(
@@ -167,7 +168,7 @@ def fetch_borme_day(date_str: str) -> list[dict]:
     url = f"{BORME_API}/{date_str}"
     try:
         resp = request_with_retry(
-            "GET", url, headers={"Accept": "application/json"}, timeout=15
+            "GET", url, headers={"Accept": "application/json"}, timeout=15, allow_redirects=False
         )
     except Exception as exc:
         logger.warning(

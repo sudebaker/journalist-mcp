@@ -27,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -355,6 +356,19 @@ func Load(path string) (*Config, error) {
 		cfg.InvestigationEnabled = true
 	}
 
+	// This composite tool contacts live sources. Legacy discovery alone
+	// must not opt a standalone server into cross-source research.
+	research := false
+	for _, selection := range strings.Split(toolsetEnv, ",") {
+		if strings.TrimSpace(selection) == "procurement-research" {
+			research = true
+		}
+	}
+	if !research {
+		cfg.Tools = slices.DeleteFunc(cfg.Tools, func(t ToolConfig) bool {
+			return t.Name == "procurement_company_dossier"
+		})
+	}
 	return &cfg, nil
 }
 

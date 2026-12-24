@@ -3,7 +3,7 @@
 The existing procurement pipeline already supports three contract datasets.
 Keep the original `MCP_TOOLSET=procurement` (ten offline/read-only tools)
 unchanged. A distinct optional `MCP_TOOLSET=procurement-research` exposes those
-ten plus `borme_search` and `bdns_search`. It does not expose
+ten plus `borme_search`, `bdns_search` and [`procurement_company_dossier`](expediente-mcp.md). It does not expose
 `journalist_investigate`, broad crawlers, general forensic tools or database
 writers. The two added searches make bounded live requests to official sources;
 they are not an offline database. Existing OSINT toolsets are unchanged.
@@ -50,7 +50,7 @@ with `MCP_TOOLSET=procurement-research`, the existing read-only database role
 and the same network restrictions. Do not switch production or edit Aristeo.
 Use direct MCP calls:
 
-1. Discover the twelve tools. No investigator built-in or broad fetcher.
+1. Discover the thirteen tools in the updated server. No investigator built-in or broad fetcher.
 2. Select up to three legal-entity suppliers with an exact published tax
    identifier and legal name from procurement evidence. Keep the candidate
    selection deterministic and recorded.

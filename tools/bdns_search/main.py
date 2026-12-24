@@ -205,7 +205,7 @@ def search_bdns(
                 params=params,
                 headers={"Accept": "application/json"},
                 timeout=PAGE_TIMEOUT,
-                max_retries=1,
+                max_retries=1, allow_redirects=False,
             )
         except Exception as exc:
             return None, f"error de red al consultar BDNS: {exc}"

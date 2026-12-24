@@ -94,3 +94,4 @@ toolsets:
       - procurement_anomalies
       - borme_search
       - bdns_search
+      - procurement_company_dossier
