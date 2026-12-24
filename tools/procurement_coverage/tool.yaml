@@ -24,11 +24,13 @@ input_schema:
       minimum: 1
       maximum: 50
       default: 20
+      description: "Máximo por página, no límite total de resultados. La respuesta puede contener menos por presupuesto de bytes."
     offset:
       type: integer
       minimum: 0
       maximum: 10000
       default: 0
+      description: "Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
     include_local_unverified:
       type: boolean
       default: false

@@ -9,7 +9,7 @@ input_schema:
   properties:
     target:
       type: string
-      description: "Nombre de empresa a buscar"
+      description: "Nombre de empresa a buscar. Normaliza variantes de puntuación, espacios, acentos y formas societarias; los resultados son candidatos por nombre, no identidad fiscal confirmada."
     target_type:
       type: string
       enum: [nif, cif, name]

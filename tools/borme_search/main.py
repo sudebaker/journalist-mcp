@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -12,7 +13,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from common.structured_logging import get_logger
 from common.http import request_with_retry, REQUESTS_AVAILABLE
 from common.evidence import build_evidence, build_search_result
-from common.entity_normalizer import normalize_for_match
 
 logger = get_logger(__name__, "borme_search")
 
@@ -66,11 +66,20 @@ def iter_borme_items(data: dict) -> list[dict]:
     return out
 
 
+# Strip only recognized terminal corporate forms; keep the original spelling in evidence.
+_COMPANY_FORM = re.compile(r"(?:^|\s)(?:s\s*l\s*u|s\s*a\s*u|s\s*l|s\s*a|sociedad limitada unipersonal|sociedad anonima unipersonal|sociedad limitada|sociedad anonima)$")
+
+def company_name_key(name: str) -> str:
+    name=unicodedata.normalize("NFKD",name).casefold()
+    name="".join(c for c in name if not unicodedata.combining(c))
+    name=" ".join(re.sub(r"[^\w]+"," ",name).split())
+    return _COMPANY_FORM.sub("",name).strip()
+
 def name_matches(target: str, candidate: str) -> bool:
-    """Bidirectional normalized substring match for company names."""
-    tn = normalize_for_match(target)
-    cn = normalize_for_match(candidate)
-    return bool(tn and cn and (tn in cn or cn in tn))
+    """Token-boundary name candidates; never assert fiscal identity."""
+    tn=company_name_key(target)
+    cn=company_name_key(candidate)
+    return bool(tn and cn and (f" {tn} " in f" {cn} " or f" {cn} " in f" {tn} "))
 
 
 _COMPANY_PREFIX_RE = re.compile(r'^\s*\d+\s*[-–]\s*')

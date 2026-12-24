@@ -58,3 +58,17 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["error_kind"], "TimeoutError")
         ing.assert_not_called()
+
+    def test_selected_already_processed_is_success_but_year_remains_partial(self):
+        conn = MagicMock()
+        output = io.StringIO()
+        with patch.object(backfill, "connect", return_value=conn), \
+             patch.object(backfill, "import_month", return_value={"period":"2025-01","status":"already_processed"}), \
+             patch.object(backfill, "yearly_summary", return_value={"missing_periods":["2025-02"]}), \
+             contextlib.redirect_stdout(output):
+            rc = backfill.main(["placsp_minor","2025","--month","1","--archive-dir","/tmp/not-used"])
+        report=json.loads(output.getvalue().splitlines()[-1])
+        self.assertEqual(rc,0)
+        self.assertEqual(report["status"],"partial")
+        self.assertEqual(report["attempted_status"],"complete")
+        self.assertEqual(report["missing_attempted_periods"],[])

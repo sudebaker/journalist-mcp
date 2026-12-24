@@ -121,6 +121,10 @@ def test_name_matches_normalized_bidirectional():
     assert borme.name_matches("CONTRATAS Y OBRAS SAN GREGORIO", "Contratas y Obras San Gregorio, S.A.")
     assert borme.name_matches("Santander", "BANCO SANTANDER, S.A.")
     assert not borme.name_matches("BBVA", "BANCO SANTANDER, S.A.")
+    assert borme.name_matches("CONSTRUCCIONES Y REFORMAS DABEA  S.L", "Construcciones y Reformas Dabea, SL.")
+    assert borme.name_matches("Fábrica de Prueba S.L.U", "FABRICA DE PRUEBA, Sociedad Limitada Unipersonal")
+    assert not borme.name_matches("Sol", "Consolida S.L.")
+    assert not borme.name_matches("S.L.", "Acme S.L.")
 
 
 def test_default_lookback_days_env():
