@@ -371,6 +371,30 @@ def main() -> None:
         if count <= 0:
             count = DEFAULT_COUNT
 
+        from procurement.borme_scope import route
+        try:
+            scope = route(args, date_from, date_to)
+        except (TypeError, ValueError) as exc:
+            write_response({"success": False, "request_id": request_id,
+                            "error": {"code": "INVALID_ARGUMENTS", "message": str(exc)}})
+            return
+        if scope.get("borme_mode") == "archive":
+            if target_type != "name" or len(target) > 200:
+                write_response({"success": False, "request_id": request_id,
+                                "error": {"code": "INVALID_ARGUMENTS", "message": "company name required"}})
+                return
+            try:
+                from borme_search.local import search
+                data = search(target, scope["borme_province"], date_from, date_to, min(count, 5))
+                text = json.dumps(data, ensure_ascii=False)
+            except Exception:
+                write_response({"success": False, "request_id": request_id,
+                                "error": {"code": "SEARCH_FAILED", "message": "BORME archive unavailable or unverifiable"}})
+                return
+            write_response({"success": True, "request_id": request_id, "structured_content": data,
+                            "content": [{"type": "text", "text": text}]})
+            return
+
         results, error = search_borme(
             target, target_type, date_from, date_to, count
         )

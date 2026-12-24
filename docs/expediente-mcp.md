@@ -29,11 +29,11 @@ El servidor anuncia `procurement_company_dossier` cuando se selecciona explícit
 
 El identificador y la denominación deben proceder de evidencia publicada. La validación de formato no acredita la titularidad del NIF. Cada canal compara exactamente el esquema publicado, NIF o CIF, y su valor. El filtro NUTS solo limita la ejecución contractual. Omitirlo permite consultas nacionales. Los paquetes de publicación y las fechas de adjudicación son dimensiones independientes. Se admiten de 1 a 12 paquetes distintos, sin mezclar el año con sus meses. El campo opcional `datasets` selecciona uno o varios de `placsp_minor`, `placsp_profiles` y `placsp_aggregated`. Por defecto se consultan los tres por separado.
 
-BDNS consulta el identificador nacional con el mismo intervalo de adjudicación, hasta 367 días inclusivos. BORME consulta por nombre en un intervalo nacional propio de 1 a 3 días. Se limita la muestra por fuente a entre 1 y 5 elementos, con 3 por defecto.
+BDNS consulta el identificador nacional con el mismo intervalo de adjudicación, hasta 367 días inclusivos. BORME consulta por nombre en el [archivo provincial configurado](borme-archivo.md#activación-explícita-del-mcp) o en un intervalo nacional propio de 1 a 3 días en línea. Se limita la muestra por fuente a entre 1 y 5 elementos, con 3 por defecto.
 
 ## Lectura del resultado en chat
 
-Si se desconoce la fecha de publicación, omitir juntos `borme_from` y `borme_to`. El MCP conserva contratación y BDNS, marca BORME como `not_queried` y devuelve estado parcial. Un solo extremo es inválido. La CLI mantiene ambos argumentos obligatorios.
+Si se desconoce la fecha de publicación, omitir juntos `borme_from` y `borme_to`. Con archivo configurado se busca en el último año registrado de la provincia. Sin archivo el MCP conserva contratación y BDNS, marca BORME como `not_queried` y devuelve estado parcial. Un solo extremo es inválido. La CLI mantiene ambos argumentos obligatorios.
 
 El bloque de texto y la respuesta estructurada contienen el mismo JSON. La guía opcional `reading_guide` resume los paquetes de publicación realmente disponibles por canal, las fechas de adjudicación y concesión y la ventana independiente de publicación mercantil. Un paquete anual no selecciona los doce archivos mensuales. `shown` cuenta la muestra. `eligible_observations` cuenta observaciones elegibles del canal, que pueden superar la muestra. `limit_reached` indica que se alcanzó el límite, sin afirmar que haya más registros.
 
@@ -51,7 +51,7 @@ La misma respuesta JSON se ofrece en `structuredContent` y en el texto para clie
 
 Consultar `status`, `missing_periods`, `sample_truncated`, `result_limit_reached` y `coverage_status`. Una fuente que exceda el tiempo o el presupuesto de 24 000 bytes devuelve `unavailable`, `data: null` y un código de error. Las otras mantienen sus referencias. Un expediente parcial es una respuesta MCP válida. Una muestra vacía no prueba ausencia. El JSON del expediente tiene un límite de 256 000 bytes antes de duplicarse en los dos formatos.
 
-Se requiere un rol PostgreSQL lector en `PROCUREMENT_READ_DATABASE_URL`. Solo el subproceso contractual recibe esa conexión y ejecuta consultas de solo lectura. Los otros dos llaman a fuentes públicas con destinos fijos, sin seguir redirecciones. Los parámetros de cliente no seleccionan URL, ejecutables, credenciales ni archivos locales. Los plazos por canal contractual, BDNS y BORME son 3, 5 y 9 segundos respectivamente. El presupuesto compartido es de 23 segundos y el proceso se limita a 26, por debajo de los 30 segundos de escritura HTTP. Estos límites no incluyen la espera en cola bajo carga.
+Se requiere un rol PostgreSQL lector en `PROCUREMENT_READ_DATABASE_URL`. Solo el subproceso contractual recibe esa conexión y ejecuta consultas de solo lectura. BDNS y la modalidad en línea de BORME llaman a fuentes públicas con destinos fijos, sin seguir redirecciones. Los parámetros de cliente no seleccionan URL, ejecutables, credenciales ni archivos locales. Los plazos por canal contractual, BDNS y BORME son 3, 5 y 9 segundos respectivamente. El presupuesto compartido es de 23 segundos y el proceso se limita a 26, por debajo de los 30 segundos de escritura HTTP. Estos límites no incluyen la espera en cola bajo carga.
 
 ## Prueba aislada
 

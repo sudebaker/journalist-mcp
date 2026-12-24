@@ -56,7 +56,7 @@ def fixtures(folder):
 
 
 @contextmanager
-def server(binary, tools, reader):
+def server(binary, tools, reader, archive_env=None):
     with tempfile.TemporaryDirectory() as tmp, requests.Session() as client:
         client.trust_env = False
         directory = Path(tmp)
@@ -77,6 +77,8 @@ def server(binary, tools, reader):
         key = secrets.token_hex(24)
         env = dict(PATH=os.environ["PATH"], HOME=tmp, MCP_API_KEY=key, MCP_TOOLSET="procurement-research",
                    PROCUREMENT_READ_DATABASE_URL=reader, PYTHONDONTWRITEBYTECODE="1")
+        if archive_env:
+            env.update(archive_env)
         process = subprocess.Popen([str(binary), "-config", str(path)], cwd=tmp, env=env,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -114,7 +116,7 @@ def server(binary, tools, reader):
             assert listed[TOOL]["inputSchema"]["properties"]["periods"]["type"] == "array"
             assert "journalist_investigate" not in listed
             print("tools/list", len(listed), TOOL)
-            yield lambda args: rpc("tools/call", dict(name=TOOL, arguments=args), 3)
+            yield lambda args, name=TOOL: rpc("tools/call", dict(name=name, arguments=args), 3)
         finally:
             process.terminate()
             try:

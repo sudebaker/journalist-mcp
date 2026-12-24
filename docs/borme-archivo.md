@@ -38,4 +38,28 @@ Respaldar juntos la base y el directorio con la adquisición detenida. No purgar
 
 ## Consulta sin red
 
-`find` proporciona la fecha, CVE, número, versión SHA y enlaces públicos. `notice` valida las huellas de XML y sumario, contrasta el enlace y recupera solo el anuncio exacto. Mantener el número de párrafo al citar los actos. El acceso al disco queda en la CLI. El MCP y el chat siguen usando sus rutas anteriores. Para integrarlos hace falta una identidad de lectura del archivo, una selección explícita de provincia y periodo, y trasladar la cobertura y referencias al texto MCP sin ampliar automáticamente una consulta provincial a nacional.
+`find` proporciona la fecha, CVE, número, versión SHA y enlaces públicos. `notice` valida las huellas de XML y sumario, contrasta el enlace y recupera solo el anuncio exacto. Mantener el número de párrafo al citar los actos.
+
+## Activación explícita del MCP
+
+Inyectar en el entorno de un servidor aislado del perfil `procurement-research` los valores siguientes. Mantener los secretos fuera de Git y de los argumentos. No entregar al servidor la identidad de adquisición.
+
+- `BORME_READ_DSN` identifica el rol lector con SELECT. El adaptador exige una transacción de solo lectura y rechaza roles con permisos de escritura sobre tablas del esquema.
+- `BORME_ARCHIVE` es la ruta absoluta del archivo privado del mismo usuario. Exponer únicamente el directorio de originales mediante un montaje de solo lectura o `ReadOnlyPaths=` en systemd. Mantener fuera del montaje los archivos de credenciales. El adaptador abre los originales solo para lectura.
+- `BORME_DEFAULT_PROVINCE` permite fijar el código registral de dos cifras cuando el cliente omite `borme_province`. Sin provincia por defecto, indicar el código en la llamada.
+
+Al configurar el archivo, `borme_search` y `procurement_company_dossier` usan la sección A provincial local. El ejecutor excluye `BORME_WRITE_DSN` y solo pasa el lector a estas herramientas. El expediente reenvía el lector únicamente a la búsqueda local. No se registran herramientas nuevas. La consulta de BDNS en el expediente sigue siendo independiente y puede usar red.
+
+Ejemplo de argumentos de `borme_search`
+
+```json
+{"target":"Empresa Ficticia SL","borme_province":"09","borme_mode":"archive"}
+```
+
+Sin fechas se toma el año natural del último día registrado de la provincia, aunque esté incompleto. Para otro año o intervalo de hasta 366 días usar `date_from` y `date_to` en la búsqueda o `borme_from` y `borme_to` en el expediente. La muestra local contiene hasta cinco anuncios, con truncamiento explícito. `not_found_in_scope` solo procede con todos los días contabilizados. `inconclusive` o `no_indexed_scope` con recuento nulo no prueban ausencia. Una conexión fallida o una huella inválida da error de fuente y conserva el resto del expediente. La cobertura se refiere al manifiesto procesado. Se comprueban en disco los documentos de los candidatos devueltos.
+
+No hay salto automático a Internet. Para una consulta nacional independiente usar `borme_mode=online` con 1–3 días y sin provincia. La ejecución directa explícita tiene un techo de 20 segundos y el expediente mantiene 9 para BORME dentro de sus 23 segundos totales. Sin configuración ni argumentos nuevos sigue vigente el comportamiento previo. Para desactivar el archivo retirar las tres variables de la instancia.
+
+### Validación aislada
+
+Con las dependencias instaladas y el intérprete de prueba en PATH, ejecutar `go build -o /tmp/mcp-borme ./cmd/server` y `python tests/procurement/borme_archive_mcp_smoke.py /tmp/mcp-borme`. Esta prueba sustituye el almacenamiento por dos anuncios ficticios homónimos y simula las otras fuentes. Verifica autenticación, búsqueda y cronología sin consultar servicios externos.

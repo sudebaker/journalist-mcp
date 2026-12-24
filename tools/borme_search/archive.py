@@ -310,131 +310,39 @@ class Archive:
         return status
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("migrate").add_argument("reader")
-    notice = commands.add_parser("notice")
-    notice.add_argument("cve")
-    notice.add_argument("number")
-    notice.add_argument("sha")
-    for name in ("backfill", "coverage", "find"):
-        action = commands.add_parser(name)
-        action.add_argument("province")
-        action.add_argument("start", type=date.fromisoformat)
-        action.add_argument("end", type=date.fromisoformat)
-        if name == "backfill":
-            flags = action.add_mutually_exclusive_group()
-            flags.add_argument("--offline", action="store_true")
-            flags.add_argument("--refresh-day", action="store_true")
-        if name == "find":
-            action.add_argument("name")
-    args = parser.parse_args()
-    writer = args.action in ("migrate", "backfill")
-    db = psycopg2.connect(
-        os.environ["BORME_WRITE_DSN" if writer else "BORME_READ_DSN"],
-        connect_timeout=5,
-        options="-c statement_timeout=15000",
+def read_notice(db, cur, args):
+    cur.execute(
+        """SELECT day,province,title,xml,pdf,summary_sha FROM borme.documents
+        JOIN borme.headings USING(cve,sha,parser)
+        WHERE cve=%s AND number=%s AND sha=%s AND parser=%s""",
+        (args.cve, args.number, args.sha, VERSION),
     )
-    db.set_session(
-        readonly=not writer,
-        isolation_level="READ COMMITTED" if writer else "REPEATABLE READ",
+    row = cur.fetchone()
+    require(row, "unknown notice version")
+    day, province, title, xml, pdf, summary_sha = row
+    archive = Archive(db, Path(os.environ["BORME_ARCHIVE"]), True)
+    raw = archive.verified(args.sha)
+    summary = archive.verified(summary_sha)
+    require(
+        {"cve": args.cve, "xml": xml, "pdf": pdf}
+        in documents(summary, day, province),
+        "summary_mismatch",
     )
-    with db, db.cursor() as cur:
-        if writer:
-            cur.execute("SELECT pg_try_advisory_lock(hashtext('borme.archive.writer'))")
-            require(cur.fetchone()[0], "another writer active")
-        if args.action == "migrate":
-            cur.execute(Path(__file__).with_suffix(".sql").read_text())
-            cur.execute(
-                "SELECT current_user,rolsuper,rolcreaterole,rolcreatedb FROM pg_roles WHERE rolname=%s",
-                (args.reader,),
-            )
-            role = cur.fetchone()
-            require(
-                role and role[0] != args.reader and not any(role[1:]),
-                "separate limited reader required",
-            )
-            reader = sql.Identifier(args.reader)
-            cur.execute(sql.SQL("GRANT USAGE ON SCHEMA borme TO {}").format(reader))
-            cur.execute(
-                sql.SQL(
-                    "GRANT SELECT ON borme.documents,borme.headings,borme.days,borme.files TO {}"
-                ).format(reader)
-            )
-            return
-        if args.action == "notice":
-            cur.execute(
-                """SELECT day,province,title,xml,pdf,summary_sha FROM borme.documents
-                JOIN borme.headings USING(cve,sha,parser)
-                WHERE cve=%s AND number=%s AND sha=%s AND parser=%s""",
-                (args.cve, args.number, args.sha, VERSION),
-            )
-            row = cur.fetchone()
-            require(row, "unknown notice version")
-            day, province, title, xml, pdf, summary_sha = row
-            archive = Archive(db, Path(os.environ["BORME_ARCHIVE"]), True)
-            raw = archive.verified(args.sha)
-            summary = archive.verified(summary_sha)
-            require(
-                {"cve": args.cve, "xml": xml, "pdf": pdf}
-                in documents(summary, day, province),
-                "summary_mismatch",
-            )
-            records = [
-                item
-                for item in parse_province_xml(raw.decode("utf-8-sig"))
-                if item["numero_anuncio"] == args.number and item["name"] == title
-            ]
-            require(len(records) == 1, "notice_mismatch")
-            print(
-                json.dumps(
-                    dict(
-                        publication=day,
-                        province=province,
-                        cve=args.cve,
-                        xml=xml,
-                        pdf=pdf,
-                        sha256=args.sha,
-                        parser=VERSION,
-                        identity="name_candidate",
-                        current_status="unverified",
-                        **records[0],
-                    ),
-                    default=str,
-                    ensure_ascii=False,
-                )
-            )
-            return
-        check_province(args.province)
-        count = (args.end - args.start).days + 1
-        require(
-            1 <= count <= 366 and args.end < date.today(), "require 1-366 past days"
-        )
-    if writer:
-        require(not args.refresh_day or count == 1, "refresh one day only")
-        archive = Archive(
-            db, Path(os.environ["BORME_ARCHIVE"]), args.offline, args.refresh_day
-        )
-        counts = Counter()
-        for offset in range(count):
-            day = args.start + timedelta(days=offset)
-            counts[archive.process(day, args.province)] += 1
-            if (offset + 1) % 15 == 0 or offset + 1 == count:
-                print(
-                    day,
-                    dict(counts),
-                    "requests",
-                    archive.requests,
-                    "parsed",
-                    archive.parsed,
-                    flush=True,
-                )
-        if counts["failed"]:
-            raise SystemExit(2)
-        return
+    records = [
+        item
+        for item in parse_province_xml(raw.decode("utf-8-sig"))
+        if item["numero_anuncio"] == args.number and item["name"] == title
+    ]
+    require(len(records) == 1, "notice_mismatch")
+    return dict(publication=day, province=province, cve=args.cve,
+                xml=xml, pdf=pdf, sha256=args.sha, parser=VERSION,
+                identity="name_candidate", current_status="unverified", **records[0])
+
+
+def lookup(db, args):
+    count = (args.end - args.start).days + 1
     params = (VERSION, args.province, args.start, args.end)
-    with db, db.cursor() as cur:
+    with db.cursor() as cur:
         cur.execute(
             """SELECT day,status FROM borme.days WHERE parser=%s AND province=%s
                        AND day BETWEEN %s AND %s ORDER BY day""",
@@ -499,7 +407,93 @@ def main():
                     for row in rows[:20]
                 ],
             )
-        print(json.dumps(result, default=str, ensure_ascii=False))
+        return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("migrate").add_argument("reader")
+    notice = commands.add_parser("notice")
+    notice.add_argument("cve")
+    notice.add_argument("number")
+    notice.add_argument("sha")
+    for name in ("backfill", "coverage", "find"):
+        action = commands.add_parser(name)
+        action.add_argument("province")
+        action.add_argument("start", type=date.fromisoformat)
+        action.add_argument("end", type=date.fromisoformat)
+        if name == "backfill":
+            flags = action.add_mutually_exclusive_group()
+            flags.add_argument("--offline", action="store_true")
+            flags.add_argument("--refresh-day", action="store_true")
+        if name == "find":
+            action.add_argument("name")
+    args = parser.parse_args()
+    writer = args.action in ("migrate", "backfill")
+    db = psycopg2.connect(
+        os.environ["BORME_WRITE_DSN" if writer else "BORME_READ_DSN"],
+        connect_timeout=5,
+        options="-c statement_timeout=15000",
+    )
+    db.set_session(
+        readonly=not writer,
+        isolation_level="READ COMMITTED" if writer else "REPEATABLE READ",
+    )
+    with db, db.cursor() as cur:
+        if writer:
+            cur.execute("SELECT pg_try_advisory_lock(hashtext('borme.archive.writer'))")
+            require(cur.fetchone()[0], "another writer active")
+        if args.action == "migrate":
+            cur.execute(Path(__file__).with_suffix(".sql").read_text())
+            cur.execute(
+                "SELECT current_user,rolsuper,rolcreaterole,rolcreatedb FROM pg_roles WHERE rolname=%s",
+                (args.reader,),
+            )
+            role = cur.fetchone()
+            require(
+                role and role[0] != args.reader and not any(role[1:]),
+                "separate limited reader required",
+            )
+            reader = sql.Identifier(args.reader)
+            cur.execute(sql.SQL("GRANT USAGE ON SCHEMA borme TO {}").format(reader))
+            cur.execute(
+                sql.SQL(
+                    "GRANT SELECT ON borme.documents,borme.headings,borme.days,borme.files TO {}"
+                ).format(reader)
+            )
+            return
+        if args.action == "notice":
+            print(json.dumps(read_notice(db, cur, args), default=str, ensure_ascii=False))
+            return
+        check_province(args.province)
+        count = (args.end - args.start).days + 1
+        require(
+            1 <= count <= 366 and args.end < date.today(), "require 1-366 past days"
+        )
+    if writer:
+        require(not args.refresh_day or count == 1, "refresh one day only")
+        archive = Archive(
+            db, Path(os.environ["BORME_ARCHIVE"]), args.offline, args.refresh_day
+        )
+        counts = Counter()
+        for offset in range(count):
+            day = args.start + timedelta(days=offset)
+            counts[archive.process(day, args.province)] += 1
+            if (offset + 1) % 15 == 0 or offset + 1 == count:
+                print(
+                    day,
+                    dict(counts),
+                    "requests",
+                    archive.requests,
+                    "parsed",
+                    archive.parsed,
+                    flush=True,
+                )
+        if counts["failed"]:
+            raise SystemExit(2)
+        return
+    print(json.dumps(lookup(db, args), default=str, ensure_ascii=False))
 
 
 if __name__ == "__main__":

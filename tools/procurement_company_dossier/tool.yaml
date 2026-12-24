@@ -1,5 +1,5 @@
 name: procurement_company_dossier
-description: "Expediente de persona jurídica. limit opcional de 1 a 5 por fuente (3 por defecto). Una llamada correcta ya devuelve la muestra de todo el alcance solicitado. No repitas los mismos parámetros salvo fallo recuperable. Paquetes PLACSP de publicación independientes de las fechas de adjudicación. BDNS nacional por NIF/CIF y fecha de concesión. BORME nacional solo con ventana de publicación conocida de 1 a 3 días, por nombre candidato. Sin fecha omite ambos campos BORME. Lee reading_guide, cita los registros originales y distingue bases de concesión. No sumes canales ni infieras pago, vigencia o irregularidad."
+description: "Expediente de persona jurídica. limit opcional de 1 a 5 por fuente (3 por defecto). Una llamada correcta ya devuelve la muestra de todo el alcance solicitado. No repitas los mismos parámetros salvo fallo recuperable. Paquetes PLACSP de publicación independientes de las fechas de adjudicación. BDNS nacional por NIF/CIF y fecha de concesión. BORME por nombre candidato. Archivo provincial sin fechas si está configurado. Consulta nacional online de 1 a 3 días. Lee reading_guide, cita los registros originales y distingue bases de concesión. No sumes canales ni infieras pago, vigencia o irregularidad."
 command: python3
 args: [main.py]
 timeout: 26s
@@ -8,6 +8,8 @@ input_schema:
   additionalProperties: false
   required: [identifier, name, periods, award_from, award_to]
   properties:
+    borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige fechas de publicación de 1 a 3 días y busca a escala nacional."}
+    borme_province: {type: string, pattern: '^(0[1-9]|[1-4][0-9]|5[0-2])$', description: "Código provincial registral de dos cifras para archivo. Nunca inferir de NUTS. Sin fechas consulta el último año registrado, máximo 366 días."}
     identifier: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$', description: "Identificador fiscal publicado de persona jurídica"}
     scheme: {type: string, enum: [NIF, CIF], default: NIF, description: "NIF o CIF en mayúsculas. Por defecto NIF."}
     name: {type: string, minLength: 1, maxLength: 200, description: "Razón social publicada para buscar candidatos en BORME"}
@@ -27,7 +29,7 @@ input_schema:
       description: "Paquetes de publicación importados. Para archivos mensuales usa YYYY-MM por mes. YYYY solo selecciona un paquete anual, nunca sus doce meses."
     award_from: {type: string, format: date, description: "Adjudicación PLACSP y concesión BDNS desde YYYY-MM-DD, hasta 367 días inclusivos"}
     award_to: {type: string, format: date}
-    borme_from: {type: string, format: date, description: "Publicación BORME conocida desde YYYY-MM-DD, requiere borme_to, máximo 3 días"}
+    borme_from: {type: string, format: date, description: "Publicación BORME conocida desde YYYY-MM-DD, requiere borme_to, máximo 3 días online o 366 en archivo"}
     borme_to: {type: string, format: date, description: "Fin de publicación inclusivo. Requiere borme_from."}
     execution_nuts: {type: string, pattern: '^[A-Z]{2}[A-Z0-9]{1,3}$', description: "Solo contratación. Conserva el NUTS de ejecución solicitado al reintentar. Si se omite el alcance es nacional."}
     limit: {type: integer, minimum: 1, maximum: 5, default: 3, description: "Entero de 1 a 5 por canal o fuente. Omite para usar 3."}
