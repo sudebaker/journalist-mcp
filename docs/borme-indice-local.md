@@ -1,5 +1,7 @@
 # Localizar fechas de publicación de actos inscritos
 
+Para almacenamiento persistente con procedencia oficial, usar el [archivo PostgreSQL y XML](borme-archivo.md). Este prototipo queda limitado a archivos locales no verificados.
+
 El [buscador de anuncios](https://www.boe.es/buscar/anborme.php) delimita su fondo a la sección II desde 2001. Permite título, intervalo de publicación y [paginación con 50 documentos por defecto](https://www.boe.es/buscar/ayudas/anborme_ayuda.php). No extrapolar esos resultados a los actos inscritos de la sección I.
 
 La [ayuda del BORME](https://www.boe.es/diario_borme/ayuda.php) explica la organización provincial y la autenticidad del PDF firmado desde 2009. El [diario](https://www.boe.es/diario_borme/) permite acceder por fecha y CVE. El [catálogo público](https://www.boe.es/datosabiertos/api/api.php) documenta para BORME el sumario diario por fecha YYYYMMDD. No se ha identificado una API pública de búsqueda por empresa, intervalo o página para los documentos BORME-A. El sumario enlaza documentos provinciales que pueden contener muchos anuncios. Una provincia de registro tampoco determina el lugar de ejecución contractual.
