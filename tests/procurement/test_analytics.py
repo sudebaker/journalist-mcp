@@ -54,6 +54,12 @@ class AnalyticsTests(unittest.TestCase):
         result=calculate("split_detection",awards,split)
         self.assertGreater(result["candidate_windows"],0)
         self.assertEqual(result["signals"][0]["net_eur"],"150")
+    def test_single_period_alias_is_exact(self):
+        args={k:v for k,v in BASE.items() if k!="periods"}
+        self.assertEqual(shape("concentration",BASE),shape("concentration",{**args,"period":"2024-06"}))
+        with self.assertRaises(ValueError):
+            shape("concentration",{**BASE,"period":"2024-06"})
+
     def test_scope_and_threshold_validation(self):
         for args in ({**BASE,"periods":["2024","2024-06"]},{**BASE,"award_from":"2024-02-31"},{**BASE,"execution_nuts":"ES412;"}):
             with self.assertRaises(ValueError): shape("concentration",args)
@@ -115,11 +121,11 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(a["eligible_observations_sha256"],b["eligible_observations_sha256"])
     def test_threshold_forms_and_rejections(self):
         args={"buyer_scheme":"ID_PLATAFORMA","buyer_identifier":"buyer1"}
-        for value in (15000,15000.0,"15000.00"):
+        for value in (15000,15000.0,"15000.00","15000,00"):
             result=self.execute("split_detection",threshold_eur=value,**args)
             self.assertEqual(result["applied_filters"]["threshold_eur"],"15000")
         self.assertEqual(self.execute("split_detection",threshold_eur=15000.25,**args)["applied_filters"]["threshold_eur"],"15000.25")
-        for value in (True,None,0,-1,float("nan"),float("inf"),"1e5","bad",[],{}):
+        for value in (True,None,0,-1,float("nan"),float("inf"),"1e5","bad","15,000","15.000,00","15000,","1,2,3",[],{}):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 shape("split_detection",{**BASE,**args,"threshold_eur":value})
 

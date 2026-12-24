@@ -9,7 +9,7 @@ import re
 import sys
 from . import PARSER_VERSION
 from .catalog import DATASETS
-from .query import CONTRACT_DATASETS, string, integer
+from .query import CONTRACT_DATASETS, string, integer, period_selection
 
 TOOLS = ("supplier_profile","concentration","split_detection","price_comparison","anomalies")
 CAP = 10000
@@ -39,13 +39,7 @@ def shape(tool,a):
     if not isinstance(a,dict): raise ValueError("arguments must be object")
     ds=string(a,"dataset",True,64)
     if ds not in CONTRACT_DATASETS: raise ValueError("unknown dataset; use "+", ".join(CONTRACT_DATASETS))
-    periods=a.get("periods")
-    if not isinstance(periods,list) or not 1<=len(periods)<=12 or any(not isinstance(p,str) for p in periods):
-        raise ValueError("periods must contain 1-12 published archive periods")
-    periods=sorted(set(periods))
-    for p in periods: DATASETS[ds].package(p)
-    if any(len(p)==4 and any(s.startswith(p+"-") for s in periods) for p in periods):
-        raise ValueError("do not mix annual and monthly packages of the same year")
+    periods=period_selection(a,ds)
     start,end=day(a.get("award_from")),day(a.get("award_to"))
     if not start or not end or start>end or (end-start).days>366:
         raise ValueError("award_from/to require an ordered ISO date range of at most 367 days")
@@ -74,8 +68,11 @@ def shape(tool,a):
                 raw=format(Decimal(str(raw)),"f") if Decimal(str(raw)).is_finite() else None
             except (InvalidOperation, ValueError):
                 raw=None
+        # Spanish decimal comma, at most cents; reject ambiguous grouping and mixed separators.
+        if isinstance(raw,str) and re.fullmatch(r"[0-9]+,[0-9]{1,2}",raw):
+            raw=raw.replace(",",".")
         threshold=amount(raw)
-        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal number or string chosen by investigator")
+        if threshold is None or threshold<=0: raise ValueError("threshold_eur must be a positive decimal number or string (dot or ungrouped comma with 1-2 decimals), chosen by investigator")
         # Equivalent numeric and string thresholds produce the same replay argument.
         normalized=decimal_text(threshold)
         if "." in normalized:

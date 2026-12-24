@@ -1,5 +1,5 @@
 name: procurement_split_detection
-description: "Explora ventanas de posibles adjudicaciones menores repetidas para un órgano exacto, proveedor, CPV y tipo, bajo umbral elegido por investigador; no determina fraccionamiento ilegal. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas."
+description: "Explora ventanas de posibles adjudicaciones menores repetidas para un órgano exacto, proveedor, CPV y tipo, bajo umbral elegido por investigador; no determina fraccionamiento ilegal. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage."
 command: python3
 args: [main.py]
 timeout: 30s
@@ -15,7 +15,10 @@ input_schema:
       items: {type: string}
       minItems: 1
       maxItems: 12
-      description: "Periodos de archivos importados YYYY o YYYY-MM; no son fechas de adjudicación."
+      description: "Preferido: lista de 1-12 paquetes publicados exactos YYYY o YYYY-MM. Usar recommended_analysis_periods de coverage. No mezclar anual y mensual del mismo año. No combinar con period."
+    period:
+      type: string
+      description: "Alias compatible para UN paquete publicado exacto. Usar period O periods, obligatorio uno de ellos."
     award_from: {type: string, description: "Fecha inicial de adjudicación YYYY-MM-DD"}
     award_to: {type: string, description: "Fecha final de adjudicación YYYY-MM-DD"}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
@@ -26,6 +29,6 @@ input_schema:
     limit: {type: integer, minimum: 1, maximum: 50, default: 20}
     threshold_eur:
       type: [number, string]
-      description: "Umbral decimal positivo en EUR (ej. 15000 o '15000.00') elegido por el investigador; no inferencia jurídica. Usar texto para conservar precisión decimal exacta."
+      description: "Umbral decimal positivo en EUR (ej. 15000 o '15000.00') elegido por el investigador; no inferencia jurídica. Admite coma decimal sin agrupación y con 1-2 decimales (15000,00); no separadores de miles. Usar texto para conservar precisión decimal exacta."
     window_days: {type: integer, minimum: 1, maximum: 90, default: 30}
-  required: [dataset, periods, award_from, award_to, buyer_scheme, buyer_identifier, threshold_eur]
+  required: [dataset, award_from, award_to, buyer_scheme, buyer_identifier, threshold_eur]

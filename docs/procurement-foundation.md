@@ -264,3 +264,38 @@ during report generation; Journalist-MCP cannot force an external LLM to cite.
 remain supported and preferred when exact decimal precision beyond JSON/Go
 floating-point representation matters. Equivalent decimal thresholds are
 normalized. Dataset values are explicitly described and invalid values rejected.
+
+### One-call annual coverage and compatible period inputs
+
+All ten procurement tools accept `periods` (1–12 exact published package
+identifiers) or the legacy `period` (one identifier). Supply one, not both.
+Coverage/search/party and all analytics require one of these arguments; contract
+and evidence may omit both to search all observed periods. The Python boundary
+validates this conditional requirement, since the current Go manifest bridge
+only exposes top-level required fields. Multi-period queries use parameterized
+SQL and existing version/occurrence protections. For normal searches and
+analytics, YYYY still means the exact annual archive, not all its months.
+
+Coverage is the sole deliberate exception: a single year request inspects the
+annual archive and the elapsed monthly packages. E.g.
+`{"dataset":"placsp_minor","periods":["2025"]}` inspects 13 package identifiers.
+Its `coverage_summary` is calculated from ALL matching batch metadata in the
+same repeatable-read, read-only snapshot as the paginated detail rows. The
+summary includes current-parser official processed/failed/processing counts,
+local processed counts, other parser counts, and missing expected packages;
+local/old parser/failed batches never satisfy official availability.
+
+Use `recommended_analysis_periods` unchanged in analytical tools. Coverage
+prefers the full monthly list when all months are available; otherwise uses the
+exact annual archive if officially processed, or the monthly list (including
+missing months) to preserve explicit limitations. Never mix overlapping annual
+and monthly archives of the same year. `archive_import_status` describes
+import availability only; `coverage_status` remains unknown. The buyer registry
+snapshot is not contract coverage and has no recommended analytic scope.
+Batch detail pagination does not affect the summary. No repeated monthly
+coverage calls are needed; use analytical tools and then document evidence.
+
+Thresholds also accept decimal comma strings with 1–2 fractional digits,
+e.g. `"15000,00"`. Ambiguous thousands grouping (`"15,000"`) and mixed
+separators (`"15.000,00"`) are rejected. Numeric and dot-decimal behavior is
+unchanged. No migration, cache, persistent session, LLM or agent is added.

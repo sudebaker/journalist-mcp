@@ -1,5 +1,5 @@
 name: procurement_coverage
-description: "Consulta el estado de importación y procedencia por fuente y periodo; no implica cobertura completa."
+description: "Resume importación y procedencia por dataset y period(s). Para todo 2025, una sola llamada con periods: ['2025']; devuelve todos los meses, el archivo anual y recommended_analysis_periods. No repitas coverage por mes; pasa a las analíticas si hay datos. Cobertura real desconocida."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -10,9 +10,15 @@ input_schema:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor, placsp_buyers]
       description: "Obligatorio: placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP), placsp_buyers (órganos de contratación, periodo snapshot). Usar el literal exacto; no traducir ni inventar valores."
+    periods:
+      type: array
+      items: {type: string}
+      minItems: 1
+      maxItems: 12
+      description: "Preferido: lista de paquetes. Un año YYYY en coverage incluye el paquete anual y los meses transcurridos; el resumen completo no depende de la paginación. Obligatorio uno de period o periods. No combinar con period."
     period:
       type: string
-      description: "Periodo publicado exacto, YYYY, YYYY-MM o snapshot; no se confunde con fecha de adjudicación."
+      description: "Alias compatible para un periodo YYYY o YYYY-MM o snapshot. Obligatorio uno de period o periods. No combinar con periods."
     limit:
       type: integer
       minimum: 1
@@ -26,4 +32,4 @@ input_schema:
     include_local_unverified:
       type: boolean
       default: false
-  required: [dataset, period]
+  required: [dataset]
