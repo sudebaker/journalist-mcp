@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from procurement import company_research as company
 from procurement.query import CONTRACT_DATASETS, integer, string
 
-REQUIRED = {"name", "identifier", "periods", "award_from", "award_to", "borme_from", "borme_to"}
+REQUIRED = {"name", "identifier", "periods", "award_from", "award_to"}
+WINDOW = {"borme_from", "borme_to"}
 OPTIONAL = {"scheme", "datasets", "execution_nuts", "limit"}
 SOURCE_SECONDS = {"procurement_supplier_profile": 3, "bdns_search": 5, "borme_search": 9}
 TOTAL_SECONDS = 23
@@ -19,7 +20,7 @@ RESULT_BYTES = 256000
 
 
 def arguments(raw):
-    if not isinstance(raw, dict) or REQUIRED - raw.keys() or raw.keys() - REQUIRED - OPTIONAL:
+    if not isinstance(raw, dict) or REQUIRED - raw.keys() or raw.keys() - REQUIRED - OPTIONAL - WINDOW:
         raise ValueError("use only the required and optional dossier fields")
     datasets = raw.get("datasets", list(CONTRACT_DATASETS))
     if (not isinstance(datasets, list) or not 1 <= len(datasets) <= 3
@@ -29,19 +30,80 @@ def arguments(raw):
     if scheme not in ("NIF", "CIF"):
         raise ValueError("scheme must be NIF or CIF")
     values = {key: string(raw, key, True, 200) for key in REQUIRED - {"periods"}}
+    if WINDOW & raw.keys() and not WINDOW <= raw.keys():
+        raise ValueError("provide both BORME publication dates or omit both")
+    for key in WINDOW:
+        values[key] = string(raw, key, True, 10) if key in raw else None
     nuts = string(raw, "execution_nuts", True, 5) if "execution_nuts" in raw else None
+    try:
+        limit = integer(raw, "limit", 3, 1, 5)
+    except ValueError:
+        raise ValueError("limit debe ser un entero de 1 a 5. Omítelo para usar 3 y conserva los demás filtros.") from None
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
-                              execution_nuts=nuts, limit=integer(raw, "limit", 3, 1, 5))
+                              execution_nuts=nuts, limit=limit)
     company.validate(args)
     if len(set(args.periods)) != len(args.periods):
         raise ValueError("periods must be distinct")
-    if (company.iso_day(args.borme_to) - company.iso_day(args.borme_from)).days >= 3:
+    if args.borme_from and (company.iso_day(args.borme_to) - company.iso_day(args.borme_from)).days >= 3:
         raise ValueError("BORME window must contain 1-3 days")
     return args
 
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def source_summary(section):
+    data = section["data"] or {}
+    error = section.get("error_code")
+    summary = {"source": section.get("dataset", section["tool"]), "status": section["status"]}
+    if section["status"] == "not_queried" or error == "deadline_exceeded":
+        return dict(summary, outcome="not_queried")
+    if error:
+        return dict(summary, outcome="failed", error_code=error)
+    if "dataset" in section:
+        count = data.get("eligible_award_observations")
+        summary.update(publication_packages_imported=data.get("imported_periods"),
+                       publication_packages_missing=data.get("missing_periods"),
+                       eligible_observations=count, sample_truncated=section.get("sample_truncated"))
+        if not data.get("analysis_available") or count is None:
+            return dict(summary, outcome="unavailable")
+        shown = len(data["metric"]["observations"])
+    else:
+        shown = count = len(data["results"])
+        summary["limit_reached"] = section["result_limit_reached"]
+    return dict(summary, shown=shown, outcome="found" if count else "not_found_in_scope")
+
+
+def reading_guide(args, result):
+    grants = []
+    for event in result["timeline_sample"]:
+        if event["type"] != "grant":
+            continue
+        record, ref = event["record"], event["reference"]
+        meta = record.get("metadata") or {}
+        grants.append({
+            "codConcesion": ref["codConcesion"], "fecha_concesion": event["date"],
+            "beneficiario": record.get("title") if meta.get("title_source") == "beneficiario" else None,
+            "identity_match": event["identity_match"], "importe": meta.get("importe"),
+            "consulta_registro_BDNS": ref["record_lookup_url"] or None,
+            "bases_reguladoras_solo_contexto": ref["url"] if ref["url_kind"] == "regulatory_basis" else None,
+        })
+    return {
+        "uso": ("Muestra ya consultada. Repite solo por cambio de alcance o fallo recuperable. "
+                "Los paquetes ausentes no se recuperan repitiendo. No sumes canales. "
+                "Cita ID y versión del contrato, código y URL íntegra de consulta BDNS, documento y anuncio BORME. "
+                "Las bases no acreditan la concesión individual. Pago y vigencia sin verificar."),
+        "limite_por_fuente": args.limit,
+        "PLACSP_paquetes_publicacion_solicitados": args.periods,
+        "PLACSP_adjudicacion": [args.award_from, args.award_to],
+        "PLACSP_ejecucion_NUTS": args.execution_nuts,
+        "PLACSP_ambito": "ejecución filtrada" if args.execution_nuts else "nacional, sin filtro territorial",
+        "BDNS_concesion_nacional": [args.award_from, args.award_to],
+        "BORME_publicacion_nacional_solo_nombre": [args.borme_from, args.borme_to] if args.borme_from else None,
+        "cobertura": [source_summary(section) for section in result["sources"]],
+        "registros_BDNS": grants,
+    }
 
 
 def dossier(args):
@@ -69,6 +131,10 @@ def dossier(args):
         return data, None
 
     result = company.collect(args, bounded)
+    # Keep the original evidence if long grant URLs leave no room for the guide.
+    guided = {"reading_guide": reading_guide(args, result), **result}
+    if len(encode(guided).encode()) <= RESULT_BYTES:
+        return guided
     # Drop only derived statements first. Their evidence pointers must never dangle.
     if len(encode(result).encode()) > RESULT_BYTES:
         result["documented_relations"].update(items=[], truncated=True, reason="result_budget_exceeded")

@@ -31,6 +31,16 @@ El identificador y la denominación deben proceder de evidencia publicada. La va
 
 BDNS consulta el identificador nacional con el mismo intervalo de adjudicación, hasta 367 días inclusivos. BORME consulta por nombre en un intervalo nacional propio de 1 a 3 días. Se limita la muestra por fuente a entre 1 y 5 elementos, con 3 por defecto.
 
+## Lectura del resultado en chat
+
+Si se desconoce la fecha de publicación, omitir juntos `borme_from` y `borme_to`. El MCP conserva contratación y BDNS, marca BORME como `not_queried` y devuelve estado parcial. Un solo extremo es inválido. La CLI mantiene ambos argumentos obligatorios.
+
+El bloque de texto y la respuesta estructurada contienen el mismo JSON. La guía opcional `reading_guide` resume los paquetes de publicación realmente disponibles por canal, las fechas de adjudicación y concesión y la ventana independiente de publicación mercantil. Un paquete anual no selecciona los doce archivos mensuales. `shown` cuenta la muestra. `eligible_observations` cuenta observaciones elegibles del canal, que pueden superar la muestra. `limit_reached` indica que se alcanzó el límite, sin afirmar que haya más registros.
+
+Interpretar `outcome` junto con `status`. `not_found_in_scope` solo describe la parte consultada, incluso con paquetes ausentes. `not_queried` indica que no se inició la consulta, `failed` que falló y `unavailable` que faltan datos para el análisis. Repetir una llamada idéntica no incorpora archivos ausentes. Cambiar el alcance o reintentar un fallo transitorio sí puede aportar información.
+
+Para citar una concesión, usar `consulta_registro_BDNS` con código, fecha y beneficiario publicado. `bases_reguladoras_solo_contexto` enlaza las normas. Ningún campo acredita el pago. Si falta espacio se omite la guía antes de sacrificar evidencia. Se conservan los registros originales en `sources` y las referencias de `timeline_sample`.
+
 ## Evidencia y límites
 
 La misma respuesta JSON se ofrece en `structuredContent` y en el texto para clientes anteriores. Conservar las fuentes y argumentos junto a `timeline_sample`.

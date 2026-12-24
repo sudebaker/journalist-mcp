@@ -36,11 +36,12 @@ def validate(args):
     if not args.name.strip() or len(args.name) > 200 or "\x00" in args.name:
         raise ValueError("provide the published company name (max 200 characters)")
     start, end = iso_day(args.award_from), iso_day(args.award_to)
-    bs, be = iso_day(args.borme_from), iso_day(args.borme_to)
     if start > end or (end-start).days > 366:
         raise ValueError("award window must contain 1-367 days")
-    if bs > be or (be-bs).days >= 90:
-        raise ValueError("BORME window must contain 1-90 days; begin with a short interval")
+    if args.borme_from is not None or args.borme_to is not None:
+        bs, be = iso_day(args.borme_from), iso_day(args.borme_to)
+        if bs > be or (be-bs).days >= 90:
+            raise ValueError("BORME window must contain 1-90 days; begin with a short interval")
     if not 1 <= args.limit <= 20:
         raise ValueError("limit must be 1-20 per source")
     for dataset in args.dataset:
@@ -120,8 +121,14 @@ def collect(args, call=call_tool):
 
     bdns = query_source("bdns_search", {"target": args.identifier, "target_type": args.scheme.lower(),
                                        "date_from": args.award_from, "date_to": args.award_to, "count": args.limit})
-    borme = query_source("borme_search", {"target": args.name, "target_type": "name",
-                                         "date_from": args.borme_from, "date_to": args.borme_to, "count": args.limit})
+    if args.borme_from is None:
+        borme = {"tool": "borme_search", "status": "not_queried", "arguments": {},
+                 "data": None, "reason": "no_publication_window"}
+        sections.append(borme)
+    else:
+        borme = query_source("borme_search", {"target": args.name, "target_type": "name",
+                                             "date_from": args.borme_from, "date_to": args.borme_to,
+                                             "count": args.limit})
     for section, kind in ((bdns,"grant"), (borme,"corporate_publication")):
         data = section["data"]
         if data is None:

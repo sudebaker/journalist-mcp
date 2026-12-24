@@ -1,4 +1,5 @@
 """Offline boundary tests for the MCP-specific budgets and source isolation."""
+import json
 import os
 from pathlib import Path
 import sys
@@ -62,6 +63,55 @@ class DossierBoundaryTests(unittest.TestCase):
         self.assertEqual(grants["error_code"], "source_budget_exceeded")
         self.assertEqual(acts["error_code"], "deadline_exceeded")
         self.assertIsNone(acts["data"])
+
+        coverage = result["reading_guide"]["cobertura"]
+        self.assertEqual([s["outcome"] for s in coverage], ["unavailable", "failed", "not_queried"])
+
+    def test_text_distinguishes_grant_replay_archive_scope_and_skipped_search(self):
+        args = dict(self.args, periods=["2025-01", "2025-02"], limit=2)
+        del args["execution_nuts"]
+        del args["borme_from"]
+        with patch.object(adapter.company, "call_tool") as call:
+            self.assertFalse(adapter.respond({"arguments": args})["success"])
+            call.assert_not_called()
+        del args["borme_to"]
+        invalid = adapter.respond({"arguments": dict(args, limit=20)})
+        self.assertIn("1 a 5", invalid["error"]["message"])
+        lookup = "https://example.invalid/grants?code=TEST&date=2025-04-01"
+        basis = "https://example.invalid/rules"
+        grant = {"id": "fixture", "url": basis, "title": "B12345678 EJEMPLO SL", "date": "2025-04-01",
+                 "metadata": {"title_source": "beneficiario", "record_lookup_url": lookup,
+                              "url_kind": "regulatory_basis", "codConcesion": "TEST", "importe": 25}}
+        profile = {"analysis_available": True, "imported_periods": ["2025-01"],
+                   "missing_periods": ["2025-02"], "eligible_award_observations": 0,
+                   "metric": {"observations": []}}
+        fallback = {"title": "Convocatoria", "metadata": {"title_source": "convocatoria"}}
+        replies = [(profile, None), ({"results": [grant, fallback]}, None)]
+        with patch.object(adapter.company, "call_tool", side_effect=replies) as call:
+            reply = adapter.respond({"arguments": args})
+        self.assertEqual(call.call_count, 2)
+        result = json.loads(reply["content"][0]["text"])
+        self.assertEqual(result, reply["structured_content"])
+        guide = result["reading_guide"]
+        self.assertEqual(guide["PLACSP_adjudicacion"], ["2025-01-01", "2025-12-31"])
+        self.assertEqual(guide["BDNS_concesion_nacional"], guide["PLACSP_adjudicacion"])
+        self.assertIsNone(guide["PLACSP_ejecucion_NUTS"])
+        self.assertIn("nacional", guide["PLACSP_ambito"])
+        self.assertIsNone(guide["BORME_publicacion_nacional_solo_nombre"])
+        contracts, grants, acts = guide["cobertura"]
+        self.assertEqual(contracts["publication_packages_imported"], ["2025-01"])
+        self.assertEqual(contracts["publication_packages_missing"], ["2025-02"])
+        self.assertEqual((contracts["status"], contracts["outcome"]), ("partial", "not_found_in_scope"))
+        self.assertTrue(grants["limit_reached"])
+        self.assertEqual(acts["outcome"], "not_queried")
+        self.assertNotIn("shown", acts)
+        unknown, row = guide["registros_BDNS"]
+        self.assertIsNone(unknown["beneficiario"])
+        self.assertEqual(row["consulta_registro_BDNS"], lookup)
+        self.assertEqual(row["bases_reguladoras_solo_contexto"], basis)
+        self.assertEqual(row["beneficiario"], grant["title"])
+        self.assertEqual(row["fecha_concesion"], grant["date"])
+        self.assertEqual(result["sources"][1]["data"]["results"][0], grant)
 
     def test_borme_xml_requires_official_document_without_redirects(self):
         with patch.object(borme, "request_with_retry") as get:
