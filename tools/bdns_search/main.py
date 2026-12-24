@@ -124,6 +124,7 @@ def _item_to_evidence(item: dict, query: str, norm_target: str, target_type: str
         "fechaAlta": item.get("fechaAlta"),
         "urlBR": url_br,
         "bdns_id": bdns_id,
+        "identity_match": "fiscal_id_query" if target_type in ("nif", "cif") else "text_query_candidate",
     }
 
     # Uso genuíno de normalize_for_match: para búsquedas por nombre, marcar en
@@ -299,6 +300,9 @@ def main() -> None:
         lines = [
             f"**BDNS — Concesiones para \"{target}\" ({target_type})**\n",
             f"Rango de fecha de concesión: {df} a {dt}.\n",
+            "Consulta por identificador fiscal; comprueba el registro oficial." if target_type in ("nif", "cif")
+            else "Consulta por texto libre: puede coincidir con la descripción de la ayuda, no necesariamente con el beneficiario. Identidad fiscal no confirmada.",
+            f"Resultados devueltos: {len(results)} (límite solicitado: {count}); no es un censo ni un total de ayudas.",
         ]
         if not results:
             lines.append("No se encontraron concesiones que coincidan con los criterios.\n")
@@ -313,8 +317,12 @@ def main() -> None:
                 if m.get("instrumento"):
                     lines.append(f"  Instrumento: {m['instrumento'].strip()}")
                 lines.append(f"  Concesión: {m.get('codConcesion') or 'N/D'}")
-                if m.get("urlBR"):
-                    lines.append(f"  Documento: {m['urlBR']}")
+                if m.get("bdns_id") is not None:
+                    lines.append(f"  ID registro BDNS: {m['bdns_id']}")
+                if ev.get("id"):
+                    lines.append(f"  Referencia: {ev['id']}")
+                if ev.get("url"):
+                    lines.append(f"  Fuente: {ev['url']}")
                 lines.append("")
 
         write_response({

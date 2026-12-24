@@ -212,6 +212,9 @@ def test_render_results_section_a_shows_actos():
     assert "Fecha: 2026-09-03 | QUALIS CONSULTORES DE TALENTO SOCIEDAD LIMITADA" in text
     assert "→ Declaración de unipersonalidad." in text
     assert "Apartado" not in text
+    assert "BORME-A-2026-170-01" in text
+    assert "https://boe.es/x" in text
+    assert "no identidad fiscal confirmada" in text
 
 
 def test_render_results_section_c_shows_apartado():

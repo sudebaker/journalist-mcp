@@ -1,5 +1,5 @@
 name: bdns_search
-description: "Busca concesiones/suvenciones en BDNS (Base de Datos Nacional de Subvenciones / SNPSAP) por beneficiario NIF/CIF o nombre, en un rango de fechas. Usa la API REST pública del Ministerio de Hacienda."
+description: "Busca concesiones/subvenciones en BDNS (Base de Datos Nacional de Subvenciones / SNPSAP) por beneficiario NIF/CIF o nombre, en un rango de fechas. Usa la API REST pública del Ministerio de Hacienda. Prioriza NIF/CIF exactos; la consulta por nombre es texto libre y no prueba identidad del beneficiario. Resultados limitados, no un total exhaustivo."
 command: python3
 args:
   - main.py

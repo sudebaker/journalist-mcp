@@ -485,9 +485,13 @@ func createToolHandler(exec *executor.Executor, toolName string) server.ToolHand
 						Msg("Unknown content type, skipping")
 				}
 			}
-			return &mcp.CallToolResult{
-				Content: contents,
-			}, nil
+			result := &mcp.CallToolResult{Content: contents}
+			// These public-source search tools provide evidence envelopes in
+			// addition to the human-readable text. Preserve their provenance.
+			if toolName == "borme_search" || toolName == "bdns_search" {
+				result.StructuredContent = resultExec.StructuredContent
+			}
+			return result, nil
 		}
 
 		return mcp.NewToolResultText(""), nil

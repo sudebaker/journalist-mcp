@@ -78,3 +78,19 @@ toolsets:
       - procurement_split_detection
       - procurement_price_comparison
       - procurement_anomalies
+
+  procurement-research:
+    description: "Contratación histórica, actos mercantiles y subvenciones públicas; consultas acotadas"
+    tools:
+      - procurement_coverage
+      - procurement_search
+      - procurement_contract
+      - procurement_party
+      - procurement_evidence
+      - procurement_supplier_profile
+      - procurement_concentration
+      - procurement_split_detection
+      - procurement_price_comparison
+      - procurement_anomalies
+      - borme_search
+      - bdns_search
