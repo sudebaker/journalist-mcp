@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from .archive import Limits, archive_local, observations, stage
+from .archive import AcquisitionError, Limits, acquisition_error, archive_local, observations, stage
 from .catalog import DATASETS
 from .storage import archive_rustfs, connect, ingest, migrate, record_failure
 
@@ -26,8 +26,11 @@ def main(argv=None):
             dest.add_argument("--bucket", help="Existing dedicated RustFS bucket; no auto-create")
     subs.add_parser("init-db", help="Apply idempotent procurement schema explicitly")
     args = parser.parse_args(argv)
+    diagnostics = {}
+    phase = "configuration"
     try:
         if args.command == "init-db":
+            phase = "database"
             conn = connect()
             try:
                 migrate(conn)
@@ -42,10 +45,12 @@ def main(argv=None):
                           "documentation": dataset.documentation, "kind": dataset.kind, "status": "planned_only"}
             else:
                 if not 1 <= args.max_archive_mib <= 8192 or not 1 <= args.deadline <= 3600:
-                    raise ValueError("archive/deadline limits out of range")
+                    raise AcquisitionError("INVALID_LIMITS", "archive limit must be 1–8192 MiB and deadline 1–3600 seconds")
                 limits = Limits(archive=args.max_archive_mib * 1024**2, seconds=args.deadline)
                 mode = "local_unverified" if args.file is not None else "official"
-                with stage(dataset, args.period, args.file, limits) as (path, sha, size, url):
+                phase = "acquisition"
+                with stage(dataset, args.period, args.file, limits, diagnostics) as (path, sha, size, url):
+                    phase = "archive_validation"
                     records = observations(path, dataset, sha, limits)
                     if args.command == "inspect":
                         seen = warned = 0
@@ -54,11 +59,14 @@ def main(argv=None):
                             warned += bool(record["warnings"])
                         result = {"status": "inspected", "rows_seen": seen, "rows_warned": warned}
                     else:
+                        phase = "database"
                         conn = connect()
                         try:
+                            phase = "archive_storage"
                             locator = (archive_local(path, sha, size, args.archive_dir)
                                        if args.archive_dir else archive_rustfs(path, sha, size, args.bucket))
                             try:
+                                phase = "parse_and_ingest"
                                 result = ingest(conn, dataset, args.period, sha, size, locator, url, mode, records)
                             except Exception as exc:
                                 record_failure(conn, dataset, args.period, sha, size, locator, url, mode, type(exc).__name__)
@@ -68,12 +76,21 @@ def main(argv=None):
                     result.update(dataset=dataset.key, period=args.period, sha256=sha, archive_bytes=size,
                                   acquisition_mode=mode, coverage_status="unknown",
                                   coverage_note="Package processing does not prove completeness of published contracts")
+                    if diagnostics:
+                        result["download"] = diagnostics
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except Exception as exc:
         # Never echo database credentials, paths, or raw source content.
-        print(json.dumps({"status": "failed", "error_kind": type(exc).__name__,
-                          "coverage_status": "unavailable"}), file=sys.stderr)
+        failure = {"status": "failed", "phase": phase, "error_kind": type(exc).__name__,
+                   "coverage_status": "unavailable"}
+        if hasattr(args, "dataset"):
+            failure.update(dataset=args.dataset, period=args.period)
+        if phase == "acquisition" or isinstance(exc, AcquisitionError):
+            failure.update(acquisition_error(exc))
+        if diagnostics:
+            failure["download"] = diagnostics
+        print(json.dumps(failure, ensure_ascii=False), file=sys.stderr)
         return 1
 
 if __name__ == "__main__":

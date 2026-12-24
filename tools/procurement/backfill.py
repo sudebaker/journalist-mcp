@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 from . import analytics
-from .archive import Limits, archive_local, observations, stage
+from .archive import Limits, acquisition_error, archive_local, observations, stage
 from .catalog import DATASETS
 from .storage import connect, ingest, record_failure
 
@@ -23,11 +23,14 @@ def periods_for(dataset, year, months=None):
 
 def import_month(conn, dataset, period, archive_dir, limits):
     report = {"dataset": dataset.key, "period": period, "download": {}}
+    phase = "acquisition"
     try:
         with stage(dataset, period, None, limits, report["download"]) as (path, sha, size, url):
             report.update(sha256=sha, archive_bytes=size)
+            phase = "archive_storage"
             locator = archive_local(path, sha, size, archive_dir)
             try:
+                phase = "parse_and_ingest"
                 batch = ingest(conn, dataset, period, sha, size, locator, url, "official",
                                observations(path, dataset, sha, limits))
             except Exception as exc:
@@ -35,7 +38,9 @@ def import_month(conn, dataset, period, archive_dir, limits):
                 raise
             report.update(batch)
     except Exception as exc:
-        report.update(status="failed", error_kind=type(exc).__name__)
+        report.update(status="failed", phase=phase, error_kind=type(exc).__name__)
+        if phase == "acquisition":
+            report.update(acquisition_error(exc))
         if isinstance(getattr(exc, "code", None), int):
             report["http_status"] = exc.code
     return report
