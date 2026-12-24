@@ -299,3 +299,38 @@ Thresholds also accept decimal comma strings with 1–2 fractional digits,
 e.g. `"15000,00"`. Ambiguous thousands grouping (`"15,000"`) and mixed
 separators (`"15.000,00"`) are rejected. Numeric and dot-decimal behavior is
 unchanged. No migration, cache, persistent session, LLM or agent is added.
+
+### Analysis availability: unavailable is not zero
+
+The analytical reference format is now `procurement-analysis-reference-v2`.
+The analytical method and parser are unchanged; the reference schema gains
+nullable population fields and binds the availability/interpretation fields.
+Keep old v1 responses together with their original hashes and code revision;
+v2 reference IDs will differ even when the underlying figures are identical.
+
+All five analytics explicitly distinguish:
+
+- `analysis_available: false`, `analysis_status: no_imported_period`,
+  `archive_import_status: none`: no requested official archive has been
+  processed with the current parser. The metric, observations, source counts,
+  exclusions, and population reference counts/hashes are **null**. There is no
+  calculation, not a calculation of zero. The result is a successful query
+  about data availability, not a completed analysis. Its integrity reference
+  documents the unavailable scope, and `next_step` gives a coverage query.
+  If that query reveals monthly archives, explicitly retry using
+  `recommended_analysis_periods`; the original analytic query is never
+  silently broadened to include different packages.
+- `analysis_available: true`, `analysis_status: no_eligible_awards`: imported
+  input exists but no observations satisfy the analytical conditions. Zero
+  counts are meaningful for this observed scope only.
+- `analysis_available: true`, `analysis_status: observed_sample`: eligible
+  observations are available. Individual metrics may remain unavailable
+  (e.g. insufficient price-comparison sample).
+- `archive_import_status: partial` means some requested archive packages
+  are missing. Results describe imported inputs only, even when counts are
+  zero; missing input must never be treated as evidence of absence.
+  `all_requested_packages_processed` still does not establish real-world
+  coverage.
+
+The `interpretation` field states the relevant limitation explicitly.
+No database migration, new permissions or changes to the client are needed.

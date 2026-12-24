@@ -1,5 +1,5 @@
 name: procurement_supplier_profile
-description: "Historial de adjudicaciones observadas por identificador fiscal exacto de proveedor; importe neto EUR atribuible y muestras de evidencia. No afirma cobertura completa. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage."
+description: "Historial de adjudicaciones observadas por identificador fiscal exacto de proveedor; importe neto EUR atribuible y muestras de evidencia. No afirma cobertura completa. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
 command: python3
 args: [main.py]
 timeout: 30s

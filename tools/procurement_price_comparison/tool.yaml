@@ -1,5 +1,5 @@
 name: procurement_price_comparison
-description: "Compara importes totales de adjudicación netos EUR con CPV, tipo y NUTS exactos; no compara precios unitarios ni determina sobreprecio. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage."
+description: "Compara importes totales de adjudicación netos EUR con CPV, tipo y NUTS exactos; no compara precios unitarios ni determina sobreprecio. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
 command: python3
 args: [main.py]
 timeout: 30s
