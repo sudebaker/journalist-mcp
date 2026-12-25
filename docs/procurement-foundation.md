@@ -396,3 +396,64 @@ BORME normalizes accents, spacing, punctuation and recognized terminal corporate
 forms for candidate retrieval only. Original names and documents are retained;
 name matches, including token-boundary partial matches, do not establish NIF
 identity. A zero result is limited to the requested dates and successful search.
+
+## Descubrir sociedades por adjudicaciones municipales y concesiones
+
+`procurement_company_discovery` solo se registra al seleccionar
+`MCP_TOOLSET=procurement-research`. Requiere un lector de contratación
+(`PROCUREMENT_READ_DATABASE_URL`) y la salida HTTPS que ya usa `bdns_search`.
+No requiere BORME ni un modelo. Los clientes con lista cerrada de nombres
+deben habilitar la herramienta expresamente tras desplegarla.
+
+Ejemplo de argumentos para una página de un mes. Consultar primero
+`procurement_coverage` para elegir hasta doce paquetes disponibles de publicación.
+Las fechas de adjudicación y concesión comparten el intervalo inclusivo indicado
+(hasta 367 días), independiente de los paquetes.
+
+```json
+{
+  "datasets": ["placsp_minor", "placsp_profiles"],
+  "periods": ["2025-01"],
+  "buyer_postal_province": "09",
+  "execution_nuts": "ES412",
+  "date_from": "2025-01-01",
+  "date_to": "2025-01-31",
+  "min_authorities": 2,
+  "limit": 3
+}
+```
+
+- Los dos filtros territoriales son obligatorios. La sede se aproxima con la
+  dirección postal española publicada por el comprador. La ejecución exige el
+  código NUTS 3 exacto del proyecto o lote. Ninguno ubica la empresa o la ayuda.
+- Se exige jerarquía Ayuntamientos, mención expresa de Ayuntamiento en el
+  órgano y un único NIF de corporación local con formato P. Se excluyen
+  menciones de entidad local menor y junta vecinal. Hay falsos negativos
+  posibles por idioma, abreviaturas o direcciones incompletas. Se cuentan
+  NIF distintos, aunque varias concejalías o canales compartan uno.
+- Se aplican las exclusiones de las analíticas de adjudicación y la última
+  versión observada de cada fuente en cada canal. Solo se admiten sociedades
+  A/B con control válido y un único par NIF publicado. No se unen etiquetas
+  CIF, VAT o nombres. El umbral admite de 2 a 10 ayuntamientos.
+- Se ordena por número de ayuntamientos descendente y NIF ascendente. Cada
+  página contrasta entre 1 y 5 empresas en serie. Pasar `next_cursor` como
+  `cursor` conservando filtros. Se recalcula la selección local y se rechaza
+  el cursor si cambia la selección o la cobertura. El cursor no congela BDNS.
+- Cada empresa conserva una referencia por canal y ayuntamiento para los diez
+  primeros ayuntamientos. Una misma fuente, versión y resultado conserva la
+  lista de canales sin duplicar la cita. Usar `procurement_evidence` con uno de
+  esos canales, los períodos, source_id y version_sha256 y comprobar result_index.
+  No sumar canales ni extrapolar contratos únicos.
+- BDNS admite un NIF por búsqueda. Solo `explicit_fiscal_match` acredita el
+  cruce observado con el número explícito en el beneficiario de una concesión
+  nacional consultada por fecha. Verificar codConcesion y record_lookup_url.
+  La concesión no acredita pago ni irregularidad. Se ignoran las bases y
+  las coincidencias nominales. Se revisan hasta cinco registros por empresa.
+  `no_match_in_sample`, `unconfirmed`, `unavailable`, `not_queried` y
+  `limit_reached` impiden concluir ausencia. Revisar también los paquetes
+  ausentes por canal. La cobertura de publicación sigue siendo desconocida.
+- Lector SQL en transacción de solo lectura, máximo 10.000 versiones por canal
+  y 2,5 s por sentencia. El exceso deja el canal indisponible. Presupuesto
+  compartido de 23 s, 4 s por consulta BDNS y corte MCP de 28 s.
+  Para enriquecer una sociedad concreta después, usar el expediente y tratar
+  la publicación BORME por nombre solo como candidata.

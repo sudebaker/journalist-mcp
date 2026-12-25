@@ -1,0 +1,29 @@
+name: procurement_company_discovery
+description: "Descubre SA y SL con NIF publicado y adjudicaciones en varios ayuntamientos. Exige provincia postal de sede del comprador y NUTS de ejecución por separado. Usa paquetes PLACSP mensuales disponibles y fechas de adjudicación y concesión. Contrasta en BDNS nacional solo la página actual. Cita únicamente coincidencias fiscales explícitas. Sin censo, pagos ni inferencias de irregularidad."
+command: python3
+args: [main.py]
+timeout: 28s
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [datasets, periods, buyer_postal_province, execution_nuts, date_from, date_to]
+  properties:
+    datasets:
+      type: array
+      items: {type: string, enum: [placsp_minor, placsp_profiles, placsp_aggregated]}
+      minItems: 1
+      maxItems: 3
+      uniqueItems: true
+    periods:
+      type: array
+      description: "Paquetes de publicación exactos según procurement_coverage, no fechas de adjudicación."
+      items: {type: string}
+      minItems: 1
+      maxItems: 12
+    buyer_postal_province: {type: string, pattern: '^(0[1-9]|[1-4][0-9]|5[0-2])$', description: "Dos primeras cifras del CP del ayuntamiento en España."}
+    execution_nuts: {type: string, pattern: '^ES[A-Z0-9]{3}$', description: "Código exacto NUTS 3 de ejecución, independiente de la sede."}
+    date_from: {type: string, format: date}
+    date_to: {type: string, format: date}
+    min_authorities: {type: integer, minimum: 2, maximum: 10, default: 2}
+    limit: {type: integer, minimum: 1, maximum: 5, default: 3}
+    cursor: {type: string, description: "next_cursor de la misma selección."}
