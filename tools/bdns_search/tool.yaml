@@ -25,5 +25,10 @@ input_schema:
       type: integer
       description: "Número máximo de resultados a devolver. Default: 10."
       default: 10
+    mode:
+      type: string
+      enum: [online, local]
+      default: online
+      description: "local requiere NIF/CIF de SA o SL y fechas de concesión explícitas (máximo 366 días). Solo muestras archivadas, sin salida a Internet."
   required:
     - target
