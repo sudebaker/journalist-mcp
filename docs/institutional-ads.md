@@ -70,3 +70,86 @@ Se separan medios de empresas de creatividad, producción o planificación.
 Estos costes no demuestran transferencias al soporte ni comisiones de agencia.
 No consta base homogénea de IVA o bruto/neto. No se compara entre categorías,
 campañas o ejercicios. La conciliación no equivale a revisión visual integral.
+
+## Ayuntamiento de Madrid · campañas nacionales
+
+Fuente y atribución del extracto y los cálculos propios según [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+El Ayuntamiento de Madrid publica [inversión en publicidad institucional](https://datos.madrid.es/dataset/300024-0-publicidad-institucional)
+y una [guía de estructura](https://datos.madrid.es/dataset/300024-0-publicidad-institucional/resource/300024-28-publicidad-institucional/download/estructura_conjunto-datos-publicidad-institucional-version-dic-26.pdf).
+El catálogo fija los dos XLSX de ámbito nacional. Se excluyen las campañas internacionales.
+El ámbito describe la difusión, no la administración financiadora.
+
+Con el mismo esquema, archivo privado y cuentas de operación y lectura anteriores,
+ejecutar desde la raíz tras inicializar una vez.
+
+```sh
+export PYTHONPATH=tools
+python -m institutional_ads.ingest import --archive "$ARCHIVE" --catalog madrid-national-2024
+python -m institutional_ads.ingest import --archive "$ARCHIVE" --catalog madrid-national-2025
+```
+
+Sin --refresh se verifica la copia local, sin comprobar cambios en origen.
+Con --refresh se adquiere otra vez el libro seleccionado. Se conservan originales
+por SHA-256 y extracciones por catálogo, huella y versión. El MCP consulta la
+revisión publicada. Antes de continuar una página comprobar la misma huella.
+El adaptador unit-quarter-v1 admite tres tablas identificadas por sus cabeceras,
+independientemente del orden o título. Rechaza ejercicios incompatibles, fórmulas,
+subtotales explícitos y columnas imprevistas. Máximo 256 entradas ZIP, 48 MiB
+declarados descomprimidos y 10.000 filas por hoja. Revisar otros diseños antes
+de registrarlos. Ningún cambio de esquema ni de permisos.
+
+Ejemplos de argumentos de institutional_ads, una vista por consulta.
+
+```json
+{"catalog":"madrid-national-2025","kind":"unit"}
+```
+```json
+{"catalog":"madrid-national-2025","kind":"campaign","quarter":1}
+```
+```json
+{"catalog":"madrid-national-2025","medium":"RADIO","support":"C 100 MADRID","quarter":1}
+```
+```json
+{"catalog":"madrid-national-2025","card_id":"3:3"}
+```
+
+El ID usa posición física de hoja y fila desde 1. La referencia incluye URL,
+título de hoja y fila. En 2025 la hoja UNIDAD_MEDIO_SOPORTE_€_SEMESTRE
+contiene la columna TRIMESTRE con valores de 1 a 4. Se usa esa columna.
+La fila 3 corresponde a Obras y Equipamientos, primer trimestre, radio,
+C 100 MADRID, 1.391,04 EUR sin IVA y 1.683,1584 EUR con IVA. En su grupo
+hay 21 etiquetas, 59.834,02 EUR sin IVA, cuota de esa etiqueta del 2,32 %
+y HHI de 1.377,07. La cuota corresponde a la etiqueta completa y puede
+repetirse en varias filas. No sumar cuotas repetidas.
+
+Las vistas por unidad anual, campaña trimestral y soporte trimestral son
+alternativas. La tercera carece de clave de campaña. Se rechaza cruzar
+sus filtros, incluso si solo hay una campaña en el trimestre. La unidad
+promotora, el medio y el soporte son conceptos diferentes. No se acredita
+agencia, adjudicatario, propiedad, comisión, bruto/neto comercial ni pago.
+No comparar directamente con los costes de la memoria vasca.
+
+### Conciliación reproducible
+
+| Ejercicio | Unidades | Filas campaña | Filas soporte | Ejecución sin IVA (EUR) | Con IVA (EUR) | Sin conciliar | Grupos sensibles (filas) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2024 | 17 | 183 | 1.774 | 8.882.028,14 | 10.747.254,05 | 0 | 2 (102) |
+| 2025 | 15 | 212 | 1.908 | 8.614.105,15 | 10.423.067,23 | 0 | 1 (104) |
+
+- 2024 SHA-256 `6c5b6117b597908110cab35544eed2e0918c840bce5863136bae915d4ba2cf50`
+- 2025 SHA-256 `c4edff3b989bed574a9f05291b4cd4c2cb379061335f6172a2609f4d2bfc7cb7`
+
+Los totales anuales usan únicamente la hoja por unidad. Se suman los valores
+decimales antes de redondear, con y sin IVA por separado. Para comparar al
+céntimo se redondea primero al microeuro y luego al céntimo, ambos a mitad
+hacia arriba. rounding_sensitive marca las filas de grupos que discreparían
+sin el primer redondeo. El campo con sufijo _eur conserva el decimal leído.
+No reconstruir totales sumando los campos individuales _cents.
+
+Se comprueban las tres vistas por unidad anual y las dos de detalle por
+unidad y trimestre observado. Las diferencias permanecen como unreconciled.
+Solo se calcula distribución sin IVA con base positiva al céntimo y ambos
+controles superados, por etiqueta exacta de soporte dentro de un mismo libro,
+unidad, trimestre y medio. Se conservan filas idénticas en posiciones distintas.
+La conciliación comprueba sumas, sin garantizar cobertura de toda la actividad
+municipal ni exactitud de cada asignación individual.

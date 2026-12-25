@@ -9,13 +9,15 @@ import psycopg2
 from psycopg2.extras import Json
 from pypdf import PdfReader
 
+from . import municipal
 from .archive import acquire, CATALOG
 from .cards import extract, VERSION
 
 
 def ingest(conn, key, root, refresh=False):
     path, ref = acquire(root, key, refresh)
-    identity = (key, ref["sha256"], VERSION)
+    layout = ref["source"]["layout"]
+    identity = (key, ref["sha256"], layout)
     with conn, conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("ads."+key,))
         cur.execute("""SELECT stats FROM ads.report WHERE catalog=%s AND digest=%s AND adapter=%s""", identity)
@@ -23,15 +25,18 @@ def ingest(conn, key, root, refresh=False):
         if existing:
             stats = existing[0]
         else:
-            pdf = PdfReader(path)
-            if len(pdf.pages) > 500 or ref["source"]["layout"] != VERSION:
-                raise ValueError("unsupported layout")
-            pages = [page.extract_text(extraction_mode="layout", layout_mode_space_vertically=False)
-                     for page in pdf.pages]
-            heading = f"MEMORIA DE PUBLICIDAD {ref['source']['authority'].upper()} Año {ref['source']['year']}"
-            if not any(heading in " ".join(page.split()) for page in pages[:5]):
-                raise ValueError("unexpected report")
-            stats, cards = extract(pages)
+            if layout == municipal.VERSION:
+                stats, cards = municipal.read(path, ref["source"]["year"])
+            else:
+                pdf = PdfReader(path)
+                if len(pdf.pages) > 500 or ref["source"]["layout"] != VERSION:
+                    raise ValueError("unsupported layout")
+                pages = [page.extract_text(extraction_mode="layout", layout_mode_space_vertically=False)
+                         for page in pdf.pages]
+                heading = f"MEMORIA DE PUBLICIDAD {ref['source']['authority'].upper()} Año {ref['source']['year']}"
+                if not any(heading in " ".join(page.split()) for page in pages[:5]):
+                    raise ValueError("unexpected report")
+                stats, cards = extract(pages)
             if not stats["reconciled"]:
                 raise ValueError("no reconciled cards")
             cur.execute("INSERT INTO ads.report VALUES (%s,%s,%s,%s,%s)",

@@ -9,7 +9,15 @@ import time
 
 CATALOG = {
     "euskadi-2024": dict(authority="Gobierno Vasco", year=2024, layout="campaign-card-v1",
-                         url="https://www.euskadi.eus/contenidos/noticia/xiileg_planes_departamentales/es_def/2024-MEMORIA-TOTAL-PUBLI-GV-2024.pdf")
+                         url="https://www.euskadi.eus/contenidos/noticia/xiileg_planes_departamentales/es_def/2024-MEMORIA-TOTAL-PUBLI-GV-2024.pdf"),
+    "madrid-national-2024": dict(authority="Ayuntamiento de Madrid", year=2024,
+        layout="unit-quarter-v1", geography="national", format="xlsx", license="CC BY 4.0",
+        catalog_url="https://datos.madrid.es/dataset/300024-0-publicidad-institucional",
+        url="https://datos.madrid.es/dataset/300024-0-publicidad-institucional/resource/300024-0-publicidad-institucional-xlsx/download/300024-0-publicidad-institucional-xlsx.xlsx"),
+    "madrid-national-2025": dict(authority="Ayuntamiento de Madrid", year=2025,
+        layout="unit-quarter-v1", geography="national", format="xlsx", license="CC BY 4.0",
+        catalog_url="https://datos.madrid.es/dataset/300024-0-publicidad-institucional",
+        url="https://datos.madrid.es/dataset/300024-0-publicidad-institucional/resource/300024-2-publicidad-institucional-xlsx/download/publicidadinstitucionalnacional.xlsx"),
 }
 MAX_BYTES = 32 * 1024 * 1024
 
@@ -17,6 +25,9 @@ MAX_BYTES = 32 * 1024 * 1024
 def acquire(root, key, refresh=False):
     import requests
     source = CATALOG[key]
+    suffix = "."+source.get("format", "pdf")
+    mime, signature = ("application/pdf", b"%PDF-") if suffix == ".pdf" else (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b"PK\x03\x04")
     folder = Path(root) / key
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     latest = folder / "latest.json"
@@ -24,25 +35,25 @@ def acquire(root, key, refresh=False):
         ref = json.loads(latest.read_text())
         if ref["source"] != source or not re.fullmatch("[0-9a-f]{64}", ref["sha256"]):
             raise ValueError("catalog changed")
-        path = folder / (ref["sha256"] + ".pdf")
+        path = folder / (ref["sha256"] + suffix)
         if path.stat().st_size > MAX_BYTES or hashlib.sha256(path.read_bytes()).hexdigest() != ref["sha256"]:
             raise ValueError("archive integrity")
         return path, ref
     start = time.monotonic()
     with requests.get(source["url"], stream=True, timeout=(5, 30), allow_redirects=False) as r:
-        if r.status_code != 200 or r.headers.get("Content-Type", "").split(";")[0] != "application/pdf":
+        if r.status_code != 200 or r.headers.get("Content-Type", "").split(";")[0] != mime:
             raise ValueError("unexpected source")
         body = bytearray()
         for block in r.iter_content(65536):
             body.extend(block)
             if len(body) > MAX_BYTES or time.monotonic()-start > 60:
                 raise ValueError("download budget")
-        if not body.startswith(b"%PDF-"):
-            raise ValueError("not PDF")
+        if not body.startswith(signature):
+            raise ValueError("unexpected signature")
         digest = hashlib.sha256(body).hexdigest()
         ref = dict(source=source, sha256=digest, bytes=len(body), modified=r.headers.get("Last-Modified"),
                    captured=datetime.now(timezone.utc).isoformat())
-    path = folder / (digest + ".pdf")
+    path = folder / (digest + suffix)
     for target, data in [(path, body), (folder / (digest+".json"), json.dumps(ref).encode()),
                          (latest, json.dumps(ref).encode())]:
         if target != latest and target.exists():
