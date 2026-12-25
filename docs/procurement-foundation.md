@@ -536,3 +536,60 @@ Cero incluye el par. Un margen negativo lo excluye. Primero se cuentan los
 descartes por dirección y después por distancia. `nearest_outside_window`
 muestra como máximo un ejemplo excluido por distancia, separado de `pairs`.
 Los recuentos se refieren solo a la muestra comparable.
+
+## Incremental monthly ZIPs (operator only)
+
+Run the idempotent migration once with the schema owner on the target database.
+The dedicated operator needs SELECT and INSERT on procurement.package_check and
+USAGE on its identity sequence where required. No MCP grants are needed. Keep
+the existing writer DSN outside the repository and use a private, persistent
+local archive. The one-off ingest command and RustFS path remain separate.
+
+```sh
+export PYTHONPATH=tools
+python -m procurement init-db
+python -m procurement.backfill placsp_minor 2025 --month 1 --archive-dir "$ARCHIVE" --mode refresh
+python -m procurement.backfill placsp_minor 2025 --month 1 --archive-dir "$ARCHIVE" --mode replay
+```
+
+Repeat --month for selected publication packages. Omitting it requests January
+through the current month for an open year, or all twelve months for a past year.
+The monthly URL may change in place, including corrections to closed months.
+Choose the months to revisit explicitly. No schedule or historical sweep is installed.
+
+* **refresh** (default) uses the last successfully checked official batch at the
+  catalogue URL. A strong ETag and available archived object permit If-None-Match.
+  Only a 304 echoing that strong tag plus a local SHA-256 and length check yields
+  revalidated. An ambiguous 304 consumes an attempt and triggers an unconditional
+  GET within the remaining budget. Weak ETags, Last-Modified alone (second precision),
+  size, URL and pre-migration batches cannot establish byte equality. Expect full
+  transfer and SHA comparison in those cases. A 200 is downloaded even for unchanged
+  content. Inspect download.bytes_received for the final attempt and attempt_failures
+  separately for earlier transfers. archive_bytes is object size.
+* **replay** uses the latest successfully checked official object, falling back to
+  the latest processed official batch before the first successful check. It verifies
+  the local bytes without HTTP. Missing or corrupt originals fail closed. Investigate
+  and recover damaged files from trusted backup before retrying. local_unverified
+  batches never seed replay. A new parser version creates its own batch. An existing
+  processed batch skips XML parsing, including after a full identical download.
+* **month_result** separates batch status from freshness. verified applies to this
+  successful remote check only, not_checked to local replay and unknown to failure.
+  content_changed compares SHA with the preceding good version when comparable.
+  On failure inspect previous_sha256 and previous_checked_at. A competing operator
+  gets PACKAGE_BUSY. Checks are append-only and successful ones commit with the
+  batch. Failures leave earlier objects and batches in place. Inspect the operator
+  output for errors before acquisition or when the database cannot record a check.
+
+The annual report queries historical observations in one channel, including
+previously imported months outside this invocation. It does not attest that every
+package is fresh or represent a replacement snapshot. requested_periods concern
+publication, award_from and award_to filter award dates independently. Coverage
+remains unknown even with all packages present. Never add overlapping channels,
+monthly totals or revisions as distinct awards.
+
+A limited probe of the official minor-contract January 2025 URL returned 200
+with a strong ETag and then 304 with the same ETag on conditional GET. HEAD
+disconnected. No response body was consumed by the probe. This observation
+does not guarantee validator support for other periods or channels. The automated
+operator tests use a loopback HTTP server, synthetic ZIPs and a disposable
+PROCUREMENT_TEST_DATABASE_URL.

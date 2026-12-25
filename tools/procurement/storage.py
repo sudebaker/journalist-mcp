@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 from . import PARSER_VERSION
+from .refresh import save_check
 
 def connect():
     import psycopg2
@@ -41,7 +42,7 @@ def archive_rustfs(path, sha, size, bucket):
         raise ValueError("archived object metadata mismatch")
     return f"s3://{bucket}/{key}"
 
-def ingest(conn, dataset, period, sha, size, locator, url, mode, records):
+def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, validation=None):
     """Atomic per package. A failed parse rolls back records AND coverage success."""
     with conn:
         with conn.cursor() as cur:
@@ -57,6 +58,10 @@ def ingest(conn, dataset, period, sha, size, locator, url, mode, records):
               WHERE dataset_id=%s AND period=%s AND archive_sha256=%s AND parser_version=%s AND acquisition_mode=%s FOR UPDATE""",
                         (dataset.key, period, sha, PARSER_VERSION, mode))
             batch_id, status, seen, warned = cur.fetchone()
+            if validation is not None:
+                if mode != "official" or url != dataset.package(period):
+                    raise ValueError("validation requires the official source")
+                save_check(cur, dataset, period, validation["outcome"], batch_id, validation.get("etag"))
             if status == "processed":
                 return {"batch_id": batch_id, "status": "already_processed", "rows_seen": seen, "rows_warned": warned}
             seen = warned = 0
