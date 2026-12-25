@@ -102,3 +102,83 @@ Montar solo manifiestos revisados en lectura, propiedad del usuario de servicio 
 root y sin escritura de grupo u otros. Ambos pares de variables se reservan a
 procurement_contract. Para desactivar retirar las variables y restaurar la revisión
 anterior. No se añaden servicios ni migraciones.
+
+## Índice opcional de modificaciones de PLACSP
+
+El índice se construye sin red, sin escribir en PostgreSQL y fuera del archivo
+original. Incluye las apariciones de `cac:ContractModification` directamente bajo
+`ext:ContractFolderStatus`. No interpreta notas, opciones ContractExtension ni
+anuncios sin ese nodo. Una versión puede tener muchos nodos, incluso con IDs
+repetidos. La fecha del paquete o de actualización no fecha el acto. No se
+deduce que todas las versiones estén vigentes, ni se reparten importes por lote.
+
+### Operación
+
+Usar un rol de lectura y exportar como JSON una selección explícita de lotes
+oficiales procesados. Ejemplo de consulta para un solo paquete.
+
+```sql
+SELECT json_agg(t) FROM (
+  SELECT dataset_id, period, archive_sha256, rows_seen, parser_version,
+         acquisition_mode, status
+  FROM procurement.batch
+  WHERE dataset_id='placsp_profiles' AND period='2025-01'
+    AND acquisition_mode='official' AND status='processed' AND parser_version='3'
+) AS t;
+```
+
+Si hay correcciones, elegir explícitamente una huella por fuente y periodo.
+Conservar el índice anterior para reproducibilidad. Exportar solo el resultado
+JSON a seleccion.json. El directorio de originales contiene los ZIP por SHA-256.
+
+```sh
+umask 077
+PYTHONPATH=tools python -m procurement.execution_index /archivo/zip /privado/indice seleccion.json
+```
+
+Se verifica el ZIP, se aplican los límites del lector Atom y se coteja el total
+de observaciones, incluidas retiradas. Para paquetes anuales se aplica también el
+control de descompresión. Las cifras de salida distinguen observations (entradas
+y retiradas), withdrawals, hits (apariciones con nodos) y nodes. No equivalen a
+contratos únicos, cambios jurídicos distintos ni incrementos de coste.
+
+La última línea indica la huella del manifiesto. El fichero de ese nombre y sus
+fragmentos se publican sin sobrescribir originales. Los recibos por paquete
+permiten reanudar repitiendo el comando. Se vuelve a verificar el SHA de los ZIP
+y los fragmentos se leen localmente sin volver a analizar XML válido. Un fallo
+no debe cambiar el manifiesto activo. Ante corrupción, reconstruir en un nuevo
+directorio privado desde el original verificado. Límites de 120 paquetes por
+manifiesto, 150 000 apariciones y 256 MiB de proyección por paquete, 8 MiB por
+fragmento y 2 MiB por manifiesto. La búsqueda usa un paquete exacto por petición.
+
+Montar el índice en solo lectura. Fijar `EXECUTION_INDEX_FILE` a la ruta absoluta
+del manifiesto y `EXECUTION_INDEX_SHA256` a su huella. Solo se exponen a
+procurement_search y procurement_contract. Las revisiones manuales anteriores
+siguen disponibles. No hay migración, tarea automática ni ampliación del catálogo.
+Para revertir, quitar ambas variables o restaurar el par anterior.
+
+### Búsqueda y comprobación
+
+En procurement_search, usar por ejemplo
+
+```json
+{"dataset":"placsp_profiles","period":"2025-01","modifications_only":true,"execution_nuts":"ES412","limit":10}
+```
+
+El NUTS es opcional y corresponde al lugar de ejecución publicado. También se
+puede acotar por título y expediente. Copiar next_arguments para continuar.
+El cursor se vincula a los filtros y a la huella del índice. Las coincidencias
+se deduplican por versión XML en ese paquete y se cotejan con el lote oficial
+en PostgreSQL. counts_before_filters corresponde al archivo completo antes de
+aplicar los filtros. Un paquete ausente o no verificable produce un error y
+no una respuesta vacía. Una búsqueda válida vacía solo indica que no se
+localizó una versión coincidente en esa selección.
+
+En procurement_contract, repetir dataset, periodo y source_id del resultado
+con include_execution=true. Contrastar version_sha256. La respuesta conserva el
+anclaje de cada aparición y su posición, sin duplicar la lista de eventos por
+repetición del archivo. index.periods identifica los paquetes consultados,
+missing_periods los solicitados ausentes. Si no se indican periodos se consulta
+solo lo indexado. no_index_match e index_unavailable no acreditan ausencia de
+cambios. Si hay conflicto o falta de verificación, comprobar la evidencia antes
+de interpretar el resultado.

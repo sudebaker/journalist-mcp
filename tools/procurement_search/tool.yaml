@@ -1,5 +1,5 @@
 name: procurement_search
-description: "Busca versiones de contratos importados por título literal, expediente o NUTS de ejecución; no descarga datos ni presume cobertura. Requiere dataset, period o periods, y al menos un filtro (title, folder_id o execution_nuts). Para continuar una búsqueda, usa next_arguments hasta has_more=false."
+description: "Busca versiones de contratos importados por título literal, expediente o NUTS de ejecución; no descarga datos ni presume cobertura. Requiere dataset, period o periods, y al menos un filtro (title, folder_id, execution_nuts o modifications_only). Para descubrir modificaciones usar modifications_only=true en un solo paquete oficial. Para continuar una búsqueda, usa next_arguments hasta has_more=false."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -37,6 +37,10 @@ input_schema:
     include_local_unverified:
       type: boolean
       default: false
+    modifications_only:
+      type: boolean
+      default: false
+      description: "Solo versiones con ContractModification en un paquete oficial indexado. Pueden ser prórrogas. No implica sobrecoste."
     title: {type: string}
     folder_id: {type: string}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}

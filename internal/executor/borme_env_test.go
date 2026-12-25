@@ -82,3 +82,14 @@ func TestBidderReviewScope(t *testing.T) {
 		}
 	}
 }
+
+func TestExecutionIndexScope(t *testing.T) {
+	t.Setenv("EXECUTION_INDEX_FILE", "snapshot")
+	for _, name := range []string{"procurement_search", "procurement_contract", "procurement_party", "echo"} {
+		env := buildEnvironment(map[string]string{"EXECUTION_INDEX_SHA256": "pin"}, name)
+		want := name == "procurement_contract" || name == "procurement_search"
+		if slices.Contains(env, "EXECUTION_INDEX_FILE=snapshot") != want || slices.Contains(env, "EXECUTION_INDEX_SHA256=pin") != want {
+			t.Fatal("index scope", name)
+		}
+	}
+}
