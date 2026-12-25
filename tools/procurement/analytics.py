@@ -50,6 +50,11 @@ def shape(tool,a):
     if q["nuts"] and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{1,3}",q["nuts"]): raise RecoverableQueryError("invalid execution_nuts")
     if q["cpv"] and not re.fullmatch(r"[0-9]{8}(?:-[0-9])?",q["cpv"]): raise RecoverableQueryError("invalid exact CPV")
     if bool(q["buyer_scheme"])!=bool(q["buyer_identifier"]): raise RecoverableQueryError("buyer scheme and identifier required together")
+    if tool=="concentration" and "include_bidders" in a:
+        if type(a["include_bidders"]) is not bool:
+            raise RecoverableQueryError("include_bidders must be boolean")
+        if a["include_bidders"]:
+            q["include_bidders"]=True
     if tool=="supplier_profile":
         q["supplier_scheme"]=string(a,"supplier_scheme",True,50)
         q["supplier_identifier"]=string(a,"supplier_identifier",True,200)
@@ -311,6 +316,8 @@ def applied_filters(q):
         "buyer_scheme","buyer_identifier","limit")}
     result.update(execution_nuts=q["nuts"],award_from=q["award_from"].isoformat(),
         award_to=q["award_to"].isoformat())
+    if q.get("include_bidders"):
+        result["include_bidders"]=True
     if "supplier_scheme" in q:
         result.update(supplier_scheme=q["supplier_scheme"],supplier_identifier=q["supplier_identifier"])
     if "threshold" in q:
@@ -342,6 +349,8 @@ def analysis_reference(tool, result, rows, awards, packages):
         "document_lookup":{"tool":"procurement_evidence","dataset":result["dataset"],
                            "required_from_sample":["source_id","version_sha256"]},
     }
+    if "bidder_competition" in result:
+        reference["covers"].append("/bidder_competition")
     if "scheme_review" in result:
         reference["covers"].append("/scheme_review")
     if "next_step" in result:
@@ -455,6 +464,9 @@ def run(conn,tool,q):
             if review["status"] != "none_eligible":
                 result["interpretation"] = ("Exact label only. Check scheme_review before drawing conclusions. "
                                             + result["interpretation"])
+    if q.get("include_bidders"):
+        from .bidders import competition
+        result["bidder_competition"]=competition(rows,awards,packages,q)
     result["analysis_reference"]=analysis_reference(tool,result,rows,awards,packages)
     return result
 

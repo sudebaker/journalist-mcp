@@ -140,7 +140,7 @@ def compile_event(entry, spec, anchor):
                 reviewed_on=date.today().isoformat(), **evidence)
 
 
-def compile_package(path, batch):
+def compile_package(path, batch, compiler=compile_event):
     dataset, period = batch["dataset"], batch["period"]
     if DATASETS[dataset].kind != "atom_zip":
         raise ValueError("requires Atom")
@@ -171,11 +171,11 @@ def compile_package(path, batch):
                         raise ValueError("invalid ordinal")
                     anchor = dict(dataset=dataset, period=period, archive_sha256=digest, member=name,
                                   ordinal=i, parser_version=PARSER_VERSION, catalog_url=url)
-                    events.append(compile_event(records[i-1], s, anchor))
+                    events.append(compiler(records[i-1], s, anchor))
     return events
 
 
-def main():
+def main(compiler=compile_event):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("review", type=Path)
@@ -183,7 +183,7 @@ def main():
     args = parser.parse_args()
     if args.review.stat().st_size > MAX_FILE:
         raise ValueError("review budget")
-    events = compile_package(args.archive, json.loads(args.review.read_bytes()))
+    events = compile_package(args.archive, json.loads(args.review.read_bytes()), compiler)
     body = json.dumps(events, ensure_ascii=False).encode()
     if len(body) > MAX_FILE:
         raise ValueError("output budget")
@@ -192,9 +192,9 @@ def main():
     print(hashlib.sha256(body).hexdigest())
 
 
-def load_events():
-    path = os.getenv("UTE_REVIEW_FILE")
-    expected = os.getenv("UTE_REVIEW_SHA256")
+def load_events(prefix="UTE", validator=None):
+    path = os.getenv(prefix + "_REVIEW_FILE")
+    expected = os.getenv(prefix + "_REVIEW_SHA256")
     if not path and not expected:
         return [], "not_configured"
     try:
@@ -210,6 +210,9 @@ def load_events():
         if not isinstance(events, list) or not 1 <= len(events) <= 100:
             raise ValueError
         for e in events:
+            if validator:
+                validator(e)
+                continue
             if (not isinstance(e, dict) or e["parser_version"] != PARSER_VERSION
                     or e["catalog_url"] != DATASETS[e["dataset"]].package(e["period"])
                     or not all(isinstance(e[k], str) for k in ("version_sha256", "source_id", "folder_id",

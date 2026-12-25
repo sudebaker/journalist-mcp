@@ -67,3 +67,14 @@ func TestUTEReviewScope(t *testing.T) {
 		}
 	}
 }
+
+func TestBidderReviewScope(t *testing.T) {
+	t.Setenv("BIDDER_REVIEW_FILE", "fixture")
+	for _, name := range []string{"procurement_concentration", "procurement_contract", "procurement_company_dossier"} {
+		env := buildEnvironment(map[string]string{"BIDDER_REVIEW_SHA256": "hash"}, name)
+		want := name == "procurement_concentration"
+		if slices.Contains(env, "BIDDER_REVIEW_FILE=fixture") != want || slices.Contains(env, "BIDDER_REVIEW_SHA256=hash") != want {
+			t.Errorf("incorrect review environment for %s", name)
+		}
+	}
+}

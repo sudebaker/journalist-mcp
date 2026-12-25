@@ -1,11 +1,15 @@
 name: procurement_concentration
-description: "Concentración descriptiva de importes netos EUR en adjudicaciones atribuibles dentro de un ámbito; cuotas e HHI, no indicador de corrupción. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
+description: "Para concurrencia, alternancia y concentración por lotes con listas documentadas usa include_bidders=true. Concentración descriptiva de importes netos EUR en adjudicaciones atribuibles dentro de un ámbito; cuotas e HHI, no indicador de corrupción. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
 command: python3
 args: [main.py]
 timeout: 30s
 input_schema:
   type: object
   properties:
+    include_bidders:
+      type: boolean
+      default: false
+      description: "Añade bidder_competition solo sobre listas revisadas del XML PLACSP. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]
