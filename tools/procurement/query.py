@@ -145,6 +145,10 @@ def shape(tool,a):
     if not isinstance(local,bool):
         raise RecoverableQueryError("invalid include_local_unverified")
     q=dict(dataset=ds,period=period,periods=periods,limit=limit,offset=offset,include_local_unverified=local)
+    if "include_ute" in a:
+        if tool != "contract" or type(a["include_ute"]) is not bool:
+            raise RecoverableQueryError("include_ute requires a boolean on procurement_contract")
+        q["include_ute"] = a["include_ute"]
     if tool=="coverage":
         q["inspected_periods"]=coverage_scope(periods)
     if tool in ("contract","evidence"):
@@ -274,6 +278,11 @@ def query(conn,tool,q):
             cur.execute(sql,params)
             columns=[d[0] for d in cur.description]
             rows=[dict(zip(columns,x)) for x in cur.fetchall()]
+            if tool == "contract" and q.get("include_ute"):
+                from . import ute
+                events, status = ute.verified_events(cur, q, rows[:q["limit"]])
+                for row in rows[:q["limit"]]:
+                    ute.annotate(row, events, status)
     more=len(rows)>q["limit"]
     rows=rows[:q["limit"]]
     # Keep response size predictable without dropping records silently.
