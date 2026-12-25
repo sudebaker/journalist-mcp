@@ -16,3 +16,14 @@ func TestBormeCredentialScope(t *testing.T) {
 		}
 	}
 }
+
+func TestBDNSCredentialScope(t *testing.T) {
+	t.Setenv("BDNS_WRITE_DSN", "fixture-write")
+	t.Setenv("BDNS_READ_DSN", "fixture-read")
+	for _, name := range []string{"bdns_search", "procurement_company_dossier", "borme_search"} {
+		env := buildEnvironment(nil, name)
+		if slices.Contains(env, "BDNS_WRITE_DSN=fixture-write") || slices.Contains(env, "BDNS_READ_DSN=fixture-read") != (name == "bdns_search") {
+			t.Errorf("incorrect BDNS environment for %s", name)
+		}
+	}
+}

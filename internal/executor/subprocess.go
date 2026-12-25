@@ -537,6 +537,10 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 		merged[k] = v
 	}
 
+	delete(merged, "BDNS_WRITE_DSN")
+	if toolName != "bdns_search" {
+		delete(merged, "BDNS_READ_DSN")
+	}
 	delete(merged, "BORME_WRITE_DSN")
 	if toolName != "borme_search" && toolName != "procurement_company_dossier" {
 		delete(merged, "BORME_READ_DSN")

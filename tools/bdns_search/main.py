@@ -297,6 +297,18 @@ def main() -> None:
         except (TypeError, ValueError):
             count = DEFAULT_COUNT
 
+        if args.get("mode", "online") != "online":
+            try:
+                from bdns.local import lookup
+                if args["mode"] != "local" or args.get("target_type", "nif") not in ("nif", "cif"):
+                    raise ValueError("invalid local query")
+                result = lookup(target, date_from, date_to, count, _item_to_evidence)
+                write_response(dict(request_id=request_id, success=True, **result))
+            except Exception:
+                write_response(dict(request_id=request_id, success=False, error=dict(
+                    code="LOCAL_UNAVAILABLE", message="Consulta local inválida o índice BDNS no disponible. Sin consulta remota.")))
+            return
+
         results, error = search_bdns(target, target_type, date_from, date_to, count)
         if error:
             write_response({

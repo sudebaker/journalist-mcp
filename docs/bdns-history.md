@@ -1,0 +1,93 @@
+# Histórico acotado de concesiones BDNS
+
+Origen de los datos: Intervención General de la Administración del Estado (IGAE).
+[Consulta pública](https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones/consulta),
+[API oficial](https://www.infosubvenciones.es/bdnstrans/GE/es/doc),
+[aviso legal](https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal),
+[RD 130/2019, artículo 7](https://www.boe.es/buscar/act.php?id=BOE-A-2019-4671#a7).
+La IGAE no patrocina este tratamiento. Revisar las condiciones antes de activar.
+El portal admite exportación y API paginada. No se presupone un ZIP nacional
+ni un cursor de cambios. La consulta por día usa JSON de concesiones/busqueda
+con fechaDesde y fechaHasta iguales en formato DD/MM/AAAA. La fecha selecciona
+concesiones, sin acotar provincia ni fecha de publicación.
+
+## Instalación y operación
+
+Reutilizar PostgreSQL 16 y el entorno Python 3.12 del proyecto con requests,
+psycopg2 y datos horarios. Usar una base aislada para ensayos. El propietario
+aplica la migración explícita. Inyectar BDNS_WRITE_DSN solo en el operador.
+
+```sh
+export PYTHONPATH=tools
+python -m bdns.history init
+python -m bdns.history sync --day YYYY-MM-DD --pages 1
+python -m bdns.history sync --day YYYY-MM-DD --pages 1 --refresh
+python -m bdns.history withdraw --code CODIGO
+python -m bdns.history purge
+```
+
+Un único escritor central, bloqueo transaccional y publicación atómica por día.
+Cada llamada admite 1–3 páginas de 100 filas, hasta 2 MB por página, sin
+redirecciones ni reintentos automáticos. Pausa de un segundo entre páginas.
+Una captura válida reutiliza su alcance hasta siete días. Para ampliar la
+muestra se vuelve a leer desde la página cero, pues el orden puede cambiar.
+Actualizar solo días seleccionados. Las correcciones de otros días quedan
+sin comprobar. Sin cron, ingesta desde MCP ni recolección nacional automática.
+
+La unidad de identidad es codConcesion. Se conserva el ID de fila aparte.
+Una repetición exacta reutiliza la revisión. Cambios en los campos proyectados
+generan otra huella. Una corrección de NIF o día elimina de la proyección
+anterior el vínculo obsoleto. Una ausencia en una nueva muestra oculta y purga
+el detalle ausente, sin inferir una revocación. Un error de transporte o
+paginación publica estado failed sin servir el día como un cero. Los estados
+partial y pages_read describen filas recorridas respecto al total anunciado.
+Los desplazamientos concurrentes del portal impiden garantizar un censo.
+
+Journalist-MCP realiza la minimización antes de persistir. Se excluyen nombres,
+texto libre de convocatorias, idPersona y beneficiarios sin un único NIF A/B
+de control válido al inicio del campo. No se guarda el JSON mixto ni se intenta
+reidentificar personas físicas. Se guarda una proyección de los campos originales
+de sociedades, importe decimal en euros, órgano y referencias de convocatoria.
+La huella de la respuesta original y su tamaño, aviso, Last-Modified si existe,
+fecha de consulta y página permiten contrastar una reproducción. Una proyección
+no permite reconstruir el original. El hash de versión corresponde solo a los
+campos seleccionados. No se presume fecha de publicación a partir de fechaAlta.
+Una concesión no prueba un pago. Las bases reguladoras no son su resolución.
+
+## Lectura y retiradas
+
+Configurar un rol sin privilegios de escritura ni pertenencia al rol propietario.
+Conceder únicamente acceso a las vistas. No instalar estas variables en servicios
+existentes sin revisión. Varias instancias pueden compartir la misma conexión
+lógica de lectura mediante secretos gestionados por instancia.
+
+```sql
+GRANT USAGE ON SCHEMA bdns TO grants_reader;
+GRANT SELECT ON bdns.latest, bdns.public_grants TO grants_reader;
+```
+
+Solo bdns_search recibe BDNS_READ_DSN. Usar mode=local, target_type=nif,
+target con el NIF exacto, date_from y date_to ISO explícitas (hasta 366 días)
+y count de 1 a 50. Sin acceso remoto alternativo. Por defecto sigue online.
+El expediente y el descubrimiento transversal mantienen la ruta online hasta
+revisar la propagación de días y muestras parciales. Para el cruce de operador
+usar la vista bdns.public_grants por nif exacto y día, comparando únicamente
+identificadores fiscales validados de PLACSP. No sumar canales ni inferir
+irregularidad. Una comprobación reproducible de la muestra puede agrupar así:
+
+```sql
+SELECT day, id AS snapshot, nif, count(DISTINCT code)
+FROM bdns.public_grants
+WHERE day BETWEEN $1 AND $2
+GROUP BY day, id, nif;
+```
+
+Las vistas excluyen ejercicios fuera del año de concesión más cuatro años
+naturales y ocultan las concesiones tras siete días sin captura válida. No
+hay aviso automático de retirada. Ante una retirada ejecutar withdraw de
+inmediato. Elimina revisiones y conserva solo una huella de bloqueo para no
+reincorporar el código. Ejecutar purge al mantener el índice y al cambio
+de año para eliminación de filas en PostgreSQL. Definir también caducidad
+de copias y aplicar las supresiones antes de habilitar una restauración.
+Las huellas y metadatos de páginas no bastan para conocer retiradas externas.
+No activar en producción sin responsable de revisión, purga y restauración.
