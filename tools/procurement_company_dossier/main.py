@@ -7,7 +7,7 @@ import sys
 from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from procurement import company_research as company, temporal
+from procurement import company_research as company, provinces, temporal
 from procurement.borme_scope import route
 from procurement.query import CONTRACT_DATASETS, integer, string
 
@@ -42,6 +42,7 @@ def arguments(raw):
         raise ValueError("limit debe ser un entero de 1 a 5. Omítelo para usar 3 y conserva los demás filtros.") from None
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
                               execution_nuts=nuts, limit=limit)
+    args.requested_scheme = raw.get("scheme")
     args.temporal = temporal.options(raw)
     args.borme_scope = route(raw, args.borme_from, args.borme_to)
     company.validate(args)
@@ -60,6 +61,16 @@ def source_summary(section):
     data = section["data"] or {}
     error = section.get("error_code")
     summary = {"source": section.get("dataset", section["tool"]), "status": section["status"]}
+    params = section["arguments"]
+    if section["tool"] == "borme_search" and params.get("borme_mode") == "archive":
+        requested = params.get("borme_province")
+        observed = data.get("province")
+        conflict = error == "registry_province_conflict" or (observed is not None and requested != observed)
+        summary["registry_province"] = dict(requested=requested, returned=observed,
+                                            name=None if conflict else provinces.NAMES.get(observed),
+                                            conflict=conflict, source=provinces.SOURCE)
+    if "dataset" in section:
+        summary["strict_filter"] = {"scheme": params["supplier_scheme"], "value": params["supplier_identifier"]}
     if section["status"] == "not_queried" or error == "deadline_exceeded":
         return dict(summary, outcome="not_queried")
     if error and section["arguments"].get("borme_mode") == "archive":
@@ -77,11 +88,16 @@ def source_summary(section):
                        eligible_observations=count, sample_truncated=section.get("sample_truncated"))
         if not data.get("analysis_available") or count is None:
             return dict(summary, outcome="unavailable")
+        if count:
+            summary["eligible_published_id"] = summary["strict_filter"]
         shown = len(data["metric"]["observations"])
         review = data.get("scheme_review")
         if review and review["status"] != "none_eligible":
             summary["scheme_review"] = {key: review[key] for key in (
                 "status", "searched_scheme", "identifier", "candidate_count", "warning")}
+            summary["scheme_review"].update(
+                excluded_from_timeline=True, conflicts=review.get("conflicts", 0),
+                strict_conflicts=review.get("strict_conflicts", 0))
             return dict(summary, shown=shown, outcome="found_with_review" if count else "needs_review")
         if not count and data.get("missing_periods"):
             return dict(summary, shown=shown, outcome="inconclusive")
@@ -99,6 +115,9 @@ def reading_guide(args, result):
         record, ref = event["record"], event["reference"]
         meta = record.get("metadata") or {}
         grants.append({
+            "beneficiary_id_conflict": ref.get("beneficiary_id_conflict", False),
+            "observed_beneficiary_id": args.identifier if event["identity_match"] == "explicit_fiscal_id_in_record" else None,
+            "grantor": meta.get("nivel3"), "grantor_area": meta.get("nivel2"),
             "codConcesion": ref["codConcesion"], "fecha_concesion": event["date"],
             "beneficiario": record.get("title") if meta.get("title_source") == "beneficiario" else None,
             "identity_match": event["identity_match"], "importe": meta.get("importe"),
@@ -106,6 +125,12 @@ def reading_guide(args, result):
             "bases_reguladoras_solo_contexto": ref["url"] if ref["url_kind"] == "regulatory_basis" else None,
         })
     return {
+        "fiscal_filter": dict(identifier=args.identifier, requested_scheme=args.requested_scheme,
+                              effective_scheme=args.scheme, defaulted=args.requested_scheme is None),
+        "distinciones": ("Esquema recibido por MCP, no inferido del número. PLACSP solo incorpora el par exacto. "
+                         "scheme_review queda fuera de la cronología y del cálculo. BDNS consulta nifCif sin distinguir "
+                         "etiqueta. El territorio del concedente no determina la provincia registral BORME. "
+                         "Cita su código y nombre de registry_province. BORME solo por nombre, sin enlace fiscal."),
         "uso": ("Muestra ya consultada. Repite solo por cambio de alcance o fallo recuperable. "
                 "Los paquetes ausentes no se recuperan repitiendo. No sumes canales. "
                 "Cita ID y versión del contrato, código y URL íntegra de consulta BDNS, documento y anuncio BORME. "
@@ -146,6 +171,9 @@ def dossier(args):
         data, error = company.call_tool(tool, params, timeout=min(remaining, SOURCE_SECONDS[tool]), env=env)
         if error:
             return None, error
+        if (tool == "borme_search" and params.get("borme_mode") == "archive"
+                and data.get("province") not in (None, params["borme_province"])):
+            return None, "registry_province_conflict"
         if len(encode(data).encode()) > SOURCE_BYTES:
             return None, "source_budget_exceeded"
         return data, None
@@ -161,7 +189,11 @@ def dossier(args):
                                                  truncated=True, pairs=[])
             result["status"] = "partial"
     # Keep the original evidence if long grant URLs leave no room for the guide.
-    guided = {"reading_guide": reading_guide(args, result), **result}
+    # Text-only clients consume the serialized envelope in order.
+    guided = {"reading_guide": reading_guide(args, result)}
+    if "temporal_comparison" in result:
+        guided["temporal_comparison"] = result["temporal_comparison"]
+    guided.update(result)
     if len(encode(guided).encode()) <= RESULT_BYTES:
         return guided
     # Drop only derived statements first. Their evidence pointers must never dangle.

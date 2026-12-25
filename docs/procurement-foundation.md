@@ -509,3 +509,30 @@ adjudicación y concesión, hasta 366 días de publicación en archivo o 3 en l�
   haría falta consultar más publicaciones para cubrirla. El sistema no lo hace
   automáticamente. Proximidad temporal no acredita identidad, vigencia,
   causalidad, pago ni irregularidad.
+
+### Cómo interpretar la guía del expediente
+
+La respuesta textual y la estructurada contienen el mismo JSON. Cuando cabe
+en el presupuesto, `reading_guide` distingue las siguientes referencias.
+
+- `fiscal_filter` refleja los argumentos recibidos por el servidor. Si se omite
+  el esquema, `requested_scheme` queda en null y `effective_scheme` toma NIF
+  por compatibilidad. El dígito de control no permite deducir la etiqueta
+  usada por el publicador. Respetar la etiqueta expresada por el usuario.
+- Cada canal PLACSP indica el filtro estricto y, si hay observaciones elegibles,
+  el par publicado. Los candidatos de `scheme_review` quedan fuera de la
+  cronología y de las comparaciones. No sumarlos ni confirmar identidad.
+- BDNS usa un parámetro común nifCif. La presencia explícita del número en el
+  beneficiario no acredita una etiqueta. Un identificador empresarial diferente
+  o varios incompatibles impiden usar la concesión como referencia temporal.
+- En archivo BORME, `registry_province` conserva código solicitado, devuelto y
+  nombre según el [catálogo del INE](https://www.ine.es/daco/daco42/codmun/cod_provincia.htm)
+  incluido localmente. Ante discrepancia del código se rechaza la fuente.
+  No deducir provincia registral del territorio del concedente ni de la ejecución.
+
+En `temporal_comparison`, `absolute_days` es la distancia mínima que debe admitir
+la ventana con esa dirección. `margin_days` resta esa distancia al límite.
+Cero incluye el par. Un margen negativo lo excluye. Primero se cuentan los
+descartes por dirección y después por distancia. `nearest_outside_window`
+muestra como máximo un ejemplo excluido por distancia, separado de `pairs`.
+Los recuentos se refieren solo a la muestra comparable.

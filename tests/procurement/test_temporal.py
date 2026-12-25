@@ -61,7 +61,12 @@ class Temporal(unittest.TestCase):
         pair, = result["temporal_comparison"]["pairs"]
         self.assertEqual(pair["relation"], "same_day")
         later = self.run_case([award("2025-01-02")], temporal_days=1, temporal_direction="after")
-        self.assertEqual(later["temporal_comparison"]["pairs"][0]["delta_days"], 1)
+        pair = later["temporal_comparison"]["pairs"][0]
+        self.assertEqual((pair["delta_days"], pair["absolute_days"], pair["margin_days"]), (1, 1, 0))
+        self.assertEqual(pair["relation"], "after")
+        self.assertTrue(pair["within_window"])
+        filtered_out = self.run_case([award("2025-01-02")], temporal_days=1, temporal_direction="before")
+        self.assertEqual(filtered_out["temporal_comparison"]["excluded_by_direction"], 1)
         empty = self.run_case([award("2025-01-05")], temporal_days=1)
         self.assertEqual(empty["temporal_comparison"]["outcome"], "no_pairs_in_sample")
         with self.assertRaisesRegex(ValueError, "temporal_direction"):

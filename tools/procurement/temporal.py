@@ -131,6 +131,9 @@ def compare(result, selection):
                              ambiguous_versions=exclusions.get("ambiguous_or_undated_latest_source", 0) if exclusions is not None else None))
     days, direction = selection["days"], selection["direction"]
     candidates = []
+    outside = 0
+    wrong_direction = 0
+    nearest = None
     edges = []
     for dt, point in points:
         low = dt.toordinal() - (0 if direction == "after" else days)
@@ -141,8 +144,19 @@ def compare(result, selection):
         for when, notice in notices:
             delta = (when - dt).days
             relation = "before" if delta < 0 else "after" if delta > 0 else "same_day"
-            if abs(delta) <= days and direction in ("both", relation):
-                candidates.append(dict(anchor=point, borme=notice, delta_days=delta, relation=relation))
+            if direction not in ("both", relation):
+                wrong_direction += 1
+                continue
+            distance = abs(delta)
+            pair = dict(anchor=point, borme=notice, delta_days=delta, relation=relation,
+                        borme_date=when.isoformat(), absolute_days=distance,
+                        margin_days=days - distance, within_window=distance <= days)
+            if distance <= days:
+                candidates.append(pair)
+            else:
+                outside += 1
+                if nearest is None or distance < nearest["absolute_days"]:
+                    nearest = pair
     candidates.sort(key=lambda p: (abs(p["delta_days"]), p["anchor"]["date"], p["delta_days"],
                                    p["anchor"]["evidence"], p["borme"]["evidence"], p["borme"]["act_index"]))
     truncated = len(candidates) > MAX_PAIRS
@@ -157,7 +171,10 @@ def compare(result, selection):
                 coverage=coverage, publication_continuity=continuity, window_edges=edges,
                 publication_range=[str(d) if d else None for d in (start, end)],
                 omissions={k: v for k, v in omitted.items() if v}, truncated=truncated,
-                pairs=candidates[:MAX_PAIRS],
-                interpretation="Días naturales BORME menos adjudicación o concesión. Referencias relativas a timeline_sample. "
+                excluded_by_direction=wrong_direction, excluded_by_distance=outside,
+                nearest_outside_window=nearest, pairs=candidates[:MAX_PAIRS],
+                interpretation="Días naturales BORME menos adjudicación o concesión. absolute_days es el mínimo de días "
+                "necesario para incluir el par con esta dirección. Un límite menor lo excluye. margin_days "
+                "es límite menos distancia, cero incluido y negativo excluido. "
                 "BORME solo por nombre. La inscripción no fecha el acuerdo y puede publicarse más tarde. "
                 "Solo muestra, sin ampliar fechas ni sumar canales. La proximidad no acredita causalidad ni irregularidad.")
