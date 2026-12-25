@@ -1,0 +1,114 @@
+{
+  "BOE-A-2026-1260": {
+    "type": "Cortes autonómicas",
+    "issuer": "Presidencia de la Junta de Castilla y León",
+    "territory": "ES-CL",
+    "act": "Decreto 1/2026",
+    "dates": {
+      "decree": "2026-01-19",
+      "publication": "2026-01-20",
+      "effective": "2026-01-20",
+      "campaign_start": "2026-02-27",
+      "campaign_end": "2026-03-13",
+      "scheduled_vote": "2026-03-15",
+      "held_vote": "2026-03-15",
+      "results_resolution": "2026-04-27",
+      "results_publication": "2026-04-29"
+    },
+    "sources": {
+      "call": "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-1260",
+      "locator": "arts. 1 y 3 y disposición final",
+      "effective_publication": "https://bocyl.jcyl.es/boletines/2026/01/20/pdf/BOCYL-D-20012026-12-1.pdf",
+      "results": "https://bocyl.jcyl.es/boletines/2026/04/29/pdf/BOCYL-D-29042026-80-13.pdf",
+      "results_scope": "Junta Electoral de Castilla y León, BOCYL 80, p. 239",
+      "campaign": "https://www.juntaelectoralcentral.es/cs/jec/documentos/CYL_2026_calendario_electoral_2.pdf",
+      "results_corrections": [
+        {
+          "published": "2026-06-08",
+          "url": "https://bocyl.jcyl.es/boletines/2026/06/08/pdf/BOCYL-D-08062026-108-27.pdf"
+        },
+        {
+          "published": "2026-06-11",
+          "url": "https://bocyl.jcyl.es/boletines/2026/06/11/pdf/BOCYL-D-11062026-111-18.pdf"
+        }
+      ]
+    }
+  },
+  "BOE-A-2023-8458": {
+    "type": "Municipales, art. 1.1 a) y b)",
+    "issuer": "Estado, Consejo de Ministros",
+    "territory": "España, ámbito municipal",
+    "act": "Real Decreto 207/2023",
+    "dates": {
+      "decree": "2023-04-03",
+      "publication": "2023-04-04",
+      "effective": "2023-04-04",
+      "campaign_start": "2023-05-12",
+      "campaign_end": "2023-05-26",
+      "scheduled_vote": "2023-05-28",
+      "held_vote": "2023-05-28",
+      "results_resolution": "2023-07-05",
+      "results_publication": "2023-09-07"
+    },
+    "sources": {
+      "call": "https://www.boe.es/buscar/doc.php?id=BOE-A-2023-8458",
+      "locator": "arts. 1.1 y 2 y disposición final única",
+      "effective_publication": "https://www.boe.es/buscar/doc.php?id=BOE-A-2023-8458",
+      "results": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023-19115",
+      "results_scope": "JEC, BOE-A-2023-19115, entrega Burgos, Cáceres y Cádiz. La fecha de publicación solo corresponde a esta entrega."
+    }
+  },
+  "BOE-A-2023-8493": {
+    "type": "Alcaldías pedáneas",
+    "issuer": "Junta de Castilla y León",
+    "territory": "ES-CL, entidades locales menores",
+    "act": "Decreto 2/2023",
+    "dates": {
+      "decree": "2023-03-30",
+      "publication": "2023-04-04",
+      "effective": "2023-04-04",
+      "campaign_start": "2023-05-12",
+      "campaign_end": "2023-05-26",
+      "scheduled_vote": "2023-05-28",
+      "held_vote": "2023-05-28",
+      "results_resolution": "2023-07-05",
+      "results_publication": "2023-11-14"
+    },
+    "sources": {
+      "call": "https://www.boe.es/eli/es-cl/d/2023/03/30/2",
+      "locator": "arts. 1 y 3 y disposición final",
+      "effective_publication": "https://bocyl.jcyl.es/boletines/2023/04/04/pdf/BOCYL-D-04042023-1.pdf",
+      "results": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023-23112",
+      "results_scope": "JEC, BOE-A-2023-23112, entidades menores. Celebración general sin acreditar votación por entidad."
+    }
+  },
+  "BOE-A-2023-20503/09050002": {
+    "type": "Parcial de alcaldía pedánea",
+    "issuer": "Junta de Castilla y León",
+    "territory": "09050002, ELM Valpuesta, Berberana, Burgos",
+    "act": "Decreto 19/2023",
+    "dates": {
+      "decree": "2023-09-28",
+      "publication": "2023-10-03",
+      "effective": "2023-10-03",
+      "campaign_start": "2023-11-10",
+      "campaign_end": "2023-11-24",
+      "scheduled_vote": "2023-11-26",
+      "held_vote": null,
+      "results_resolution": "2023-12-28",
+      "results_publication": "2024-02-20"
+    },
+    "sources": {
+      "call": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2023-20503",
+      "locator": "arts. 1 y 3, disposición final y anexo, fila 09050002",
+      "effective_publication": "https://bocyl.jcyl.es/boletines/2023/10/03/pdf/BOCYL-D-03102023-1.pdf",
+      "results": "https://www.boe.es/boe/dias/2024/02/20/pdfs/BOE-A-2024-3264.pdf#page=8",
+      "results_scope": "JEC, BOE-A-2024-3264 p. 20192. Sin candidaturas en esta entidad. Sin votación acreditada ni cifras imputadas.",
+      "zone_context": [
+        "http://bopbur.diputaciondeburgos.es/bopbur-2023-201#bopbur-anuncio-202305568",
+        "http://bopbur.diputaciondeburgos.es/bopbur-2023-205#bopbur-anuncio-202305708"
+      ]
+    },
+    "exception": "no_candidates"
+  }
+}

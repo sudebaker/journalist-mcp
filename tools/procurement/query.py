@@ -398,9 +398,16 @@ def main(tool):
             raise RecoverableQueryError("invalid request")
         request_id=request.get("request_id","")
         args = request.get("arguments", {})
+        calendar = None
+        if tool == "contract" and isinstance(args, dict) and any(k.startswith("calendar_") for k in args):
+            from . import institutional
+            calendar = institutional.options(args, "pscp" if args.get("dataset") == "pscp_execution" else "contract")
+            args = {k: v for k, v in args.items() if k not in institutional.FIELDS}
         if tool == "contract" and isinstance(args, dict) and args.get("dataset") == "pscp_execution":
             from .pscp import lookup
             data = dict(lookup(args), execution_scope="pscp_publication")
+            if calendar:
+                institutional.attach(data, calendar)
             print(json.dumps(dict(success=True, request_id=request_id, structured_content=data,
                                   content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])))
             return
@@ -412,6 +419,8 @@ def main(tool):
             import psycopg2
             conn=psycopg2.connect(dsn,connect_timeout=5)
             data=query(conn,tool,q)
+            if calendar:
+                institutional.attach(data, calendar)
             if tool == "contract" and q.get("include_execution"):
                 data["execution_scope"] = "codice_selected_occurrences"
             result={"success":True,"request_id":request_id,
