@@ -22,6 +22,11 @@ def catalan_source(year):
 
 
 CATALOG = {
+    "castilla-y-leon": dict(authority="Junta de Castilla y León", layout="annual-label-v1",
+        format="csv", license="https://creativecommons.org/licenses/by/4.0/deed.es_ES",
+        catalog_url="https://analisis.datosabiertos.jcyl.es/explore/dataset/publicidad-institucional/",
+        url="https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets/publicidad-institucional"
+            "/exports/csv?&timezone=Europe/Madrid&lang=es&use_labels=true&delimiter=%3B"),
     **{f"catalunya-{year}": catalan_source(year) for year in (2024, 2025)},
     "euskadi-2024": dict(authority="Gobierno Vasco", year=2024, layout="campaign-card-v1",
                          url="https://www.euskadi.eus/contenidos/noticia/xiileg_planes_departamentales/es_def/2024-MEMORIA-TOTAL-PUBLI-GV-2024.pdf"),
@@ -42,6 +47,7 @@ def acquire(root, key, refresh=False):
     source = CATALOG[key]
     suffix = "."+source.get("format", "pdf")
     mime, signature = {
+        ".csv": ("text/csv", (b"A\xc3\xb1o;", b"\xef\xbb\xbfA\xc3\xb1o;")),
         ".pdf": ("application/pdf", b"%PDF-"),
         ".xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b"PK\x03\x04"),
         ".json": ("application/json", b"["),

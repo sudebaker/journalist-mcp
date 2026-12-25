@@ -229,3 +229,69 @@ importes idénticos cuando así lo indica la fuente.
 
 - 2024 SHA-256 `1ed988327d02a8a2af5882389cbfcc7c9c2ac96f1795f2caad4b1d0cc26098f7`
 - 2025 SHA-256 `3f13fb39402cd666199cdf787f47c61bab05cf1993dcc6bee7da60cc25f0cca0`
+
+## Junta de Castilla y León · serie anual por consejería, medio y tipo
+
+Fuente de la extracción y los cálculos propios, [Junta de Castilla y León,
+Publicidad institucional](https://analisis.datosabiertos.jcyl.es/explore/dataset/publicidad-institucional/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es_ES).
+El [enlace de la Junta](https://datosabiertos.jcyl.es/web/jcyl/risp/es/sector-publico/publicidad-institucional/1284889668439.csv)
+redirige al portal de análisis. El operador usa directamente el destino HTTPS
+autorizado y obtiene un único CSV para todos los ejercicios. Con la misma base
+de publicidad y el operador privado de las secciones anteriores, ejecutar
+
+```sh
+export PYTHONPATH=tools
+python -m institutional_ads.ingest import --archive "$ARCHIVE" --catalog castilla-y-leon
+```
+
+La repetición de la versión publicada verifica y reutiliza el archivo sin red.
+Para actualizar usar --refresh. Se conservan el CSV original por SHA-256 y su
+manifiesto. Antes de publicar una nueva extracción se contrastan recuentos e
+importes por año y tipo con una segunda consulta al portal (control_url).
+Se suman decimales sin redondear las filas. El campo oficial es double y se
+tolera hasta 0,000001 EUR de diferencia en el agregado por representación
+binaria. Se rechazan cambios de formato, filas multilínea, controles incompletos
+o discrepantes, más de 40.000 filas o más de 100 grupos. Un fallo preserva la
+versión publicada. La conciliación es agregada y no valida cada asignación.
+
+### Consultas mediante institutional_ads
+
+```json
+{"catalog":"castilla-y-leon","published_label":"Diario de Burgos","medium":"Prensa","year":2025}
+```
+```json
+{"catalog":"castilla-y-leon","label_contains":"Burgos","year":2025}
+```
+```json
+{"catalog":"castilla-y-leon","card_id":"csv-4745"}
+```
+
+unit filtra Consejería, medium filtra Tipo y published_label filtra Medio,
+todos por valor exacto. label_contains busca un fragmento literal sin distinguir
+mayúsculas. Omitir year para consultar la serie. Comprobar la huella entre páginas.
+filter_totals incluye todas las filas seleccionadas por año y tipo, antes de
+paginar. No acumular páginas. year_not_published indica un ejercicio ausente
+de la captura. La posición física cuenta la cabecera como fila 1. Para reproducir
+la referencia conservar el archivo y la huella, pues el orden puede cambiar.
+
+La distribución usa el importe de cada etiqueta exacta dentro de su año,
+consejería y tipo, antes del filtro de texto. El HHI suma cuadrados de cuotas
+en escala 0–10.000. Cada etiqueta tiene una cuota aunque aparezca en varias
+filas. Si algún total por etiqueta es negativo o la base es cero se omite la
+distribución. Agencia figura como categoría propia. No se presupone que una
+agencia sea adjudicataria ni se suma con otros tipos para inferir gasto final.
+El CSV no precisa IVA, comisiones, campaña, pago, NIF, propiedad o provincia.
+Encontrar Burgos en la etiqueta no identifica un territorio. Para cruzar con
+contratación, subvenciones o BORME hace falta acreditar por separado la
+sociedad y el periodo de vinculación con la cabecera. No se enlaza por nombre.
+
+### Captura contrastada
+
+SHA-256 `eca91dafbdee7a91e892ec6b1a60236f619e963735772b9458026b2a205c548d`.
+El CSV contiene 5.244 filas de 2014 a 2025. Conciliaron los 65 grupos presentes.
+La etiqueta Diario de Burgos de tipo Prensa tiene diez filas en cada uno de
+los dos últimos ejercicios. En 2024 suman 840.423,83 EUR y en 2025 suman
+888.863,1116 EUR. La fila 4.745 de Cultura, Turismo y Deporte de 2025 publica
+55.070,6816 EUR y representa el 6,65 % de 827.990,2162 EUR de esa consejería
+en Prensa. Se mantienen los cuatro decimales originales cuando constan.

@@ -9,7 +9,7 @@ import psycopg2
 from psycopg2.extras import Json
 from pypdf import PdfReader
 
-from . import catalan, municipal
+from . import catalan, cyl, municipal
 from .archive import acquire, CATALOG
 from .cards import extract, VERSION
 
@@ -25,7 +25,9 @@ def ingest(conn, key, root, refresh=False):
         if existing:
             stats = existing[0]
         else:
-            if layout == catalan.VERSION:
+            if layout == cyl.VERSION:
+                stats, cards = cyl.read(path)
+            elif layout == catalan.VERSION:
                 stats, cards = catalan.read(path, ref["source"]["year"])
             elif layout == municipal.VERSION:
                 stats, cards = municipal.read(path, ref["source"]["year"])
