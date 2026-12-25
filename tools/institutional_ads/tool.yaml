@@ -1,5 +1,5 @@
 name: institutional_ads
-description: "Publicidad institucional. Catálogos euskadi-2024 (PDF), madrid-national-2024 y madrid-national-2025 (XLSX nacional). En Madrid consulta una vista por vez, sin vincular campañas y soportes. En catalunya-2024 y catalunya-2025 combina campaña, adjudicatario, tipo de medio y soporte. Neto sin IVA ni comisión, cita ID y año. Sin acreditar pagos ni titularidad."
+description: "Publicidad institucional. Catálogos euskadi-2024 (PDF), madrid-national-2024 y madrid-national-2025 (XLSX nacional). En Madrid consulta una vista por vez, sin vincular campañas y soportes. En catalunya-2024 y catalunya-2025 combina campaña, adjudicatario, tipo de medio y soporte. Neto sin IVA ni comisión, cita ID y año. En castilla-y-leon usa year, unit, medium (Tipo) y published_label (Medio), sin campaña ni NIF. Sin acreditar pagos ni titularidad."
 command: python3
 args: [main.py]
 timeout: 8s
@@ -10,13 +10,16 @@ input_schema:
   properties:
     catalog: {type: string, description: "Clave del informe, por ejemplo euskadi-2024"}
     campaign: {type: string, minLength: 1, maxLength: 500, description: 'Fragmento literal sin distinguir mayúsculas. Máximo 120 salvo Cataluña.'}
-    card_id: {type: string, pattern: '^([0-9]+:[0-9]+|row-[A-Za-z0-9._~-]+)$', description: "PDF página:línea o XLSX índice de hoja:fila o ID row- de Cataluña. Usar sin otros filtros."}
+    card_id: {type: string, pattern: '^([0-9]+:[0-9]+|row-[A-Za-z0-9._~-]+|csv-[0-9]+)$', description: "PDF página:línea o XLSX índice de hoja:fila o ID row- de Cataluña o csv-fila de Castilla y León. Usar sin otros filtros."}
     offset: {type: integer, minimum: 0, maximum: 40000}
     kind: {type: string, enum: [unit, campaign, support], description: "Solo XLSX. Por defecto campaign, o support al filtrar por soporte o medio."}
-    unit: {type: string, maxLength: 500, description: "Unidad exacta de Madrid o Cataluña"}
+    unit: {type: string, maxLength: 500, description: "Unidad o consejería exacta"}
     quarter: {type: integer, minimum: 1, maximum: 4, description: "Trimestre de campaña o soporte (XLSX)"}
-    medium: {type: string, maxLength: 500, description: "Tipo de medio exacto de Madrid o Cataluña"}
+    medium: {type: string, maxLength: 500, description: "Tipo de medio exacto"}
     support: {type: string, maxLength: 500, description: "Soporte exacto de Madrid o Cataluña"}
     awardee: {type: string, maxLength: 500, description: "Adjudicatario exacto de Cataluña"}
     expense: {type: string, enum: [media, creative], description: "Solo Cataluña. Medios o creatividad"}
     campaign_exact: {type: string, maxLength: 500, description: "Solo Cataluña. Nombre completo literal en vez del fragmento campaign."}
+    year: {type: integer, minimum: 1000, maximum: 2999, description: "Ejercicio de Castilla y León"}
+    published_label: {type: string, maxLength: 500, description: "Campo Medio exacto de Castilla y León, incluye agencias"}
+    label_contains: {type: string, maxLength: 500, description: "Fragmento literal de Medio de Castilla y León. No implica provincia ni identidad."}

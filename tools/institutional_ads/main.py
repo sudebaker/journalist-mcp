@@ -6,10 +6,10 @@ import re
 import sys
 
 if __package__:
-    from . import catalan
+    from . import catalan, cyl
     from .archive import CATALOG
 else:
-    import catalan
+    import catalan, cyl
     from archive import CATALOG
 
 NOTE = ("Extracción parcial. Importes en céntimos EUR. Inversión declarada y costes de desglose "
@@ -64,6 +64,9 @@ def query(db, args):
         raise ValueError
     cat = CATALOG[key].get("format") == "json"
     pattern = catalan.ROW_ID if cat else r"\d{1,3}:\d{1,5}"
+    annual = CATALOG[key].get("format") == "csv"
+    if annual:
+        pattern = r"csv-[1-9][0-9]{0,4}"
     if (type(offset) is not int or not 0 <= offset <= 40000
             or not isinstance(term, str) or len(term) > (500 if cat else 120) or ("campaign" in args and not term.strip())
             or ("card_id" in args and (not isinstance(card, str) or not re.fullmatch(pattern, card)
@@ -71,7 +74,9 @@ def query(db, args):
         raise ValueError
     workbook = CATALOG[key].get("format") == "xlsx"
     fields = catalan_filters(args, card) if cat else {}
-    filters = set() if cat else set(args) - {"catalog", "campaign", "card_id", "offset"}
+    if annual:
+        fields = cyl.filters(args)
+    filters = set() if cat or annual else set(args) - {"catalog", "campaign", "card_id", "offset"}
     if filters - {"kind", "unit", "quarter", "support", "medium"}:
         raise ValueError
     if filters and (not workbook or card):
@@ -107,7 +112,21 @@ def query(db, args):
         if term:
             clauses.append("strpos(lower(data->>'name'),lower(%s))>0")
             params.append(term)
+        if annual and "label_contains" in args:
+            clauses.append("strpos(lower(data->>'published_label'),lower(%s))>0")
+            params.append(args["label_contains"])
         summary = {}
+        if annual:
+            stats.pop("control_rows", None)
+            if "year" in args and str(args["year"]) not in stats["rows_by_year"]:
+                return dict(status="year_not_published", catalog=key, source=source,
+                            adapter=adapter, scope=stats, interpretation=cyl.NOTE, results=[])
+            cur.execute("""SELECT data->>'year', data->>'medium', count(*),
+                                  sum((data->>'amount_eur')::numeric)
+                           FROM ads.published WHERE """ + " AND ".join(clauses) +
+                        " GROUP BY 1,2 ORDER BY 1,2", params)
+            summary["filter_totals"] = [dict(year=int(y), medium=m, rows=n, amount_eur=str(v))
+                                        for y, m, n, v in cur.fetchall()]
         if cat:
             cur.execute("""SELECT data->>'expense',count(*),sum((data->>'net_cents')::bigint)
                            FROM ads.published WHERE """ + " AND ".join(clauses) +
@@ -123,11 +142,14 @@ def query(db, args):
         row["reference"] = source["source"]["url"]
         if cat:
             row["reference"] = catalan.reference(row["id"])
+        elif annual:
+            row["reference"] += "#row=" + str(row["row"])
         elif not workbook:
             row["reference"] += "#page="+str(row["page"])
         out.append(row)
+    note = cyl.NOTE if annual else CAT_NOTE if cat else SHEET_NOTE if workbook else NOTE
     return dict(status="observed" if out else "no_rows_on_page", catalog=key, source=source,
-                adapter=adapter, scope=stats, interpretation=CAT_NOTE if cat else SHEET_NOTE if workbook else NOTE,
+                adapter=adapter, scope=stats, interpretation=note,
                 results=out, **summary,
                 next_offset=offset+10 if len(rows)>10 else None)
 
