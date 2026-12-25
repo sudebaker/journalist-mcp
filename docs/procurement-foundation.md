@@ -160,6 +160,42 @@ as indicated by their keys. Lot metadata comes from that lot, not whole-project
 budget or geography. No currency conversion. Broad scopes over 10,000 latest
 rows fail without partial metrics.
 
+#### Revisión de etiquetas fiscales en PLACSP
+
+El perfil y el expediente conservan el par publicado en
+`WinningParty/PartyIdentification/ID` (atributo `schemeName` y valor).
+La [Orden EHA/451/2008, arts. 2 y 3](https://www.boe.es/buscar/act.php?id=BOE-A-2008-3580)
+define el NIF y las formas jurídicas. No se ha acreditado una equivalencia
+universal de las etiquetas CIF y NIF en los paquetes de contratación.
+La dirección de ejecución tampoco acredita el país fiscal del adjudicatario.
+
+Para sociedades A y B con siete dígitos de serie distintos en conjunto de
+0000000 y control numérico válido, `procurement_supplier_profile` consulta
+también el mismo literal bajo la otra etiqueta en el mismo canal y ámbito.
+Es una pista documental. El control no demuestra asignación ni titularidad.
+Otros formatos, VAT, prefijos internacionales y nombres no activan la revisión.
+La búsqueda exacta de partes, sus cursores y los rankings siguen independientes.
+
+* `metric`, `analysis_status`, recuentos principales y población de la referencia
+  siguen el filtro estricto. Un adjudicatario con valores NIF y CIF contradictorios
+  se excluye del perfil. La misma observación con ambas etiquetas y valor idéntico
+  solo figura en el resultado estricto.
+* `scheme_review` identifica la etiqueta buscada y el valor. `candidates` cuenta
+  observaciones elegibles con ese único par y muestra hasta cinco referencias
+  dentro del límite pedido. Consultar `procurement_evidence` con canal, períodos,
+  source_id y version_sha256 y comprobar result_index. `strict_replay` consulta
+  la otra etiqueta de manera estricta y puede incluir observaciones compartidas.
+  No sumar consultas ni canales. La huella del resultado incluye la revisión.
+* `conflict` y `excluded` requieren revisión. `unavailable` indica fallo, límite
+  o cambio de manifiesto en la lectura auxiliar (800 ms por sentencia).
+  `none_eligible` solo describe la selección disponible. Sin paquetes no se
+  ejecuta la revisión. Comprobar siempre los períodos ausentes.
+* En el expediente, `needs_review` y `found_with_review` remiten a la fuente
+  parcial. Los candidatos no generan relaciones ni eventos de identidad exacta.
+  Un resultado vacío con paquetes pendientes es `inconclusive`.
+
+#### Herramientas analíticas
+
 * procurement_supplier_profile: exact identifier history, attributable net totals,
   and bounded version/lot/result references.
 * procurement_concentration: shares and HHI (0–10,000) only across eligible
