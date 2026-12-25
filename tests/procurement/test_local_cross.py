@@ -19,19 +19,49 @@ class LocalCross(unittest.TestCase):
         item["metadata"].update(version_sha256="hash", snapshot=5)
         def local(numbers, *args):
             self.assertEqual(set(numbers), {NIF, other})
-            return {n: dict(structured_content=dict(results=[item] if n == NIF else [], truncated=False,
+            data = {n: dict(structured_content=dict(results=[item] if n == NIF else [], truncated=False,
                 coverage="partial", days={"2024-06-10": {"state": "partial"}}, missing_days=29,
                 terms="fixture", endpoint="fixture")) for n in numbers}
+            start, size = args[-1]
+            return {n:data[n] for n in [NIF, other][start:start+size]}, {NIF:1}, ["fixture"]
         with patch("bdns.local.lookup_many", side_effect=local) as query, \
                 patch.object(discovery.a, "fetch", return_value=(pair()+pair(other), BASE["periods"], [])), \
                 patch.object(discovery, "call_tool", side_effect=AssertionError):
             data = discovery.discover(None, discovery.parse(BASE), time.monotonic()+15)
         query.assert_called_once()
         self.assertEqual(data["bdns_scope"]["missing_days"], 29)
+        self.assertEqual(data["bdns_scope"]["matched_companies"], 1)
+        self.assertEqual(data["bdns_scope"]["checked_companies"], 2)
+        self.assertEqual(data["candidates"][0]["identifier"], NIF)
         by_id = {x["identifier"]: x["bdns"] for x in data["candidates"]}
         self.assertEqual(by_id[other]["status"], "inconclusive")
         self.assertEqual(by_id[NIF]["status"], "explicit_fiscal_match")
         self.assertEqual(by_id[NIF]["grants"][0]["snapshot"], 5)
+
+    def test_page_after_match_and_cursor_snapshot(self):
+        other = "A12345674"
+        def run(**args):
+            params = discovery.parse(dict(BASE, limit=1, **args))
+            return discovery.discover(None, params, time.monotonic()+15)
+        with patch.object(discovery.a, "fetch", return_value=(pair()+pair(other), BASE["periods"], [])), \
+                patch("bdns.local.lookup_many") as lookup:
+            def data(number, snapshot):
+                return ({number:dict(structured_content=dict(results=[grant()] if number==NIF else [],
+                        truncated=False, coverage="partial", days={"2024-06-10":dict(snapshot=snapshot,
+                        state="partial")}, missing_days=29,terms="fixture",endpoint="fixture"))}, {NIF:1}, [])
+            lookup.return_value = data(NIF, 1)
+            first = run()
+            self.assertEqual(len(lookup.call_args.args[0]), 2)
+            self.assertEqual(first["candidates"][0]["identifier"], NIF)
+            self.assertEqual(first["bdns_scope"]["remaining_matches"], 0)
+            lookup.return_value = data(other, 1)
+            second = run(cursor=first["next_cursor"])
+            self.assertEqual(second["candidates"][0]["bdns"]["status"], "inconclusive")
+            lookup.return_value = data(other, 2)
+            with self.assertRaises(discovery.RecoverableQueryError):
+                run(cursor=first["next_cursor"])
+            lookup.side_effect = TimeoutError()
+            self.assertNotIn("matched_companies", run()["bdns_scope"])
 
     def test_dossier_states_and_isolation(self):
         args = dict(identifier=NIF, name="SOCIEDAD FICTICIA SL", periods=["2024-06"],

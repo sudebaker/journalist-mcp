@@ -102,3 +102,12 @@ class History(unittest.TestCase):
             d = local.lookup(NIF, str(other), str(other), 5, _item_to_evidence)["structured_content"]
             self.assertEqual(d["coverage"], "partial")
             self.assertEqual(d["results"][0]["metadata"]["impact_region_id"], 77)
+
+        with patch.object(h, "fetch", return_value=page([grant(i) for i in range(40,47)])):
+            h.update(conn, DAY, 1, True)
+        with patch.dict(os.environ, BDNS_READ_DSN=dsn):
+            data, counts, _ = local.lookup_many(["A12345674", NIF], str(DAY), str(DAY), 5,
+                                                _item_to_evidence, (0,1))
+            self.assertEqual(list(data), [NIF])
+            self.assertEqual(counts, {NIF:7})
+            self.assertTrue(data[NIF]["structured_content"]["truncated"])

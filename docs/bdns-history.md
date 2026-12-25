@@ -103,11 +103,20 @@ bdns_search mantiene su propio parámetro mode y el comportamiento anterior.
 
 El expediente aplica award_from y award_to a la fecha de concesión. Revisar
 reading_guide.cobertura para bdns_search y la referencia de cada evento. El
-descubrimiento aplica date_from y date_to y consulta los NIF de la página
-seleccionada en una sola transacción de lectura repetible. No filtra la página
-por coincidencias BDNS ni altera el orden PLACSP. El cursor vincula el modo
-de consulta. La captura puede cambiar entre páginas, comparar days_sha256 y
-los identificadores de captura antes de combinar resultados.
+descubrimiento aplica date_from y date_to. En local cruza hasta 10 000 NIF
+candidatos de PLACSP en una transacción de lectura repetible antes de paginar.
+candidate_count cuenta las candidatas seleccionadas. En bdns_scope consultar
+checked_companies, matched_companies y matched_grants. Son totales observados
+en las capturas visibles, incluidos días mixtos (mixed_scope_days). La región
+de impacto de la ayuda es independiente del NUTS de ejecución. Si falla el
+cruce o excede presupuesto se omiten los totales, sin inferir ceros.
+
+Primero se muestran las coincidencias, después el resto. Dentro de cada grupo
+se mantiene el orden por número de ayuntamientos y NIF. remaining_matches
+cuenta las coincidencias que quedan tras la página. next_cursor puede continuar
+hacia otras candidatas. Se muestran hasta cinco concesiones por empresa, sin
+recortar el recuento global. Reiniciar la selección si cambia la captura o
+la versión del cursor. Online solo se consulta la página solicitada.
 
 La cobertura incluye los primeros diez días con captura, el recuento por
 estado, los días ausentes y la huella de todos los días inspeccionados.
