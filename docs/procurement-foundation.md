@@ -637,3 +637,36 @@ from disk. Run during a quiet interval as the filesystem is outside the DB snaps
 python -m procurement.backfill placsp_aggregated 2025 --month 2 --mode refresh --archive-dir "$ARCHIVE"
 python -m procurement.backfill placsp_aggregated 2025 --month 2 --mode replay --archive-dir "$ARCHIVE"
 ```
+
+## Preserved annual PLACSP downloads
+
+For a trusted operator with a preserved official acquisition receipt only.
+Use the ordinary local import for any untrusted file. A checksum cannot establish
+origin by itself. Obtain the log digest independently from the controlled
+acquisition record, never from an untrusted uploader. Retain the original log
+and command output privately with the archive. This is an operator trust
+boundary, not a digital signature or a public upload interface.
+
+```sh
+PYTHONPATH=tools python -m procurement.annual placsp_profiles YYYY \
+  --original "$ZIP" --log "$LOG" --trusted-log-sha256 "$TRUSTED_DIGEST" \
+  --archive-dir "$ARCHIVE"
+```
+
+The bounded NDJSON log must contain a unique ordered started/received pair
+for the selected dataset. Both include dataset, event and timezone-aware time.
+The start includes the exact catalogue URL. Receipt fields are size, sha256
+and validation with outcome downloaded and a strong etag. The operator checks
+the staged bytes before any admission. No HTTP, migration, local batch update
+or new remote validation timestamp. Offline admission rejects a conflicting
+processed official annual hash. Retry with identical inputs after rollback.
+An unreferenced immutable ZIP can remain after parse failure.
+
+Only this explicit annual path allows 20 GiB total expansion, with 2 GiB
+compressed, 4096 DEFLATE Atom members, 64 MiB per member and 64:1 maximum
+expansion per member. No encrypted entries or streaming data descriptors.
+A bounded preflight independently counts inflated bytes and verifies CRC,
+then the existing safe Atom parser processes one member at a time. The two
+passes trade CPU for integrity without extracting XML to disk. Progress is
+uncommitted until the final batch result. Check coverage with period YYYY.
+Do not combine monthly and annual packages or conflate publication and award dates.
