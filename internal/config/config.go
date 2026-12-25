@@ -366,7 +366,7 @@ func Load(path string) (*Config, error) {
 	}
 	if !research {
 		cfg.Tools = slices.DeleteFunc(cfg.Tools, func(t ToolConfig) bool {
-			return t.Name == "procurement_company_dossier"
+			return t.Name == "procurement_company_dossier" || t.Name == "procurement_company_discovery"
 		})
 	}
 	return &cfg, nil

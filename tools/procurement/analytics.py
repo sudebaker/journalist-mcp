@@ -98,8 +98,12 @@ def filters(q):
         args.append(json.dumps({"results":[{"winners":[{"identifiers":[{"scheme":q["supplier_scheme"],"value":q["supplier_identifier"]}]}]}]}))
     return " AND ".join(sub) or "TRUE",args
 
-def fetch(conn,q,*,with_manifest=False,review=False):
+def fetch(conn,q,*,with_manifest=False,review=False,municipal=False):
     cond,args=filters(q)
+    if municipal:
+        # Keep the GIN lookup selective on execution geography. A whole-payload
+        # containment predicate for the national buyer class can dominate the plan.
+        cond += " AND (r.payload->'buyer'->'parent_names') ? 'Ayuntamientos'"
     # Scope exclusively to current parser, successful official archive occurrences.
     base="""SELECT r.source_id,r.content_sha256,r.source_updated_at,r.payload
         FROM procurement.record_version r WHERE r.dataset_id=%s AND r.parser_version=%s
@@ -117,7 +121,8 @@ def fetch(conn,q,*,with_manifest=False,review=False):
     with conn:
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            cur.execute("SET LOCAL statement_timeout = '800ms'" if review else "SET LOCAL statement_timeout = '12000ms'")
+            timeout_ms = 2500 if municipal else 800 if review else 12000
+            cur.execute("SET LOCAL statement_timeout = %s", (timeout_ms,))
             cur.execute("""SELECT DISTINCT period,source_url,archive_sha256,archive_size FROM procurement.batch
                 WHERE dataset_id=%s AND parser_version=%s AND period=ANY(%s) AND status='processed' AND acquisition_mode='official'
                 ORDER BY period,source_url,archive_sha256,archive_size""",params)

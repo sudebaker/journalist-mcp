@@ -95,3 +95,4 @@ toolsets:
       - borme_search
       - bdns_search
       - procurement_company_dossier
+      - procurement_company_discovery
