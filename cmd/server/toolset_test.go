@@ -25,7 +25,10 @@ func toolsetFixture(t *testing.T, withToolsets bool) (string, []string) {
 		"procurement_concentration", "procurement_split_detection",
 		"procurement_price_comparison", "procurement_anomalies",
 	}
-	names := append(append([]string{}, procurement...), "institutional_ads", "echo", "boe_search", "borme_search", "bdns_search", "procurement_company_dossier", "procurement_company_discovery")
+	names := append(append([]string{}, procurement...), "echo", "boe_search", "borme_search", "bdns_search", "procurement_company_dossier", "procurement_company_discovery")
+	if withToolsets {
+		names = append(names, "institutional_ads")
+	}
 	var yaml strings.Builder
 	yaml.WriteString("tools:\n")
 	for _, name := range names {
