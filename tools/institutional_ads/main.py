@@ -161,9 +161,17 @@ def query(db, args):
 def respond(request):
     try:
         import psycopg2
+        args = request["arguments"]
+        calendar = None
+        if isinstance(args, dict) and any(k.startswith("calendar_") for k in args):
+            from procurement import institutional
+            calendar = institutional.options(args, "ads")
+            args = {k: v for k, v in args.items() if k not in institutional.FIELDS}
         with closing(psycopg2.connect(os.environ["ADS_READ_DSN"], connect_timeout=2)) as db:
             db.set_session(readonly=True, isolation_level="REPEATABLE READ")
-            data = query(db, request["arguments"])
+            data = query(db, args)
+        if calendar:
+            institutional.attach(data, calendar)
         text = json.dumps(data, ensure_ascii=False)
         if len(text.encode()) > 96000:
             raise RuntimeError

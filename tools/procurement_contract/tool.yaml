@@ -1,11 +1,18 @@
 name: procurement_contract
-description: "Ejecución catalana archivada: dataset pscp_execution y source_id ID numérico de publicación como texto, sin periodos. Para modificaciones PLACSP usa include_execution. No calcular pagos ni sumar eventos. Para composición de UTE usa include_ute. No inferir miembros por el nombre, repartir importes ni sumar versiones. Recupera versiones y retiradas por identificador Atom exacto en su fuente; no infiere estado vigente. En PLACSP se requiere dataset y source_id Atom exacto. period o periods son opcionales; no enviar ambos."
+description: "Comparación electoral opcional con los cuatro campos calendar_*. PLACSP solo adjudicación. PSCP también publicación y fechas de ejecución. Sin causalidad ni valoración legal. Ejecución catalana archivada: dataset pscp_execution y source_id ID numérico de publicación como texto, sin periodos. Para modificaciones PLACSP usa include_execution. No calcular pagos ni sumar eventos. Para composición de UTE usa include_ute. No inferir miembros por el nombre, repartir importes ni sumar versiones. Recupera versiones y retiradas por identificador Atom exacto en su fuente; no infiere estado vigente. En PLACSP se requiere dataset y source_id Atom exacto. period o periods son opcionales; no enviar ambos."
 command: python3
 args: [main.py]
 timeout: 20s
 input_schema:
   type: object
   properties:
+    calendar_process:
+      type: string
+      enum: [BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002]
+      description: "En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
+    calendar_basis: {type: string, enum: [award, publication, modification, extension_decision, extension_start, extension_end, receipt, settlement], description: "Fecha administrativa exacta publicada. PLACSP solo adjudicación. PSCP también publicación y fechas de ejecución."}
+    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
+    calendar_days: {type: integer, minimum: 0, maximum: 366, description: "Ventana inclusiva en días antes y después del hito. Máximo 20 fechas de la muestra."}
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor, pscp_execution]

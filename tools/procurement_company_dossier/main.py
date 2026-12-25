@@ -8,7 +8,7 @@ import sys
 from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from procurement import company_research as company, bdns_scope, provinces, temporal
+from procurement import company_research as company, bdns_scope, provinces, temporal, institutional
 from procurement.borme_scope import route
 from procurement.query import CONTRACT_DATASETS, integer, string
 
@@ -23,7 +23,7 @@ RESULT_BYTES = 256000
 
 
 def arguments(raw):
-    if not isinstance(raw, dict) or REQUIRED - raw.keys() or raw.keys() - REQUIRED - OPTIONAL - WINDOW - temporal.FIELDS:
+    if not isinstance(raw, dict) or REQUIRED - raw.keys() or raw.keys() - REQUIRED - OPTIONAL - WINDOW - temporal.FIELDS - institutional.FIELDS:
         raise ValueError("use only the required and optional dossier fields")
     datasets = raw.get("datasets", list(CONTRACT_DATASETS))
     if (not isinstance(datasets, list) or not 1 <= len(datasets) <= 3
@@ -54,6 +54,7 @@ def arguments(raw):
     args.requested_scheme = raw.get("scheme")
     args.bdns_mode = bdns_scope.route(raw)
     args.temporal = temporal.options(raw)
+    args.calendar = institutional.options(raw, "dossier")
     args.borme_scope = route(raw, args.borme_from, args.borme_to)
     company.validate(args)
     if len(set(args.periods)) != len(args.periods):
@@ -244,6 +245,7 @@ def dossier(args):
         return data, None
 
     result = company.collect(args, bounded)
+    institutional.attach(result, getattr(args, "calendar", None))
     if args.temporal:
         comparison = temporal.compare(result, args.temporal)
         result["temporal_comparison"] = comparison
