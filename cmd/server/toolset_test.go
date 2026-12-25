@@ -26,6 +26,9 @@ func toolsetFixture(t *testing.T, withToolsets bool) (string, []string) {
 		"procurement_price_comparison", "procurement_anomalies",
 	}
 	names := append(append([]string{}, procurement...), "echo", "boe_search", "borme_search", "bdns_search", "procurement_company_dossier", "procurement_company_discovery")
+	if withToolsets {
+		names = append(names, "institutional_ads")
+	}
 	var yaml strings.Builder
 	yaml.WriteString("tools:\n")
 	for _, name := range names {
@@ -63,6 +66,7 @@ func TestToolsetControlsBuiltinRegistration(t *testing.T) {
 		want            []string
 	}{
 		{"procurement", "procurement", procurement},
+		{"ads", "advertising-research", []string{"institutional_ads"}},
 		{"procurement research", "procurement-research", append(append([]string{}, procurement...), "borme_search", "bdns_search", "procurement_company_dossier", "procurement_company_discovery")},
 		{"default implicit", "", []string{"echo"}},
 		{"default explicit", "default", []string{"echo"}},

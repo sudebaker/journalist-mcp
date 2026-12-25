@@ -1,0 +1,14 @@
+name: institutional_ads
+description: "Memorias oficiales de publicidad institucional. Busca por fragmento literal de campaña y consulta una ficha por card_id. Importes en céntimos EUR. Cobertura parcial. Coste publicado por soporte, sin acreditar pago, titularidad ni IVA."
+command: python3
+args: [main.py]
+timeout: 8s
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [catalog]
+  properties:
+    catalog: {type: string, description: "Clave del informe, por ejemplo euskadi-2024"}
+    campaign: {type: string, minLength: 1, maxLength: 120}
+    card_id: {type: string, pattern: '^[0-9]+:[0-9]+$', description: "Página y línea de Nombre. Devuelve las tablas conciliadas."}
+    offset: {type: integer, minimum: 0, maximum: 10000}

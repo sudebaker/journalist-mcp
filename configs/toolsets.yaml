@@ -96,3 +96,8 @@ toolsets:
       - bdns_search
       - procurement_company_dossier
       - procurement_company_discovery
+
+  advertising-research:
+    description: "Memorias públicas de publicidad institucional"
+    tools:
+      - institutional_ads

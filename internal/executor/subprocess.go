@@ -537,6 +537,13 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 		merged[k] = v
 	}
 
+	delete(merged, "ADS_WRITE_DSN")
+	if toolName != "institutional_ads" {
+		delete(merged, "ADS_READ_DSN")
+	} else {
+		delete(merged, "PROCUREMENT_READ_DATABASE_URL")
+		delete(merged, "PROCUREMENT_DATABASE_URL")
+	}
 	delete(merged, "BDNS_WRITE_DSN")
 	if toolName != "bdns_search" && toolName != "procurement_company_dossier" && toolName != "procurement_company_discovery" {
 		delete(merged, "BDNS_READ_DSN")

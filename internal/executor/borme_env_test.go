@@ -27,3 +27,15 @@ func TestBDNSCredentialScope(t *testing.T) {
 		}
 	}
 }
+
+func TestAdsCredentialScope(t *testing.T) {
+	t.Setenv("ADS_WRITE_DSN", "writer")
+	t.Setenv("ADS_READ_DSN", "reader")
+	t.Setenv("PROCUREMENT_READ_DATABASE_URL", "unrelated")
+	for _, name := range []string{"institutional_ads", "procurement_search", "echo"} {
+		env := buildEnvironment(nil, name)
+		if slices.Contains(env, "ADS_WRITE_DSN=writer") || slices.Contains(env, "ADS_READ_DSN=reader") != (name == "institutional_ads") || (name == "institutional_ads" && slices.Contains(env, "PROCUREMENT_READ_DATABASE_URL=unrelated")) {
+			t.Fatal("unexpected advertising credentials")
+		}
+	}
+}
