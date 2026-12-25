@@ -77,6 +77,13 @@ def source_summary(section):
         if not data.get("analysis_available") or count is None:
             return dict(summary, outcome="unavailable")
         shown = len(data["metric"]["observations"])
+        review = data.get("scheme_review")
+        if review and review["status"] != "none_eligible":
+            summary["scheme_review"] = {key: review[key] for key in (
+                "status", "searched_scheme", "identifier", "candidate_count", "warning")}
+            return dict(summary, shown=shown, outcome="found_with_review" if count else "needs_review")
+        if not count and data.get("missing_periods"):
+            return dict(summary, shown=shown, outcome="inconclusive")
     else:
         shown = count = len(data["results"])
         summary["limit_reached"] = section["result_limit_reached"]

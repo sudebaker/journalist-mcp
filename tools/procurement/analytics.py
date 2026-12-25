@@ -98,7 +98,7 @@ def filters(q):
         args.append(json.dumps({"results":[{"winners":[{"identifiers":[{"scheme":q["supplier_scheme"],"value":q["supplier_identifier"]}]}]}]}))
     return " AND ".join(sub) or "TRUE",args
 
-def fetch(conn,q,*,with_manifest=False):
+def fetch(conn,q,*,with_manifest=False,review=False):
     cond,args=filters(q)
     # Scope exclusively to current parser, successful official archive occurrences.
     base="""SELECT r.source_id,r.content_sha256,r.source_updated_at,r.payload
@@ -117,7 +117,7 @@ def fetch(conn,q,*,with_manifest=False):
     with conn:
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            cur.execute("SET LOCAL statement_timeout = '12000ms'")
+            cur.execute("SET LOCAL statement_timeout = '800ms'" if review else "SET LOCAL statement_timeout = '12000ms'")
             cur.execute("""SELECT DISTINCT period,source_url,archive_sha256,archive_size FROM procurement.batch
                 WHERE dataset_id=%s AND parser_version=%s AND period=ANY(%s) AND status='processed' AND acquisition_mode='official'
                 ORDER BY period,source_url,archive_sha256,archive_size""",params)
@@ -181,6 +181,9 @@ def observations(rows,q):
             if q.get("supplier_identifier"):
                 if not ident(winner,q["supplier_scheme"],q["supplier_identifier"]): continue
                 values={j.get("value") for j in winner.get("identifiers",[]) if j.get("scheme")==q["supplier_scheme"] and j.get("value")}
+                if q["supplier_scheme"] in ("NIF", "CIF"):
+                    values.update(j.get("value") for j in winner["identifiers"]
+                                  if j.get("scheme") in ("NIF", "CIF"))
                 if len(values)!=1:
                     omitted["unknown_or_ambiguous_supplier"]+=1; continue
                 key=(q["supplier_scheme"],q["supplier_identifier"])
@@ -334,10 +337,65 @@ def analysis_reference(tool, result, rows, awards, packages):
         "document_lookup":{"tool":"procurement_evidence","dataset":result["dataset"],
                            "required_from_sample":["source_id","version_sha256"]},
     }
+    if "scheme_review" in result:
+        reference["covers"].append("/scheme_review")
     if "next_step" in result:
         reference["covers"].append("/next_step")
     reference["reference_id"]="sha256:"+canonical_sha256(reference)
     return reference
+
+def corporate_number(value):
+    # Conservative subset: domestic SA/SL with numeric check digit. Never repair input.
+    if not re.fullmatch(r"[AB][0-9]{8}", value) or value[1:8] == "0000000":
+        return False
+    total = 0
+    for position, digit in enumerate(value[1:8]):
+        product = int(digit) * (2 if position % 2 == 0 else 1)
+        total += product // 10 + product % 10
+    return (-total) % 10 == int(value[-1])
+
+
+def scheme_review(conn, q, packages):
+    """Look up a second exact label, never expand the original population."""
+    other = {"CIF": "NIF", "NIF": "CIF"}.get(q["supplier_scheme"])
+    value = q["supplier_identifier"]
+    if not other or not corporate_number(value):
+        return None
+    alt = dict(q, supplier_scheme=other)
+    review = dict(status="unavailable", searched_scheme=other, identifier=value,
+                  candidate_count=None,
+                  warning="Revisión separada. No confirma identidad. No sumar a la métrica ni entre canales.")
+    try:
+        rows, _, manifest = fetch(conn, alt, with_manifest=True, review=True)
+    except Exception:
+        # Optional read failure (timeout, row cap, database error). Preserve strict evidence.
+        return review
+    if manifest != packages:
+        return review
+    awards, excluded, _ = observations(rows, alt)
+    records = {(sid, sha): rec for sid, sha, _, rec in rows}
+    candidates = []
+    conflicts = excluded.get("unknown_or_ambiguous_supplier", 0)
+    for award in awards:
+        rec = records[award["source_id"], award["version_sha256"]]
+        winner = rec["results"][award["result_index"] - 1]["winners"][0]
+        ids = {(item.get("scheme"), item.get("value")) for item in winner["identifiers"]}
+        if ids == {(other, value), (q["supplier_scheme"], value)}:
+            continue  # Already in the exact population.
+        if ids != {(other, value)}:
+            conflicts += 1
+            continue
+        candidates.append(award)
+    if not candidates and not conflicts and excluded and not awards:
+        return dict(review, status="excluded", exclusions=excluded)
+    candidates.sort(key=lambda a: (a["date"], a["source_id"]), reverse=True)
+    limit = min(q["limit"], 5)
+    return dict(review, status="candidates" if candidates else "conflict" if conflicts else "none_eligible",
+                conflicts=conflicts, candidate_count=len(candidates), truncated=len(candidates) > limit,
+                sample=[ref(a) for a in candidates[:limit]],
+                strict_replay={"tool": "procurement_supplier_profile",
+                               "arguments": {k: v for k, v in applied_filters(alt).items() if v is not None}})
+
 
 def run(conn,tool,q):
     rows,imported,packages=fetch(conn,q,with_manifest=True)
@@ -381,6 +439,17 @@ def run(conn,tool,q):
         "metric":metric}
     if not available:
         result["next_step"]={"tool":"procurement_coverage","arguments":{"dataset":q["dataset"],"periods":q["periods"]}}
+    if available and tool == "supplier_profile":
+        review = scheme_review(conn, q, packages)
+        if review and omitted.get("unknown_or_ambiguous_supplier"):
+            review["strict_conflicts"] = omitted["unknown_or_ambiguous_supplier"]
+            if review["status"] == "none_eligible":
+                review["status"] = "conflict"
+        if review:
+            result["scheme_review"] = review
+            if review["status"] != "none_eligible":
+                result["interpretation"] = ("Exact label only. Check scheme_review before drawing conclusions. "
+                                            + result["interpretation"])
     result["analysis_reference"]=analysis_reference(tool,result,rows,awards,packages)
     return result
 

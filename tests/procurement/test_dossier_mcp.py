@@ -101,7 +101,7 @@ class DossierBoundaryTests(unittest.TestCase):
         contracts, grants, acts = guide["cobertura"]
         self.assertEqual(contracts["publication_packages_imported"], ["2025-01"])
         self.assertEqual(contracts["publication_packages_missing"], ["2025-02"])
-        self.assertEqual((contracts["status"], contracts["outcome"]), ("partial", "not_found_in_scope"))
+        self.assertEqual((contracts["status"], contracts["outcome"]), ("partial", "inconclusive"))
         self.assertTrue(grants["limit_reached"])
         self.assertEqual(acts["outcome"], "not_queried")
         self.assertNotIn("shown", acts)

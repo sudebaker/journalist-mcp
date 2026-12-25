@@ -110,7 +110,7 @@ def collect(args, call=call_tool):
         if data.get("analysis_available") is not True:
             section["status"] = "unavailable"
             continue
-        if data.get("missing_periods"):
+        if data.get("missing_periods") or data.get("scheme_review", {}).get("status") not in (None, "none_eligible"):
             section["status"] = "partial"
         metric = data.get("metric") or {}
         section["sample_truncated"] = bool(metric.get("truncated"))
