@@ -1,21 +1,24 @@
-"""Operator-only official BORME-A archive. Network access only during backfill."""
+"""Operator-only official BORME-A archive. Network access only on explicit writes."""
 
 import argparse
 import hashlib
 import json
 import os
 import re
+import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import psycopg2
 import requests
 from borme_search.main import company_name_key, parse_province_xml
 from borme_search.section_a_index import check_document, check_province, read_bounded
+from procurement.corporate_events import registration
 from psycopg2 import sql
 from psycopg2.extras import Json, execute_values
 
@@ -192,11 +195,13 @@ class Archive:
         require(hashlib.sha256(raw).hexdigest() == sha, "hash_mismatch")
         return raw
 
-    def get(self, url):
+    def get(self, url, *, calendar_day=None):
         with self.db, self.db.cursor() as cur:
             cur.execute(
-                "SELECT sha FROM borme.files WHERE url=%s ORDER BY retrieved DESC LIMIT 1",
-                (url,),
+                """SELECT sha FROM borme.files WHERE url=%s
+                   AND ((retrieved AT TIME ZONE 'Europe/Madrid')::date > %s OR %s::date IS NULL)
+                   ORDER BY retrieved DESC LIMIT 1""",
+                (url, calendar_day, calendar_day),
             )
             row = cur.fetchone()
         if row and not self.refresh:
@@ -229,17 +234,33 @@ class Archive:
             with self.db, self.db.cursor() as cur:
                 cur.execute(
                     """SELECT status,manifest FROM borme.days
-                    WHERE province=%s AND day=%s AND parser=%s AND status!='failed'""",
+                    WHERE province=%s AND day=%s AND parser=%s""",
                     params,
                 )
                 cached = cur.fetchone()
+                if cached and cached[0] == "failed" and not self.refresh:
+                    # An interrupted official revision must not silently fall
+                    # back to a superseded file from the URL cache.
+                    cur.execute(
+                        """SELECT reason FROM borme.errors
+                           WHERE province=%s AND day=%s AND parser=%s
+                           ORDER BY occurred DESC LIMIT 1""",
+                        params,
+                    )
+                    last = cur.fetchone()
+                    if last and last[0].startswith("refresh:"):
+                        print(day, "refresh_day_required", file=sys.stderr)
+                        return "failed"
+                    cached = None
             if cached and not self.refresh:
                 status, manifest = cached
                 for sha in manifest.values():
                     self.verified(sha)
                 return status
             url = BOE + f"/diario_borme/index.php?m={day.month}&a={day.year}"
-            manifest[url], page = self.get(url)
+            # A snapshot taken before the close of this day cannot establish
+            # its publication status, even when the URL is unchanged.
+            manifest[url], page = self.get(url, calendar_day=day)
             status = "no_issue"
             if edition(page, day):
                 url = BOE + f"/datosabiertos/api/borme/sumario/{day:%Y%m%d}"
@@ -288,12 +309,14 @@ class Archive:
         ) as exc:
             status = "failed"
             reason = str(exc) if type(exc) is ValueError else type(exc).__name__
+            if self.refresh:
+                reason = "refresh:" + reason
             with self.db, self.db.cursor() as cur:
                 cur.execute(
                     "INSERT INTO borme.errors(province,day,parser,reason,manifest) VALUES(%s,%s,%s,%s,%s)",
                     params + (reason[:100], Json(manifest)),
                 )
-            print(day, reason[:100], flush=True)
+            print(day, reason[:100], flush=True, file=sys.stderr)
         with self.db, self.db.cursor() as cur:
             cur.execute(
                 """INSERT INTO borme.previous_days
@@ -333,7 +356,20 @@ def read_notice(db, cur, args):
         if item["numero_anuncio"] == args.number and item["name"] == title
     ]
     require(len(records) == 1, "notice_mismatch")
+    # Each BORME paragraph can have its own registration, possibly in a
+    # different year. Keep the raw acts and never infer an agreement date.
+    registrations = []
+    for index, act in enumerate(records[0]["acts"]):
+        raw = " ".join(act.split()).partition("Datos registrales.")[2]
+        entry = registration(raw, day.isoformat())
+        registrations.append(dict(
+            act_index=index,
+            sheet=entry["sheet"] if entry else None,
+            inscription_number=entry["entry"] if entry else None,
+            registration_date=entry["registration_date"] if entry else None,
+        ))
     return dict(
+        registrations=registrations,
         publication=day,
         province=province,
         cve=args.cve,
@@ -362,6 +398,7 @@ def lookup(db, args):
         result = {
             "source": "BOE",
             "section": "A",
+            "date_basis": "publication",
             "parser": VERSION,
             "province": args.province,
             "start": args.start,
@@ -374,6 +411,16 @@ def lookup(db, args):
             if states["pending"] or states["failed"]
             else "requested_days_accounted",
         }
+        if args.action in ("plan", "update"):
+            work = []
+            for offset in range(count):
+                day = args.start + timedelta(days=offset)
+                state = ledger.get(day, "pending")
+                if state in ("pending", "failed"):
+                    work.append(dict(day=day, state=state))
+            result.update(reusable_days=count - len(work),
+                          work_days=len(work), selected=work[:args.max_days],
+                          deferred=len(work[args.max_days:]))
         base = """ FROM borme.documents d JOIN borme.days l USING(parser,day,province)
                    WHERE d.parser=%s AND d.province=%s AND d.day BETWEEN %s AND %s
                    AND l.status='indexed' AND l.manifest->>d.xml=d.sha"""
@@ -428,11 +475,16 @@ def main():
     notice.add_argument("cve")
     notice.add_argument("number")
     notice.add_argument("sha")
-    for name in ("backfill", "coverage", "find"):
+    for name in ("backfill", "coverage", "find", "plan", "update"):
         action = commands.add_parser(name)
         action.add_argument("province")
         action.add_argument("start", type=date.fromisoformat)
         action.add_argument("end", type=date.fromisoformat)
+        if name in ("plan", "update"):
+            action.add_argument("--max-days", type=int, default=31,
+                                help="first 1-366 pending or failed publication dates (default 31)")
+        if name == "update":
+            action.add_argument("--offline", action="store_true")
         if name == "backfill":
             flags = action.add_mutually_exclusive_group()
             flags.add_argument("--offline", action="store_true")
@@ -440,7 +492,9 @@ def main():
         if name == "find":
             action.add_argument("name")
     args = parser.parse_args()
-    writer = args.action in ("migrate", "backfill")
+    writer = args.action in ("migrate", "backfill", "update")
+    if args.action in ("plan", "update") and not 1 <= args.max_days <= 366:
+        parser.error("--max-days must be 1-366")
     db = psycopg2.connect(
         os.environ["BORME_WRITE_DSN" if writer else "BORME_READ_DSN"],
         connect_timeout=5,
@@ -480,10 +534,32 @@ def main():
             return
         check_province(args.province)
         count = (args.end - args.start).days + 1
-        require(
-            1 <= count <= 366 and args.end < date.today(), "require 1-366 past days"
-        )
-    if writer:
+        today = datetime.now(ZoneInfo("Europe/Madrid")).date()
+        require(1 <= count <= 366 and args.end < today, "require 1-366 past days")
+        if not writer:
+            print(json.dumps(lookup(db, args), default=str, ensure_ascii=False))
+            return
+        if args.action == "update":
+            plan = lookup(db, args)
+    if args.action == "update":
+        folder = Path(os.environ["BORME_ARCHIVE"])
+        require(not args.offline or folder.is_dir(), "offline archive directory required")
+        archive = Archive(db, folder, args.offline)
+        processed = []
+        for item in plan["selected"]:
+            day = item["day"]
+            processed.append(dict(day=day, previous=item["state"],
+                                  status=archive.process(day, args.province)))
+        with db:
+            remaining = lookup(db, args)
+        print(json.dumps(dict(processed=processed, requests=archive.requests,
+                              parsed=archive.parsed, remaining=remaining), default=str))
+        if remaining["failed"]:
+            raise SystemExit(2)
+        if remaining["work_days"]:
+            raise SystemExit(3)
+        return
+    if args.action == "backfill":
         require(not args.refresh_day or count == 1, "refresh one day only")
         archive = Archive(
             db, Path(os.environ["BORME_ARCHIVE"]), args.offline, args.refresh_day
@@ -505,7 +581,6 @@ def main():
         if counts["failed"]:
             raise SystemExit(2)
         return
-    print(json.dumps(lookup(db, args), default=str, ensure_ascii=False))
 
 
 if __name__ == "__main__":
