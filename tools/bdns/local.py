@@ -10,10 +10,24 @@ def lookup(nif, start, end, limit, evidence):
     return lookup_many([nif], start, end, limit, evidence)[nif]
 
 
-def lookup_many(numbers, start, end, limit, evidence):
+def matching_counts(cur, numbers, first, last):
+    """Count before paging. Reject ambiguous identities instead of inflating totals."""
+    cur.execute("""SELECT nif, count(*), count(DISTINCT code),
+                          bool_and((item->>'beneficiario'=nif AND item->>'codConcesion'=code
+                                    AND item->>'fechaConcesion'=to_char(day,'YYYY-MM-DD')) IS TRUE),
+                          encode(sha256(convert_to(string_agg(digest, ',' ORDER BY code),'UTF8')),'hex')
+                   FROM bdns.public_grants WHERE nif=ANY(%s) AND day BETWEEN %s AND %s
+                   GROUP BY nif ORDER BY nif""", (numbers, first, last))
+    rows = cur.fetchall()
+    if any(n != distinct or not valid for _, n, distinct, valid, _ in rows):
+        raise RuntimeError("inconsistent grant index")
+    return {n: count for n, count, *_ in rows}, rows
+
+
+def lookup_many(numbers, start, end, limit, evidence, page=None):
     import psycopg2
     first, last = date.fromisoformat(start), date.fromisoformat(end)
-    if not (1 <= len(numbers) <= 5 and all(corporate_number(n) for n in numbers)
+    if not (1 <= len(numbers) <= (10000 if page else 5) and all(corporate_number(n) for n in numbers)
             and 0 <= (last-first).days < 366 and 1 <= limit <= 50
             and first.year >= today().year-4 and last <= today()):
         raise ValueError("invalid scope")
@@ -22,12 +36,20 @@ def lookup_many(numbers, start, end, limit, evidence):
         with conn, conn.cursor() as cur:
             cur.execute("SET LOCAL statement_timeout='1s'")
             cur.execute("""SELECT day,id,captured,state,manifest->>'scanned',manifest->>'total_reported',
-                            captured < now()-interval '7 days',manifest->'impact_region_id',manifest->'filter_pages_read'
+                            captured < now()-interval '7 days',manifest->'impact_region_id',manifest->'filter_pages_read',
+                            manifest->'mixed'
                             FROM bdns.latest WHERE day BETWEEN %s AND %s ORDER BY day""", (first, last))
             days = {d.isoformat(): dict(snapshot=s, captured=t.isoformat(), state="expired" if expired else state,
-                                         impact_region_id=region, filter_pages_read=read,
+                                         impact_region_id=region, filter_pages_read=read, mixed=bool(mixed),
                                          scanned=int(n) if n else None, reported=int(total) if total else None)
-                    for d, s, t, state, n, total, expired, region, read in cur.fetchall()}
+                    for d, s, t, state, n, total, expired, region, read, mixed in cur.fetchall()}
+            if page:
+                offset, size = page
+                if not 0 <= offset < len(numbers) or not 1 <= size <= 5:
+                    raise ValueError("invalid candidate page")
+                counts, versions = matching_counts(cur, numbers, first, last)
+                ordered = sorted(numbers, key=lambda n: n not in counts)
+                numbers = ordered[offset:offset+size]
             cur.execute("""SELECT x.nif,x.item,x.digest,x.page,s.manifest->'pages'->x.page,x.captured,x.id
                            FROM unnest(%s::text[]) AS requested(nif)
                            CROSS JOIN LATERAL (
@@ -41,7 +63,8 @@ def lookup_many(numbers, start, end, limit, evidence):
                 if row[0]["beneficiario"] != number:
                     raise RuntimeError("beneficiary mismatch")
                 rows[number].append(row)
-    return {n: render(n, start, end, limit, evidence, days, items) for n, items in rows.items()}
+    data = {n: render(n, start, end, limit, evidence, days, items) for n, items in rows.items()}
+    return (data, counts, versions) if page else data
 
 
 def render(nif, start, end, limit, evidence, days, rows):
@@ -60,7 +83,7 @@ def render(nif, start, end, limit, evidence, days, rows):
                               last_modified=provenance["modified"], snapshot=snapshot,
                               captured_at=captured.isoformat(), publication_date=None,
                               codigoInvente=item.get("codigoInvente"))
-        region = days.get(item["fechaConcesion"], {}).get("impact_region_id")
+        region = provenance.get("impact_region_id") or days.get(item["fechaConcesion"], {}).get("impact_region_id")
         if region is not None:
             ev["metadata"]["impact_region_id"] = region
             lines.append(f"Filtro de impacto BDNS {region}. No acredita domicilio ni sede del órgano.")

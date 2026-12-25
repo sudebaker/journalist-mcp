@@ -115,7 +115,7 @@ def check_grants(number, scope, data, error=None):
                      grantor=meta.get("nivel3"), record_lookup_url=meta["record_lookup_url"])
         if scope.get("bdns_mode") == "local":
             grant.update({key: meta.get(key) for key in ("snapshot", "captured_at", "version_sha256",
-                         "page_sha256", "numeroConvocatoria", "fechaAlta", "currency", "bdns_id", "last_modified")})
+                         "page_sha256", "numeroConvocatoria", "fechaAlta", "currency", "bdns_id", "last_modified", "impact_region_id")})
         if matches.setdefault(code, grant) != grant:
             disputed.add(code)
     for code in disputed:
@@ -165,22 +165,28 @@ def discover(conn, request, deadline):
                        exclusions=add_channel(groups, rows, q, scope["buyer_postal_province"]))
     ranked = sorted((n for n in groups if len(groups[n]) >= scope["min_authorities"]),
                     key=lambda n: (-len(groups[n]), n))
-    fingerprint = a.canonical_sha256([scope, coverage, [(n, groups[n]) for n in ranked]])
     start = 0
     if cursor:
-        if not re.fullmatch(fingerprint + r":[1-9][0-9]{0,5}", cursor):
-            raise RecoverableQueryError("selection or archives changed, restart without cursor")
+        if not re.fullmatch(r"[a-f0-9]{64}:[1-9][0-9]{0,5}", cursor):
+            raise RecoverableQueryError("invalid cursor")
         start = int(cursor.split(":")[1])
         if start >= len(ranked):
             raise RecoverableQueryError("cursor outside selection")
     page = []
     selected = ranked[start:start + limit]
     local = scope["bdns_mode"] == "local"
+    key = [scope, coverage, [(n, groups[n]) for n in ranked]]
     if local:
-        grant_scope, local_data = bdns_scope.batch(selected, scope["date_from"], scope["date_to"],
-                                                   GRANT_LIMIT, deadline)
+        grant_scope, local_data = bdns_scope.batch(ranked, scope["date_from"], scope["date_to"],
+                                                   GRANT_LIMIT, deadline, page=(start, limit))
+        if "matched_companies" in grant_scope:
+            selected = list(local_data)
+        key.append([grant_scope.get(k) for k in ("coverage", "days_sha256", "matches_sha256")])
     else:
         grant_scope = dict(mode="online", coverage="unknown")
+    fingerprint = a.canonical_sha256(key)
+    if cursor and cursor.split(":")[0] != fingerprint:
+        raise RecoverableQueryError("selection or archives changed, restart without cursor")
     for number in selected:
         buyers = groups[number]
         evidence = sample(buyers)
@@ -201,9 +207,12 @@ def discover(conn, request, deadline):
                          bdns=check))
     end = start + len(page)
     available = any(c.get("imported") for c in coverage)
-    return dict(scope=scope, bdns_scope=grant_scope, coverage=coverage, coverage_status="unknown",
+    return dict(scope=scope, candidate_count=len(ranked), bdns_scope=grant_scope, coverage=coverage, coverage_status="unknown",
                 outcome="sample" if page else "inconclusive" if available else "unavailable",
                 candidates=page, next_cursor=f"{fingerprint}:{end}" if end < len(ranked) else None,
-                interpretation="Solo explicit_fiscal_match acredita coincidencia por NIF en concesiones nacionales. "
+                interpretation="En local, matched_companies y matched_grants son totales observados antes de paginar. "
+                "Primero las coincidencias. remaining_matches cuenta las pendientes tras esta página. "
+                "Sin esos totales el cruce global no está disponible. Online solo se cruza la página. "
+                "Los totales abarcan el índice consultado, incluidos días con muestras mixtas. El impacto no acredita domicilio. "
                 "Muestra de SA y SL, una evidencia por ayuntamiento y canal. Las fuentes pueden solaparse. "
                 "No sumar. Sede postal y ejecución son filtros independientes. Sin censo, prueba de pago ni indicio de irregularidad.")
