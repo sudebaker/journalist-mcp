@@ -1,6 +1,6 @@
 # Expediente empresarial por MCP
 
-El servidor anuncia `procurement_company_dossier` cuando se selecciona explícitamente `procurement-research` y su lista de herramientas lo incluye. El perfil actualizado tiene 13 herramientas. El perfil sin red `procurement` conserva sus diez herramientas. La configuración independiente sin lista de perfiles excluye el expediente. El cliente debe descubrir y permitir el nombre. Este cambio de servidor no habilita la herramienta en el chat de Aristeo.
+El servidor anuncia `procurement_company_dossier` cuando se selecciona explícitamente `procurement-research` y su lista de herramientas lo incluye. El perfil tiene 14 herramientas. Con advertising-research se añade institutional_ads y el catálogo combinado tiene 15. Véanse los [procedimientos opcionales](research-prompts.md). El perfil sin red `procurement` conserva sus diez herramientas. La configuración independiente sin lista de perfiles excluye el expediente. El cliente debe descubrir y permitir el nombre. Este cambio de servidor no habilita la herramienta en el chat de Aristeo.
 
 ## Consulta de ejemplo con identidad ficticia
 
