@@ -11,7 +11,7 @@ JSON contract over stdin/stdout.
 
 - **Streamable HTTP transport** (only supported MCP transport) (`POST /mcp`, 2025 spec) plus health, metrics,
   upload, and OpenAPI endpoints.
-- **42 OSINT tools** discovered from `tools/*/tool.yaml` manifests — no code
+- **55 tool manifests** discovered from `tools/*/tool.yaml` manifests — no code
   changes to add or remove capabilities.
 - **Per-client rate limiting** with secure `X-Forwarded-For` handling
   (honored only from configured trusted proxies).
@@ -21,6 +21,13 @@ JSON contract over stdin/stdout.
 - **Reproducible builds**: Go modules locked via `go.sum`, Python deps pinned in
   `deployments/requirements.txt`, Docker images pinned to verified tags.
 - **Backup script** for consistent PostgreSQL dumps and data-volume archives.
+
+## Guided investigations
+
+[Five optional Spanish MCP prompts](docs/research-prompts.md) cover minor
+contracts, bidder competition, corporate cross-checks, advertising and
+contract execution. The prompts use the existing tools. Client discovery,
+chat permissions and prompt selection are separate checks.
 
 ## Architecture
 
@@ -36,7 +43,7 @@ JSON contract over stdin/stdout.
                                  └────────┬────────┘
                               JSON stdin/stdout │  per-tool Python subprocess
                                  ┌────────────▼─────────────┐
-                                 │ tools/<name>/main.py      │  (42 tools)
+                                 │ tools/<name>/main.py      │  (55 manifests)
                                  └───────────────────────────┘
         external network                          internal network
       crawl4ai · searxng                    postgres · rustfs · memgraph
@@ -293,7 +300,7 @@ cmd/server/        Go entrypoint (build metadata via ldflags)
 internal/config/   Config load, validation, secret denylist
 internal/transport/ Streamable HTTP MCP server, CORS, rate limit, auth
 internal/executor/ Tool subprocess execution + env/args validation
-tools/<name>/      Python tool + tool.yaml manifest (42 tools)
+tools/<name>/      Python tool + tool.yaml manifest (55 manifests)
 configs/           YAML configs (base / EN / local override)
 deployments/       Dockerfile, docker-compose, .env.example, SearXNG settings
 scripts/           backup.sh
