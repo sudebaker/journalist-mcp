@@ -153,3 +153,79 @@ controles superados, por etiqueta exacta de soporte dentro de un mismo libro,
 unidad, trimestre y medio. Se conservan filas idénticas en posiciones distintas.
 La conciliación comprueba sumas, sin garantizar cobertura de toda la actividad
 municipal ni exactitud de cada asignación individual.
+
+## Generalitat de Catalunya · ejecución 2024 y 2025
+
+Fuente de los datos y de los campos, [Generalitat de Catalunya, 8d5a-6vsk](https://analisi.transparenciacatalunya.cat/d/8d5a-6vsk).
+Consultar el [diccionario oficial](https://analisi.transparenciacatalunya.cat/api/views/8d5a-6vsk.json)
+y las [condiciones de reutilización](https://web.gencat.cat/ca/avis-legal).
+Extracción y cálculos propios. Citar la Generalitat, el conjunto, la fecha de
+actualización del origen (modified cuando esté disponible) y la de captura.
+La publicación de estas transformaciones no supone aval institucional.
+
+Con el operador privado anterior y el mismo esquema PostgreSQL, ejecutar
+
+```sh
+export PYTHONPATH=tools
+python -m institutional_ads.ingest import --archive "$ARCHIVE" --catalog catalunya-2024
+python -m institutional_ads.ingest import --archive "$ARCHIVE" --catalog catalunya-2025
+```
+
+Cada adquisición pide un ejercicio de ejecución ordenado por ID Socrata.
+Máximo 32 MiB y 40.000 filas, con una fila adicional de detección de exceso.
+El original .rows.json y su manifiesto .json se guardan por SHA-256. El
+adaptador socrata-net-v1 verifica año, ID único, campos e importes firmados.
+Antes de publicar una extracción nueva se consultan en origen el recuento y
+la suma por tipo de gasto. control_url y control_rows conservan esa referencia.
+Una discrepancia, un límite o un fallo de control bloquean la nueva publicación.
+Las dos consultas no son una transacción en origen. El control agregado no
+certifica individualmente las inserciones ni detecta cambios compensados.
+
+Una repetición de la versión publicada usa el archivo verificado sin red.
+Para actualizar usar --refresh. Si cambia la huella se conserva otra versión.
+Con una base vacía, aun disponiendo del JSON, hace falta conectividad para
+validar los agregados. El lector MCP no descarga datos ni requiere permisos nuevos.
+
+### Consulta autenticada con institutional_ads
+
+```json
+{"catalog":"catalunya-2025","campaign_exact":"CALOR ESTIU","awardee":"CARAT","support":"SER","expense":"media"}
+```
+
+campaign_exact exige el nombre publicado y campaign busca un fragmento.
+Elegir solo uno. unit identifica el órgano promotor, awardee el adjudicatario,
+medium el tipo de medio y support el soporte. Salvo campaign, los filtros son
+literales y exactos. El nombre puede repetirse en varias unidades. Comprobar
+la unidad antes de atribuir un total a un órgano. expense distingue media
+y creative. La creatividad carece de soporte en estas capturas.
+
+filter_totals devuelve el recuento y net_cents de todo el filtro por tipo de
+gasto antes de paginar. scope describe el ejercicio, incluso al consultar
+una sola fila. No acumular totales entre páginas. Para seguir usar next_offset
+como offset y verificar que se conserva la huella. Para recuperar una fila
+enviar solo catalog y su id como card_id. La referencia de origen usa :id,
+que puede cambiar al sustituirse el conjunto. Conservar también SHA-256 y
+posición row desde 1. No deduplicar por importe ni por nombres.
+
+El neto excluye comisión de agencia e IVA. Se conservan vat_raw y
+agency_commission_raw tal como se publican, sin interpretar escalas ni
+calcular un bruto. El dato de IVA aparece como 0.0021. No acredita pago
+al soporte, propiedad, identidad fiscal ni función de agencia por sí solo.
+Se mantienen los signos originales. Evitar HHI o cuotas sobre series
+negativas y comparaciones con importes municipales de distinta base.
+
+### Control de la captura revisada
+
+| Ejercicio | Filas medios | Neto medios EUR | Filas creatividad | Neto creatividad EUR | Filas negativas |
+|---|---:|---:|---:|---:|---:|
+| 2024 | 9.601 | 48.485.358,37 | 163 | 3.295.417,38 | 0 |
+| 2025 | 30.644 | 52.600.787,41 | 180 | 4.190.586,31 | 2.539 |
+
+En los cuatro grupos coincidieron el recuento y la suma con el cálculo del
+portal. Los datos se limitan a lo publicado para esos ejercicios. En la
+consulta de ejemplo se observaron 120 filas por 44.341,99 EUR netos en
+2025 y una por 3.744,50 EUR en 2024. Las filas con distinto ID conservan
+importes idénticos cuando así lo indica la fuente.
+
+- 2024 SHA-256 `1ed988327d02a8a2af5882389cbfcc7c9c2ac96f1795f2caad4b1d0cc26098f7`
+- 2025 SHA-256 `3f13fb39402cd666199cdf787f47c61bab05cf1993dcc6bee7da60cc25f0cca0`

@@ -6,8 +6,10 @@ import re
 import sys
 
 if __package__:
+    from . import catalan
     from .archive import CATALOG
 else:
+    import catalan
     from archive import CATALOG
 
 NOTE = ("Extracción parcial. Importes en céntimos EUR. Inversión declarada y costes de desglose "
@@ -24,20 +26,54 @@ SHEET_NOTE = ("Inversión ejecutada publicada en EUR, con y sin IVA por separado
               "Redondeo a microeuros antes del céntimo. Cobertura limitada a las filas del libro.")
 
 
+CAT_NOTE = ("Generalitat de Catalunya. Año de ejecución. Neto en céntimos EUR sin IVA ni "
+            "comisión de agencia. Porcentajes originales sin interpretar. Adjudicatario y soporte "
+            "son campos distintos. No acredita pago, titularidad ni identidad fiscal. Se conservan "
+            "negativos e importes repetidos con ID distinto. filter_totals cubre todas las páginas "
+            "del filtro, por tipo de gasto. scope corresponde al ejercicio publicado completo "
+            "de esta captura. No sumar páginas, ejercicios ni categorías.")
+
+
+def catalan_filters(args, card):
+    allowed = {"unit", "awardee", "medium", "support", "expense", "campaign_exact"}
+    extra = set(args) - {"catalog", "campaign", "card_id", "offset"}
+    if extra - allowed or (card and extra):
+        raise ValueError
+    fields = {k: args[k] for k in extra}
+    if "campaign_exact" in fields:
+        if "campaign" in args:
+            raise ValueError
+        fields["name"] = fields.pop("campaign_exact")
+    for v in fields.values():
+        catalan.label(v)
+    if fields.get("expense", "media") not in ("media", "creative"):
+        raise ValueError
+    if fields.get("expense") == "creative" and extra & {"medium", "support"}:
+        raise ValueError
+    return fields
+
+
 def query(db, args):
-    if not isinstance(args, dict) or set(args)-{"catalog", "campaign", "card_id", "offset", "kind", "unit", "quarter", "support", "medium"}:
+    if not isinstance(args, dict):
         raise ValueError
     key = args.get("catalog")
     card = args.get("card_id")
     term = args.get("campaign", "")
     offset = args.get("offset", 0)
-    if (not isinstance(key, str) or key not in CATALOG or type(offset) is not int or not 0 <= offset <= 30000
-            or not isinstance(term, str) or len(term)>120 or ("campaign" in args and not term.strip())
-            or ("card_id" in args and (not isinstance(card, str) or not re.fullmatch(r"\d{1,3}:\d{1,5}", card)
+    if not isinstance(key, str) or key not in CATALOG:
+        raise ValueError
+    cat = CATALOG[key].get("format") == "json"
+    pattern = catalan.ROW_ID if cat else r"\d{1,3}:\d{1,5}"
+    if (type(offset) is not int or not 0 <= offset <= 40000
+            or not isinstance(term, str) or len(term) > (500 if cat else 120) or ("campaign" in args and not term.strip())
+            or ("card_id" in args and (not isinstance(card, str) or not re.fullmatch(pattern, card)
                                        or term or offset))):
         raise ValueError
     workbook = CATALOG[key].get("format") == "xlsx"
-    filters = set(args) & {"kind", "unit", "quarter", "support", "medium"}
+    fields = catalan_filters(args, card) if cat else {}
+    filters = set() if cat else set(args) - {"catalog", "campaign", "card_id", "offset"}
+    if filters - {"kind", "unit", "quarter", "support", "medium"}:
+        raise ValueError
     if filters and (not workbook or card):
         raise ValueError
     quarter = args.get("quarter")
@@ -62,12 +98,21 @@ def query(db, args):
         if card:
             clauses.append("data->>'id'=%s")
             params.append(card)
+        elif fields:
+            clauses.append("data @> %s::jsonb")
+            params.append(json.dumps(fields))
         elif workbook:
             clauses.append("data @> %s::jsonb")
             params.append(json.dumps(dict(kind=kind, **{k:args[k] for k in filters-{"kind"}})))
         if term:
             clauses.append("strpos(lower(data->>'name'),lower(%s))>0")
             params.append(term)
+        summary = {}
+        if cat:
+            cur.execute("""SELECT data->>'expense',count(*),sum((data->>'net_cents')::bigint)
+                           FROM ads.published WHERE """ + " AND ".join(clauses) +
+                        " GROUP BY 1 ORDER BY 1", params)
+            summary["filter_totals"] = {k: dict(rows=n, net_cents=int(v)) for k, n, v in cur.fetchall()}
         cur.execute("SELECT data FROM ads.published WHERE " + " AND ".join(clauses) +
                     " ORDER BY ordinal LIMIT 11 OFFSET %s", (*params, offset))
         rows = [r[0] for r in cur.fetchall()]
@@ -76,11 +121,14 @@ def query(db, args):
         if not card:
             row.pop("tables", None)
         row["reference"] = source["source"]["url"]
-        if not workbook:
+        if cat:
+            row["reference"] = catalan.reference(row["id"])
+        elif not workbook:
             row["reference"] += "#page="+str(row["page"])
         out.append(row)
     return dict(status="observed" if out else "no_rows_on_page", catalog=key, source=source,
-                adapter=adapter, scope=stats, interpretation=SHEET_NOTE if workbook else NOTE, results=out,
+                adapter=adapter, scope=stats, interpretation=CAT_NOTE if cat else SHEET_NOTE if workbook else NOTE,
+                results=out, **summary,
                 next_offset=offset+10 if len(rows)>10 else None)
 
 

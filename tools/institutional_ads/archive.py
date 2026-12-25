@@ -6,8 +6,23 @@ import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import time
+from urllib.parse import urlencode
+
+CAT_API = "https://analisi.transparenciacatalunya.cat/resource/8d5a-6vsk.json"
+CAT_LIMIT = 40000
+
+
+def catalan_source(year):
+    params = {"$select": "*,:id as row_id", "$where": f"per_ode_d_execuci='{year}'",
+              "$order": ":id", "$limit": CAT_LIMIT + 1}
+    return dict(authority="Generalitat de Catalunya", year=year, layout="socrata-net-v1",
+                format="json", license="https://web.gencat.cat/ca/avis-legal",
+                catalog_url="https://analisi.transparenciacatalunya.cat/d/8d5a-6vsk",
+                url=CAT_API + "?" + urlencode(params))
+
 
 CATALOG = {
+    **{f"catalunya-{year}": catalan_source(year) for year in (2024, 2025)},
     "euskadi-2024": dict(authority="Gobierno Vasco", year=2024, layout="campaign-card-v1",
                          url="https://www.euskadi.eus/contenidos/noticia/xiileg_planes_departamentales/es_def/2024-MEMORIA-TOTAL-PUBLI-GV-2024.pdf"),
     "madrid-national-2024": dict(authority="Ayuntamiento de Madrid", year=2024,
@@ -26,8 +41,13 @@ def acquire(root, key, refresh=False):
     import requests
     source = CATALOG[key]
     suffix = "."+source.get("format", "pdf")
-    mime, signature = ("application/pdf", b"%PDF-") if suffix == ".pdf" else (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b"PK\x03\x04")
+    mime, signature = {
+        ".pdf": ("application/pdf", b"%PDF-"),
+        ".xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b"PK\x03\x04"),
+        ".json": ("application/json", b"["),
+    }[suffix]
+    if suffix == ".json":
+        suffix = ".rows.json"  # keep the digest.json manifest separate
     folder = Path(root) / key
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     latest = folder / "latest.json"
