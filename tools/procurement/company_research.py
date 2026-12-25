@@ -117,7 +117,7 @@ def collect(args, call=call_tool):
         for ref in metric.get("observations", []):
             evidence_args = {"dataset": dataset, "periods": args.periods,
                              "source_id": ref["source_id"], "version_sha256": ref["version_sha256"]}
-            timeline.append({"date": ref["award_date"], "type": "contract_award",
+            timeline.append({"date": ref.get("award_date"), "type": "contract_award",
                              "dataset": dataset, "identity_match": "exact_published_identifier",
                              "net_eur": ref["net_eur"], "reference": ref,
                              "evidence_replay": {"tool": "procurement_evidence", "arguments": evidence_args}})

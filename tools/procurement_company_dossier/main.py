@@ -7,7 +7,7 @@ import sys
 from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from procurement import company_research as company
+from procurement import company_research as company, temporal
 from procurement.borme_scope import route
 from procurement.query import CONTRACT_DATASETS, integer, string
 
@@ -21,7 +21,7 @@ RESULT_BYTES = 256000
 
 
 def arguments(raw):
-    if not isinstance(raw, dict) or REQUIRED - raw.keys() or raw.keys() - REQUIRED - OPTIONAL - WINDOW:
+    if not isinstance(raw, dict) or REQUIRED - raw.keys() or raw.keys() - REQUIRED - OPTIONAL - WINDOW - temporal.FIELDS:
         raise ValueError("use only the required and optional dossier fields")
     datasets = raw.get("datasets", list(CONTRACT_DATASETS))
     if (not isinstance(datasets, list) or not 1 <= len(datasets) <= 3
@@ -42,6 +42,7 @@ def arguments(raw):
         raise ValueError("limit debe ser un entero de 1 a 5. Omítelo para usar 3 y conserva los demás filtros.") from None
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
                               execution_nuts=nuts, limit=limit)
+    args.temporal = temporal.options(raw)
     args.borme_scope = route(raw, args.borme_from, args.borme_to)
     company.validate(args)
     if len(set(args.periods)) != len(args.periods):
@@ -150,6 +151,15 @@ def dossier(args):
         return data, None
 
     result = company.collect(args, bounded)
+    if args.temporal:
+        comparison = temporal.compare(result, args.temporal)
+        result["temporal_comparison"] = comparison
+        if comparison["status"] == "partial":
+            result["status"] = "partial"
+        if len(encode(result).encode()) > RESULT_BYTES:
+            result["temporal_comparison"] = dict(status="partial", reason="result_budget_exceeded",
+                                                 truncated=True, pairs=[])
+            result["status"] = "partial"
     # Keep the original evidence if long grant URLs leave no room for the guide.
     guided = {"reading_guide": reading_guide(args, result), **result}
     if len(encode(guided).encode()) <= RESULT_BYTES:
