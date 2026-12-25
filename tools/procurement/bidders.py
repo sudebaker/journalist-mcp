@@ -24,13 +24,16 @@ def valid(nif):
 def check(event):
     if (event["parser_version"] != PARSER_VERSION or type(event["complete"]) is not bool
             or not isinstance(event["bidders"], list) or not 1 <= len(event["bidders"]) <= 32
-            or not re.fullmatch("[a-f0-9]{64}", event["description_sha256"])
+            or ("pdf" not in event and not re.fullmatch("[a-f0-9]{64}", event["description_sha256"]))
             or not re.fullmatch("[a-f0-9]{64}", event["version_sha256"])
             or type(event["result_index"]) is not int or type(event["ordinal"]) is not int
             or any(not isinstance(event[k], str) for k in
                    ("folder_id", "member", "source_id", "dataset", "period", "archive_sha256"))
             or not isinstance(event["lot_id"], (str, type(None)))):
         raise ValueError("invalid review")
+    if "pdf" in event:
+        from .bidder_pdf import check_pdf
+        check_pdf(event)
     seen = set()
     for b in event["bidders"]:
         if (not valid(b["nif"]) or b["nif"] in seen or b["state"] not in STATES
@@ -39,7 +42,7 @@ def check(event):
         seen.add(b["nif"])
 
 
-def compile_review(entry, spec, anchor):
+def checked_record(entry, spec):
     record = parse_entry(entry)
     idx = spec["result_index"]
     if (type(idx) is not int or not 1 <= idx <= len(record["results"])
@@ -48,6 +51,12 @@ def compile_review(entry, spec, anchor):
             or ute.lot(record["results"][idx-1]) != spec["lot_id"]
             or (spec["lot_id"] is None and (record["lots"] or len(record["results"]) != 1))):
         raise ValueError("wrong source, version or lot")
+    return record
+
+
+def compile_review(entry, spec, anchor):
+    record = checked_record(entry, spec)
+    idx = spec["result_index"]
     result = nodes(entry, "ext:ContractFolderStatus/cac:TenderResult")[idx-1]
     descriptions = nodes(result, "cbc:Description")
     if len(descriptions) != 1 or len(descriptions[0]) or not descriptions[0].text:
@@ -127,6 +136,12 @@ def competition(rows, awards, packages, q):
         sid, sha, idx = a["source_id"], a["version_sha256"], a["result_index"]
         record = records[sid, sha]
         matches = reviews[sid, sha, idx, a["lot_id"], record.get("folder_id")]
+        if len(matches) > 1 and any("pdf" in e for e in matches):
+            # Identical rosters for one result count once. Preserve all references.
+            def signature(e):
+                return e["complete"], sorted((b["nif"], b["state"]) for b in e["bidders"])
+            if all(signature(e) == signature(matches[0]) for e in matches):
+                matches = [dict(matches[0], corroborating_reviews=matches[1:])]
         if len(matches) != 1:
             excluded["conflicting_reviews" if matches else "no_matching_list"] += 1
             continue
@@ -145,9 +160,14 @@ def competition(rows, awards, packages, q):
         else:
             sample.append(dict(ref(a), review=event, winner=winner, received_tenders=a["received_tenders"]))
     sample.sort(key=lambda x: (x["award_date"], x["source_id"], x["result_index"]))
+    note = NOTE
+    if any("pdf" in e for e in events):
+        note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
+                 "Citar URL, SHA-256 y páginas de la lista y de cada decisión. "
+                 "La admisión inicial no acredita la admisión final.")
     return dict(review_status=status, coverage="selected_lists_only" if sample else "unknown",
                 eligible_before_review=len(awards) if packages else None, exclusions=dict(excluded),
-                sample=sample, metric=metrics(sample, q["limit"]) if sample else None, note=NOTE)
+                sample=sample, metric=metrics(sample, q["limit"]) if sample else None, note=note)
 
 
 if __name__ == "__main__":
