@@ -538,9 +538,15 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 	}
 
 	delete(merged, "ADS_WRITE_DSN")
-	if toolName != "institutional_ads" {
+	// Explicit operator opt-in, in addition to both named toolsets.
+	sets := "," + os.Getenv("MCP_TOOLSET") + ","
+	cross := toolName == "procurement_company_dossier" && merged["ADS_REVIEW_FILE"] != "" &&
+		strings.Contains(sets, ",advertising-research,") && strings.Contains(sets, ",procurement-research,")
+	if toolName != "institutional_ads" && !cross {
+		delete(merged, "ADS_REVIEW_FILE")
 		delete(merged, "ADS_READ_DSN")
-	} else {
+	}
+	if toolName == "institutional_ads" {
 		delete(merged, "PROCUREMENT_READ_DATABASE_URL")
 		delete(merged, "PROCUREMENT_DATABASE_URL")
 	}

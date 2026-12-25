@@ -6,10 +6,10 @@ import re
 import sys
 
 if __package__:
-    from . import catalan, cyl
+    from . import catalan, cyl, identity
     from .archive import CATALOG
 else:
-    import catalan, cyl
+    import catalan, cyl, identity
     from archive import CATALOG
 
 NOTE = ("Extracción parcial. Importes en céntimos EUR. Inversión declarada y costes de desglose "
@@ -96,7 +96,7 @@ def query(db, args):
         cur.execute("""SELECT source,stats,adapter FROM ads.published WHERE catalog=%s LIMIT 1""", (key,))
         report = cur.fetchone()
         if not report:
-            return dict(status="unavailable", catalog=key)
+            return dict(status="unavailable", catalog=key, capabilities=identity.capabilities(CATALOG[key]["layout"]))
         source, stats, adapter = report
         clauses = ["catalog=%s"]
         params = [key]
@@ -120,7 +120,8 @@ def query(db, args):
             stats.pop("control_rows", None)
             if "year" in args and str(args["year"]) not in stats["rows_by_year"]:
                 return dict(status="year_not_published", catalog=key, source=source,
-                            adapter=adapter, scope=stats, interpretation=cyl.NOTE, results=[])
+                            adapter=adapter, scope=stats, capabilities=identity.capabilities(adapter),
+                            interpretation=cyl.NOTE, results=[])
             cur.execute("""SELECT data->>'year', data->>'medium', count(*),
                                   sum((data->>'amount_eur')::numeric)
                            FROM ads.published WHERE """ + " AND ".join(clauses) +
@@ -135,6 +136,7 @@ def query(db, args):
         cur.execute("SELECT data FROM ads.published WHERE " + " AND ".join(clauses) +
                     " ORDER BY ordinal LIMIT 11 OFFSET %s", (*params, offset))
         rows = [r[0] for r in cur.fetchall()]
+    entries, review_status = identity.reviews()
     out = []
     for row in rows[:10]:
         if not card:
@@ -146,10 +148,12 @@ def query(db, args):
             row["reference"] += "#row=" + str(row["row"])
         elif not workbook:
             row["reference"] += "#page="+str(row["page"])
+        row["corporate_review"] = identity.resolve(key, source, row, entries)
         out.append(row)
     note = cyl.NOTE if annual else CAT_NOTE if cat else SHEET_NOTE if workbook else NOTE
     return dict(status="observed" if out else "no_rows_on_page", catalog=key, source=source,
-                adapter=adapter, scope=stats, interpretation=note,
+                adapter=adapter, scope=stats, interpretation=note, capabilities=identity.capabilities(adapter),
+                review_status=review_status, identity_note=identity.NOTE,
                 results=out, **summary,
                 next_offset=offset+10 if len(rows)>10 else None)
 

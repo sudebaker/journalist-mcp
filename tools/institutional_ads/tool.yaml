@@ -1,5 +1,5 @@
 name: institutional_ads
-description: "Publicidad institucional. Catálogos euskadi-2024 (PDF), madrid-national-2024 y madrid-national-2025 (XLSX nacional). En Madrid consulta una vista por vez, sin vincular campañas y soportes. En catalunya-2024 y catalunya-2025 combina campaña, adjudicatario, tipo de medio y soporte. Neto sin IVA ni comisión, cita ID y año. En castilla-y-leon usa year, unit, medium (Tipo) y published_label (Medio), sin campaña ni NIF. Sin acreditar pagos ni titularidad."
+description: "Publicidad institucional. Catálogos euskadi-2024 (PDF), madrid-national-2024 y madrid-national-2025 (XLSX nacional). En Madrid consulta una vista por vez, sin vincular campañas y soportes. En catalunya-2024 y catalunya-2025 combina campaña, adjudicatario, tipo de medio y soporte. Neto sin IVA ni comisión, cita ID y año. En castilla-y-leon usa year, unit, medium (Tipo) y published_label (Medio), sin campaña ni NIF. Solo corporate_review.links con status documented permite consultar procurement_company_dossier con legal_name, nif y ads_catalog, ads_card_id, ads_sha256 de evidence. Sin acreditar pagos ni titularidad."
 command: python3
 args: [main.py]
 timeout: 8s
