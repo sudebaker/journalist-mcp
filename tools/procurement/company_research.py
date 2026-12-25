@@ -122,8 +122,11 @@ def collect(args, call=call_tool):
                              "net_eur": ref["net_eur"], "reference": ref,
                              "evidence_replay": {"tool": "procurement_evidence", "arguments": evidence_args}})
 
-    bdns = query_source("bdns_search", {"target": args.identifier, "target_type": args.scheme.lower(),
-                                       "date_from": args.award_from, "date_to": args.award_to, "count": args.limit})
+    grant_args = {"target": args.identifier, "target_type": args.scheme.lower(),
+                                       "date_from": args.award_from, "date_to": args.award_to, "count": args.limit}
+    if getattr(args, "bdns_mode", "online") == "local":
+        grant_args["mode"] = "local"
+    bdns = query_source("bdns_search", grant_args)
     scope = getattr(args, "borme_scope", {})
     if scope:
         params = dict(scope, target=args.name, target_type="name", count=args.limit)
@@ -148,6 +151,14 @@ def collect(args, call=call_tool):
             continue
         section["result_limit_reached"] = len(results) >= args.limit
         section["coverage_status"] = "unknown"
+        if kind == "grant" and data.get("mode") == "local":
+            status = data["coverage"]
+            section["coverage_status"] = status
+            section["result_limit_reached"] = data["truncated"]
+            section["outcome"] = ("found" if results else "no_match_in_sample" if status == "pages_read"
+                                  else "inconclusive" if status == "partial" else status)
+            if status != "pages_read" or data["truncated"]:
+                section["status"] = status if status in ("not_queried", "unavailable") else "partial"
         if kind == "corporate_publication" and data.get("mode") == "archive":
             section["coverage_status"] = data["coverage"]
             section["result_limit_reached"] = data.get("truncated", False)
@@ -170,6 +181,8 @@ def collect(args, call=call_tool):
                 if ids and ids != {args.identifier}:
                     reference["beneficiary_id_conflict"] = True
                     section["status"] = "partial"
+                if data.get("mode") == "local":
+                    reference.update({k: metadata[k] for k in ("snapshot", "captured_at", "version_sha256", "page_sha256")})
                 reference.update(bdns_id=metadata.get("bdns_id"),
                                  codConcesion=metadata.get("codConcesion"),
                                  record_lookup_url=metadata.get("record_lookup_url"),
