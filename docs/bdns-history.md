@@ -115,3 +115,26 @@ En descubrimiento figura en bdns_scope. Los días caducados y fallidos no
 acreditan ausencia. Sin días consultados se devuelve not_queried. Con una
 muestra parcial vacía se devuelve inconclusive. Una coincidencia fiscal exacta
 puede coexistir con cobertura parcial. Nunca sumar ayudas y adjudicaciones.
+
+### Muestra diaria por región de impacto
+
+Consultar el [catálogo de regiones](https://www.infosubvenciones.es/bdnstrans/api/regiones?vpd=GE)
+y comprobar el ID numérico antes de ejecutar. El parámetro regiones de la
+[API](https://www.infosubvenciones.es/bdnstrans/estaticos/doc/snpsap-api.json)
+selecciona impacto. No acredita domicilio del beneficiario, sede del órgano
+ni coincidencia con el lugar de ejecución de un contrato. La respuesta no
+certifica individualmente la ubicación. El operador confía en el ID indicado,
+no valida que siga vigente en el catálogo.
+
+    python -m bdns.history sync --day YYYY-MM-DD --impact-region ID --pages 3
+
+Un solo ámbito por día. La opción es incompatible con una captura previa
+de otro ámbito para ese día, incluso con --refresh. Mantener el mismo ID al
+actualizar. No alternar con versiones antiguas del operador que desconocen el
+filtro. No combinar muestras como un censo. El estado general permanece
+partial incluso al leer todas las páginas del filtro. En manifest y days,
+impact_region_id identifica la selección y filter_pages_read indica si se
+recorrió el total anunciado en ese filtro en el momento de captura. Revisar
+también caducidad y fallos. Las capturas anteriores carecen de estos campos.
+Los lectores anteriores muestran cobertura parcial sin explicar el filtro.
+Los límites de páginas y vigencia, retiradas y purga siguen siendo los mismos.

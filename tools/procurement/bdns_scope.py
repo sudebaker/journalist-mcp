@@ -35,6 +35,8 @@ def batch(numbers, start, end, limit, deadline):
         sample = data[numbers[0]]["structured_content"]
         days = sample["days"]
         scope.update(coverage=sample["coverage"], missing_days=sample["missing_days"],
+                     impact_region_ids=sorted({d["impact_region_id"] for d in days.values()
+                                               if d.get("impact_region_id")}),
                      day_states=dict(Counter(v["state"] for v in days.values())),
                      days=dict(list(days.items())[:10]), days_truncated=len(days) > 10,
                      days_sha256=canonical_sha256(days), terms=sample["terms"], endpoint=sample["endpoint"])

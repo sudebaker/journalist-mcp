@@ -22,11 +22,12 @@ def lookup_many(numbers, start, end, limit, evidence):
         with conn, conn.cursor() as cur:
             cur.execute("SET LOCAL statement_timeout='1s'")
             cur.execute("""SELECT day,id,captured,state,manifest->>'scanned',manifest->>'total_reported',
-                            captured < now()-interval '7 days'
+                            captured < now()-interval '7 days',manifest->'impact_region_id',manifest->'filter_pages_read'
                             FROM bdns.latest WHERE day BETWEEN %s AND %s ORDER BY day""", (first, last))
             days = {d.isoformat(): dict(snapshot=s, captured=t.isoformat(), state="expired" if expired else state,
+                                         impact_region_id=region, filter_pages_read=read,
                                          scanned=int(n) if n else None, reported=int(total) if total else None)
-                    for d, s, t, state, n, total, expired in cur.fetchall()}
+                    for d, s, t, state, n, total, expired, region, read in cur.fetchall()}
             cur.execute("""SELECT x.nif,x.item,x.digest,x.page,s.manifest->'pages'->x.page,x.captured,x.id
                            FROM unnest(%s::text[]) AS requested(nif)
                            CROSS JOIN LATERAL (
@@ -59,6 +60,10 @@ def render(nif, start, end, limit, evidence, days, rows):
                               last_modified=provenance["modified"], snapshot=snapshot,
                               captured_at=captured.isoformat(), publication_date=None,
                               codigoInvente=item.get("codigoInvente"))
+        region = days.get(item["fechaConcesion"], {}).get("impact_region_id")
+        if region is not None:
+            ev["metadata"]["impact_region_id"] = region
+            lines.append(f"Filtro de impacto BDNS {region}. No acredita domicilio ni sede del órgano.")
         results.append(ev)
         organ = " / ".join(str(item[k]) for k in ("nivel1", "nivel2", "nivel3") if item.get(k))
         lines.extend([f"{item['codConcesion']} · {item['fechaConcesion']} · {nif} · {item['importe']} EUR",
@@ -68,6 +73,9 @@ def render(nif, start, end, limit, evidence, days, rows):
     missing = (last-first).days+1-len(days)
     status = ("not_queried" if not days else "unavailable" if not states & {"partial", "pages_read"}
               else "partial" if missing or states != {"pages_read"} else "pages_read")
+    regions = sorted({v["impact_region_id"] for v in days.values() if v.get("impact_region_id")})
+    if regions:
+        lines.append(f"Días con filtro de región de impacto BDNS {regions}. Totales del filtro, no nacionales.")
     lines.append(f"Cobertura {status}. Días sin captura {missing}. No es un censo. "
                  "La falta de coincidencias no acredita ausencia de ayudas.")
     for day, v in list(days.items())[:10]:

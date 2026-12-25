@@ -49,10 +49,12 @@ def project(row, day):
     return item
 
 
-def fetch(day, page):
+def fetch(day, page, region=None):
     import requests
     stamp = day.strftime("%d/%m/%Y")
     params = dict(fechaDesde=stamp, fechaHasta=stamp, page=page, pageSize=SIZE)
+    if region is not None:
+        params["regiones"] = region
     start = time.monotonic()
     with requests.get(URL, params=params, timeout=(4, 40), stream=True, allow_redirects=False) as r:
         if r.status_code != 200 or "application/json" not in r.headers.get("Content-Type", ""):
@@ -65,16 +67,18 @@ def fetch(day, page):
         return bytes(raw), r.headers.get("Last-Modified")
 
 
-def collect(day, pages):
+def collect(day, pages, region=None):
     if not 1 <= pages <= 3:
         raise ValueError("page budget")
     meta = dict(version=VERSION, source=URL, terms=LEGAL, page_size=SIZE, pages=[])
+    if region is not None:
+        meta["impact_region_id"] = region
     seen, records = set(), {}
     state = "partial"
     for page in range(pages):
         if page:
             time.sleep(1)
-        raw, modified = fetch(day, page)
+        raw, modified = fetch(day, page, region)
         data = json.loads(raw, parse_float=Decimal)
         rows = data["content"]
         total = meta.setdefault("total_reported", data["totalElements"])
@@ -98,9 +102,11 @@ def collect(day, pages):
                 digest = fingerprint(json.dumps(item, sort_keys=True).encode())
                 records[code] = (digest, item, page)
         if len(seen) == total:
-            state = "pages_read"
+            # Existing consumers interpret pages_read as unfiltered daily scope.
+            if region is None:
+                state = "pages_read"
             break
-    meta.update(scanned=len(seen), retained=len(records))
+    meta.update(filter_pages_read=len(seen) == total, scanned=len(seen), retained=len(records))
     return state, meta, records
 
 
@@ -118,23 +124,27 @@ def suppress(cur, code):
     discard_orphans(cur)
 
 
-def update(conn, day, pages, refresh=False):
+def update(conn, day, pages, refresh=False, region=None):
+    if region is not None and (type(region) is not int or not 1 <= region <= 2147483647):
+        raise ValueError("invalid impact region")
     if not date(today().year-4, 1, 1) <= day <= today():
         raise ValueError("outside publication window")
     with conn, conn.cursor() as cur:
         cur.execute("SELECT pg_try_advisory_xact_lock(hashtext('bdns.history'))")
         if not cur.fetchone()[0]:
             raise ValueError("busy")
-        cur.execute("""SELECT state,manifest FROM bdns.latest
-                       WHERE day=%s AND captured >= now()-interval '7 days'""", (day,))
+        cur.execute("""SELECT state,manifest,captured >= now()-interval '7 days'
+                       FROM bdns.latest WHERE day=%s""", (day,))
         previous = cur.fetchone()
-        if previous and not refresh and previous[0] != "failed" and (
-                previous[0] == "pages_read" or len(previous[1]["pages"]) >= pages):
+        if previous and previous[1].get("impact_region_id") != region:
+            raise ValueError("different scope already indexed for day")
+        if previous and previous[2] and not refresh and previous[0] != "failed" and (
+                previous[0] == "pages_read" or previous[1].get("filter_pages_read") or len(previous[1]["pages"]) >= pages):
             return dict(state=previous[0], reused=True, transferred=0)
         try:
-            state, meta, grants = collect(day, pages)
+            state, meta, grants = collect(day, pages, region)
         except Exception as exc:
-            state, meta, grants = "failed", {"error": type(exc).__name__}, {}
+            state, meta, grants = "failed", {"error": type(exc).__name__, "impact_region_id": region}, {}
         if grants:
             keys = {fingerprint(c.encode()): c for c in grants}
             cur.execute("SELECT code_hash FROM bdns.suppression WHERE code_hash=ANY(%s)", (list(keys),))
@@ -158,7 +168,8 @@ def update(conn, day, pages, refresh=False):
                 cur.execute("INSERT INTO bdns.observation VALUES (%s,%s,%s,%s,%s)",
                             (snapshot, code, digest, item["beneficiario"], page))
             discard_orphans(cur)
-        return dict(state=state, snapshot=snapshot, captured=captured.isoformat(),
+        return dict(state=state, impact_region_id=region, reported=meta.get("total_reported"),
+                    filter_pages_read=meta.get("filter_pages_read"), snapshot=snapshot, captured=captured.isoformat(),
                     scanned=meta.get("scanned"), retained=meta.get("retained"),
                     transferred=sum(p["bytes"] for p in meta.get("pages", [])) if state != "failed" else None,
                     error=meta.get("error"))
@@ -170,12 +181,13 @@ def main():
     p.add_argument("--code", help="official grant code for withdraw")
     p.add_argument("--day", type=date.fromisoformat)
     p.add_argument("--pages", type=int, choices=(1, 2, 3), default=1)
+    p.add_argument("--impact-region", type=int, help="ID from /regiones (impact, not domicile)")
     p.add_argument("--refresh", action="store_true")
     args = p.parse_args()
     import psycopg2
     with closing(psycopg2.connect(os.environ["BDNS_WRITE_DSN"], connect_timeout=5)) as conn:
         if args.action == "sync":
-            result = update(conn, args.day, args.pages, args.refresh)
+            result = update(conn, args.day, args.pages, args.refresh, args.impact_region)
             print(json.dumps(result))
             return int(result["state"] == "failed")
         with conn, conn.cursor() as cur:
