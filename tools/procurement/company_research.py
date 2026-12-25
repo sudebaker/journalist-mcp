@@ -162,11 +162,14 @@ def collect(args, call=call_tool):
             if kind == "grant":
                 # A call title can replace a missing beneficiary in BDNS.
                 title = record.get("title")
-                explicit_id = (metadata.get("title_source") == "beneficiario"
-                               and isinstance(title, str)
-                               and re.search(r"(?<![A-Z0-9])" + re.escape(args.identifier)
-                                             + r"(?![A-Z0-9])", title.upper()))
-                identity = "explicit_fiscal_id_in_record" if explicit_id else "fiscal_id_query_only"
+                ids = set()
+                if metadata.get("title_source") == "beneficiario" and isinstance(title, str):
+                    ids = set(re.findall(r"(?<![A-Z0-9])[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J](?![A-Z0-9])",
+                                         title.upper()))
+                identity = "explicit_fiscal_id_in_record" if ids == {args.identifier} else "fiscal_id_query_only"
+                if ids and ids != {args.identifier}:
+                    reference["beneficiary_id_conflict"] = True
+                    section["status"] = "partial"
                 reference.update(bdns_id=metadata.get("bdns_id"),
                                  codConcesion=metadata.get("codConcesion"),
                                  record_lookup_url=metadata.get("record_lookup_url"),
