@@ -39,3 +39,19 @@ func TestAdsCredentialScope(t *testing.T) {
 		}
 	}
 }
+
+func TestExplicitAdvertisingReview(t *testing.T) {
+	t.Setenv("ADS_REVIEW_FILE", "/private/review")
+	t.Setenv("ADS_READ_DSN", "reader")
+	t.Setenv("ADS_WRITE_DSN", "writer")
+	for _, sets := range []string{"procurement-research", "procurement-research,advertising-research"} {
+		t.Setenv("MCP_TOOLSET", sets)
+		for _, name := range []string{"institutional_ads", "procurement_company_dossier", "bdns_search", "borme_search", "echo"} {
+			env := buildEnvironment(nil, name)
+			ok := name == "institutional_ads" || (name == "procurement_company_dossier" && sets != "procurement-research")
+			if slices.Contains(env, "ADS_READ_DSN=reader") != ok || slices.Contains(env, "ADS_REVIEW_FILE=/private/review") != ok || slices.Contains(env, "ADS_WRITE_DSN=writer") {
+				t.Fatal("review scope", sets, name)
+			}
+		}
+	}
+}

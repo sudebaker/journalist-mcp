@@ -295,3 +295,99 @@ los dos últimos ejercicios. En 2024 suman 840.423,83 EUR y en 2025 suman
 888.863,1116 EUR. La fila 4.745 de Cultura, Turismo y Deporte de 2025 publica
 55.070,6816 EUR y representa el 6,65 % de 827.990,2162 EUR de esa consejería
 en Prensa. Se mantienen los cuatro decimales originales cuando constan.
+
+## Del anuncio al expediente de una sociedad
+
+El cliente sigue usando institutional_ads. Cada adaptador identifica su
+granularidad, periodo, dimensiones y base del importe en capabilities.
+Los resultados originales conservan sus referencias y sus filtros propios.
+
+| Fuente | Unidad de revisión | Qué permite documentar |
+|---|---|---|
+| Gobierno Vasco | Ficha con periodo literal | Solo consulta. Fechas ambiguas y tablas anidadas requieren revisión aparte |
+| Madrid | Soporte trimestral | Operador o editor durante el trimestre. Nunca se enlaza con la hoja de campañas |
+| Generalitat | Fila anual | Contratista en awardee y operador o editor en support se revisan independientemente |
+| Castilla y León | Consejería, etiqueta, tipo y año | Operador o editor de una etiqueta, o agencia si el tipo publicado es Agencia |
+
+La referencia común es catálogo, versión de adaptador, SHA-256 del original,
+ID de fila, campo y etiqueta literal. No hay diccionario global de marcas.
+Una fila revisada no habilita el resto de filas del mismo contrato o año.
+La comprobación temporal exige todo el año o trimestre de la fila. El año
+de la memoria vasca no sustituye a las fechas de su ficha.
+
+### Revisión privada del operador
+
+La vinculación requiere una revisión documental humana previa. Comprobar en
+la publicación oficial la razón social y su NIF, el objeto, órgano, lote,
+rol y vigencia. Registrar solo la relación demostrada. Para vincular un
+soporte hace falta prueba específica del operador o editor, aunque conste
+quién contrató la publicidad. Si falta esa prueba, dejar el campo sin revisar.
+Un cambio de operador dentro del periodo impide atribuir la fila completa.
+El servidor valida estructura, dominio oficial permitido, NIF español de SA/SL
+y alcance. No visita la URL ni certifica automáticamente el contenido de la cita.
+La confianza procede del operador que revisa la fuente y controla el fichero.
+
+Ejemplo ficticio de estructura, sin valor probatorio. Reemplazar todos los datos
+por los de la revisión independiente, fuera de Git. Cada campo de la revisión
+puede aparecer en la respuesta MCP. No incluir secretos ni datos personales.
+
+```json
+[{
+  "catalog":"catalunya-2025", "adapter":"socrata-net-v1",
+  "sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "card_id":"row-fixture", "field":"awardee", "label":"Ficticia",
+  "role":"contractor", "nif":"B12345674", "legal_name":"FICTICIA SL",
+  "valid_from":"2025-01-01", "valid_to":"2025-12-31", "reviewed_on":"2025-12-31",
+  "url":"https://www.boe.es/ejemplo-ficticio", "locator":"Anexo ficticio, lote 1",
+  "scope":"Ejemplo de organismo, campaña, producto y soporte"
+}]
+```
+
+Los roles permitidos son contractor para awardee, operator o publisher para
+support, y esos dos últimos o agency para published_label según el tipo.
+La lista de dominios está en institutional_ads/identity.py. Las referencias
+múltiples activas para un mismo campo se dejan en revisión. No combinar
+periodos parciales. Al cambiar el documento, el adaptador o el ID hay que
+volver a contrastar la evidencia. Retirar entradas revocadas y sustituir el
+fichero atómicamente. Se relee en cada consulta. Mantener el histórico de
+revisiones en el archivo privado del operador.
+
+Para activar, usar MCP_TOOLSET=procurement-research,advertising-research,
+ADS_READ_DSN del lector de ads.published y ADS_REVIEW_FILE con ruta absoluta
+al JSON privado, montado en solo lectura, de titularidad del usuario del
+servicio o root, sin escritura de grupo o terceros. Máximo 500 entradas y
+512 KiB. Sin el fichero se mantiene la consulta ordinaria y no se habilita
+el lector de publicidad en el expediente. El ejecutor filtra las credenciales
+de escritura. No hay cambios de esquema ni nuevas herramientas. Para desactivar
+el cruce retirar ADS_REVIEW_FILE de la configuración del proceso.
+
+### Consulta
+
+En institutional_ads revisar review_status y corporate_review.links por campo.
+Solo documented permite seguir el vínculo. unknown indica falta de prueba.
+needs_review cubre ambigüedad, rol incompatible o cobertura temporal insuficiente.
+outside_period no acredita vigencia en el periodo consultado. Si el archivo
+no está configurado o no se puede leer, no interpretar el resultado como ausencia.
+
+Para una fila documentada pasar a procurement_company_dossier los valores de
+evidence. Usar nif en identifier, legal_name en name y catalog, card_id y sha256
+en ads_catalog, ads_card_id y ads_sha256. Conservar el esquema fiscal publicado
+en contratación y elegir explícitamente paquetes y fechas de análisis. Ejemplo
+sintético para un operador con la fuente BDNS local habilitada
+
+```json
+{"identifier":"B12345674","name":"FICTICIA SL","periods":["2025-01"],
+ "award_from":"2025-01-01","award_to":"2025-12-31","bdns_mode":"local",
+ "ads_catalog":"catalunya-2025","ads_card_id":"row-fixture",
+ "ads_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+```
+
+El expediente vuelve a consultar una sola fila publicada dentro del presupuesto
+total de 23 segundos, con un máximo de 3 segundos para publicidad. Exige el
+mismo original, NIF y razón social literal y que la ventana contenga el periodo
+completo de la fila. Los paquetes de contratación se seleccionan aparte. El
+bloque advertising no entra en la cronología de adjudicaciones y concesiones.
+Cuando linked es falso no se atribuye importe. El expediente sigue disponible
+como parcial ante conflicto, cambio de captura, falta de cobertura o error.
+El nombre en BORME sigue siendo candidato. No sumar flujos, inferir cobros,
+titularidad, relaciones personales o irregularidades.

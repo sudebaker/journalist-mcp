@@ -11,7 +11,7 @@ from . import analytics, corporate_events, documented_relations
 from .query import CONTRACT_DATASETS
 
 TOOLS_DIR = Path(__file__).resolve().parents[1]
-TIMEOUTS = {"procurement_supplier_profile": 30, "bdns_search": 120, "borme_search": 300}
+TIMEOUTS = {"institutional_ads": 3, "procurement_supplier_profile": 30, "bdns_search": 120, "borme_search": 300}
 COMPANY_ID = re.compile(r"[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]")
 NOTE = ("Published observations, not a census or evidence of wrongdoing. "
         "Contract totals are per dataset and must not be added across datasets or to grants. "

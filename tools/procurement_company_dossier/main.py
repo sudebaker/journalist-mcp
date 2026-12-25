@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from time import monotonic
@@ -13,7 +14,8 @@ from procurement.query import CONTRACT_DATASETS, integer, string
 
 REQUIRED = {"name", "identifier", "periods", "award_from", "award_to"}
 WINDOW = {"borme_from", "borme_to"}
-OPTIONAL = {"bdns_mode", "scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
+ADS = {"ads_catalog", "ads_card_id", "ads_sha256"}
+OPTIONAL = ADS | {"bdns_mode", "scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
 SOURCE_SECONDS = {"procurement_supplier_profile": 3, "bdns_search": 5, "borme_search": 9}
 TOTAL_SECONDS = 23
 SOURCE_BYTES = 24000
@@ -42,6 +44,13 @@ def arguments(raw):
         raise ValueError("limit debe ser un entero de 1 a 5. Omítelo para usar 3 y conserva los demás filtros.") from None
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
                               execution_nuts=nuts, limit=limit)
+    args.ads = None
+    if ADS & raw.keys():
+        if (not ADS <= raw.keys() or not company.analytics.corporate_number(args.identifier)
+                or not re.fullmatch("[0-9a-f]{64}", string(raw, "ads_sha256", True, 64))):
+            raise ValueError("Publicidad requiere los tres campos ads y NIF de SA/SL válido")
+        args.ads = dict(catalog=string(raw, "ads_catalog", True, 60),
+                        card_id=string(raw, "ads_card_id", True, 85), sha256=raw["ads_sha256"])
     args.requested_scheme = raw.get("scheme")
     args.bdns_mode = bdns_scope.route(raw)
     args.temporal = temporal.options(raw)
@@ -152,6 +161,50 @@ def reading_guide(args, result):
     }
 
 
+def advertising(args, deadline):
+    ref = args.ads
+    out = dict(request=ref, status="unavailable", linked=False,
+               note="Solo la fila y el rol documentados. No sumar publicidad, contratos y concesiones. "
+                    "No acredita pago, propiedad, vigencia actual ni irregularidad. BORME sigue siendo nominal.")
+    keys = ("ADS_READ_DSN", "ADS_REVIEW_FILE")
+    if not all(os.getenv(key) for key in keys):
+        return dict(out, status="not_configured")
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        return dict(out, status="deadline_exceeded")
+    env = {k: os.environ[k] for k in keys}
+    env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
+    data, error = company.call_tool("institutional_ads", {k: ref[k] for k in ("catalog", "card_id")},
+                                    timeout=min(3, remaining), env=env)
+    if error or not data:
+        return dict(out, error_code=error)
+    if data.get("status") == "unavailable":
+        return out
+    if data.get("source", {}).get("sha256") != ref["sha256"]:
+        return dict(out, status="snapshot_changed")
+    if len(data.get("results", [])) != 1:
+        return dict(out, status="row_not_found")
+    row = data["results"][0]
+    review = row.get("corporate_review", {})
+    out.update(reference=row.get("reference"), review_status=data.get("review_status"),
+               interpretation=data.get("interpretation"), adapter=data.get("adapter"))
+    if data.get("review_status") != "loaded" or row.get("id") != ref["card_id"]:
+        return out
+    out["field_status"] = {link["field"]: link["status"] for link in review.get("links", [])}
+    matches = [link["evidence"] for link in review.get("links", [])
+               if link["status"] == "documented" and link["evidence"]["nif"] == args.identifier]
+    if not matches:
+        return dict(out, status="no_verified_link",
+                    reason=review.get("status", "no_matching_review"))
+    if any(r["legal_name"] != args.name for r in matches):
+        return dict(out, status="name_conflict")
+    if not (args.award_from <= review["start"] <= review["end"] <= args.award_to):
+        return dict(out, status="outside_or_partial_period")
+    out.update(status="documented", linked=True, evidence=matches, start=review["start"], end=review["end"],
+               published_row={k: v for k, v in row.items() if k not in ("corporate_review", "distribution")})
+    return out
+
+
 def dossier(args):
     deadline = monotonic() + TOTAL_SECONDS
 
@@ -199,6 +252,13 @@ def dossier(args):
         if len(encode(result).encode()) > RESULT_BYTES:
             result["temporal_comparison"] = dict(status="partial", reason="result_budget_exceeded",
                                                  truncated=True, pairs=[])
+            result["status"] = "partial"
+    if getattr(args, "ads", None):
+        ad = advertising(args, deadline)
+        result["advertising"] = ad
+        if len(encode(result).encode()) > RESULT_BYTES:
+            result["advertising"] = dict(status="result_budget_exceeded", linked=False)
+        if not result["advertising"]["linked"]:
             result["status"] = "partial"
     # Keep the original evidence if long grant URLs leave no room for the guide.
     # Text-only clients consume the serialized envelope in order.
