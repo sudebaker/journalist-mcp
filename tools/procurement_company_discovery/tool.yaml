@@ -1,5 +1,5 @@
 name: procurement_company_discovery
-description: "Descubre SA y SL con NIF publicado y adjudicaciones en varios ayuntamientos. Exige provincia postal de sede del comprador y NUTS de ejecución por separado. Usa paquetes PLACSP anuales o mensuales sin solaparlos y fechas de adjudicación y concesión. Contrasta en BDNS nacional solo la página actual. Cita únicamente coincidencias fiscales explícitas. Sin censo, pagos ni inferencias de irregularidad."
+description: "Descubre SA y SL con NIF publicado y adjudicaciones en varios ayuntamientos. Exige provincia postal de sede del comprador y NUTS de ejecución por separado. Usa paquetes PLACSP anuales o mensuales sin solaparlos y fechas de adjudicación y concesión. Contrasta en BDNS (muestra local posiblemente filtrada por región de impacto u online) solo la página actual. Cita únicamente coincidencias fiscales explícitas. Sin censo, pagos ni inferencias de irregularidad."
 command: python3
 args: [main.py]
 timeout: 28s

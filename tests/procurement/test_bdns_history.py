@@ -83,3 +83,22 @@ class History(unittest.TestCase):
         with conn, conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM bdns.revision WHERE code='PR1'")
             self.assertEqual(cur.fetchone(), (0,))
+
+        with patch.object(h, "fetch") as net:
+            with self.assertRaisesRegex(ValueError, "different scope"):
+                h.update(conn, DAY, 1, True, region=77)
+            net.assert_not_called()
+        other = DAY - timedelta(days=1)
+        row = dict(grant(33), fechaConcesion=str(other))
+        with patch.object(h, "fetch", return_value=page([row])) as net:
+            result = h.update(conn, other, 1, region=77)
+            self.assertTrue(result["filter_pages_read"])
+            self.assertEqual(result["state"], "partial")
+            self.assertTrue(h.update(conn, other, 3, region=77)["reused"])
+            with self.assertRaisesRegex(ValueError, "different scope"):
+                h.update(conn, other, 1)
+            net.assert_called_once_with(other, 0, 77)
+        with patch.dict(os.environ, BDNS_READ_DSN=dsn):
+            d = local.lookup(NIF, str(other), str(other), 5, _item_to_evidence)["structured_content"]
+            self.assertEqual(d["coverage"], "partial")
+            self.assertEqual(d["results"][0]["metadata"]["impact_region_id"], 77)
