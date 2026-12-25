@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import http.client
+import re
 import socket
 from urllib.error import HTTPError, URLError
 from pathlib import Path, PurePosixPath
@@ -87,12 +88,25 @@ def copy_bounded(src, dst, limit, deadline=None, progress=None):
         dst.write(data)
     return digest.hexdigest(), size
 
-def download(url, path, limits, diagnostics=None):
+def strong_etag(headers):
+    # If-None-Match uses weak comparison. Require strong tags on BOTH responses.
+    if hasattr(headers, "get_all") and len(headers.get_all("ETag", [])) != 1:
+        return None
+    tag = headers.get("ETag")
+    return tag if tag and re.fullmatch(r'"[!#-~]{0,510}"', tag) else None
+
+
+def download(url, path, limits, diagnostics=None, *, validation=None):
     """Retry transient acquisition failures from scratch, within one time budget."""
     diagnostics = diagnostics if diagnostics is not None else {}
     deadline = time.monotonic() + limits.seconds
     failures = diagnostics.setdefault("attempt_failures", [])
     opener = build_opener(NoRedirect())
+    headers = {"User-Agent": "journalist-mcp-procurement/1.0", "Accept-Encoding": "identity"}
+    if validation is not None:
+        headers["Cache-Control"] = "no-cache"
+        if strong_etag({"ETag": validation.get("etag")}):
+            headers["If-None-Match"] = validation["etag"]
     for attempt in range(1, limits.attempts + 1):
         left = deadline - time.monotonic()
         if left <= 0:
@@ -102,7 +116,7 @@ def download(url, path, limits, diagnostics=None):
             diagnostics.pop(key, None)
         progress = {"bytes_received": 0, "phase": "connect"}
         try:
-            with opener.open(Request(url, headers={"User-Agent": "journalist-mcp-procurement/1.0", "Accept-Encoding": "identity"}),
+            with opener.open(Request(url, headers=headers),
                              timeout=min(limits.socket_seconds, left)) as source, path.open("wb") as target:
                 progress.update(phase="headers", http_status=source.status)
                 if source.status != 200:
@@ -124,10 +138,22 @@ def download(url, path, limits, diagnostics=None):
                 if not size:
                     raise http.client.IncompleteRead(b"")
                 diagnostics.update(progress, phase="complete")
+                if validation is not None:
+                    validation.update(outcome="downloaded", etag=strong_etag(source.headers))
                 return sha, size
         except (HTTPError, URLError, TimeoutError, ConnectionError, http.client.IncompleteRead,
                 http.client.BadStatusLine, ValueError) as exc:
             code = exc.http_status if isinstance(exc, AcquisitionError) else getattr(exc, "code", None)
+            if isinstance(exc, HTTPError) and code == 304 and "If-None-Match" in headers:
+                exc.close()
+                if strong_etag(exc.headers) == headers.pop("If-None-Match"):
+                    diagnostics.update(progress, phase="complete", http_status=304)
+                    validation["outcome"] = "revalidated"
+                    return None
+                # Ambiguous 304: spend a remaining attempt on an unconditional GET.
+                if attempt < limits.attempts:
+                    failures.append(dict(progress, http_status=304, error_code="AMBIGUOUS_VALIDATOR"))
+                    continue
             reason = getattr(exc, "reason", None)
             transient = ((isinstance(exc, HTTPError) and code in (408, 429, 500, 502, 503, 504))
                          or isinstance(exc, (TimeoutError, ConnectionError, http.client.IncompleteRead,
@@ -159,16 +185,18 @@ def download(url, path, limits, diagnostics=None):
     raise RuntimeError("no acquisition attempts configured")
 
 @contextmanager
-def stage(dataset: Dataset, period: str, file: Path | None, limits=Limits(), diagnostics=None):
+def stage(dataset: Dataset, period: str, file: Path | None, limits=Limits(), diagnostics=None, *, validation=None, cached=None):
     """Stage local fixture or official package, with no arbitrary URL argument."""
     url = dataset.package(period)
     with tempfile.TemporaryDirectory(prefix="procurement-") as tmp:
         path = Path(tmp) / "package"
-        if file is not None:
-            with path.open("wb") as target, file.open("rb") as source:
-                sha, size = copy_bounded(source, target, limits.archive)
-        else:
-            sha, size = download(url, path, limits, diagnostics)
+        result = None
+        if file is None:
+            result = download(url, path, limits, diagnostics, validation=validation)
+        if result is None:
+            with path.open("wb") as target, (file or cached).open("rb") as source:
+                result = copy_bounded(source, target, limits.archive)
+        sha, size = result
         yield path, sha, size, url
 
 def validate_zip(zf, limits):
@@ -240,6 +268,8 @@ def observations(path, dataset, sha, limits=Limits()):
 def archive_local(path, sha, size, directory):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     destination = directory / sha
+    if destination.is_symlink():
+        raise ValueError("unexpected symlink in archive")
     if destination.exists():
         with destination.open("rb") as source:
             existing = hashlib.file_digest(source, "sha256").hexdigest()

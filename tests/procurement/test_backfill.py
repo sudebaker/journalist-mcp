@@ -21,6 +21,17 @@ class BackfillTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             backfill.periods_for(ds, 2025, [13])
 
+    def test_open_publication_year(self):
+        from datetime import date
+        ds = DATASETS["placsp_minor"]
+        with patch.object(backfill, "date") as calendar:
+            calendar.today.return_value = date(2025, 2, 10)
+            self.assertEqual(backfill.periods_for(ds, 2025), ["2025-01", "2025-02"])
+            with patch.object(backfill.analytics, "fetch", return_value=([], [])):
+                report = backfill.yearly_summary(object(), ds, 2025, "ES412")
+        self.assertTrue(report["publication_year_in_progress"])
+        self.assertEqual(report["award_to"], "2025-12-31")
+
     def test_annual_report_requests_all_months_and_marks_missing(self):
         ds = DATASETS["placsp_minor"]
         with patch.object(backfill.analytics, "fetch", return_value=([], ["2025-01", "2025-03"])) as fetch:
@@ -50,9 +61,10 @@ class BackfillTests(unittest.TestCase):
         conn.close.assert_called_once()
 
     def test_download_failure_has_explicit_month_and_no_ingest(self):
-        with patch.object(backfill, "stage", side_effect=TimeoutError), \
+        with patch.object(backfill, "package_lock"), patch.object(backfill, "previous", return_value=None), \
+             patch.object(backfill, "stage", side_effect=TimeoutError), \
              patch.object(backfill, "ingest") as ing:
-            result = backfill.import_month(object(), DATASETS["placsp_minor"], "2025-01",
+            result = backfill.import_month(MagicMock(), DATASETS["placsp_minor"], "2025-01",
                                            Path("/tmp/not-used"), backfill.Limits())
         self.assertEqual(result["period"], "2025-01")
         self.assertEqual(result["status"], "failed")

@@ -39,3 +39,16 @@ CREATE INDEX IF NOT EXISTS procurement_occurrence_version_idx ON procurement.occ
 -- No canonical party merge or current-version inference in Phase A.
 -- No SELECT grants to the server role are installed automatically.
 CREATE INDEX IF NOT EXISTS procurement_record_payload_idx ON procurement.record_version USING gin(payload jsonb_path_ops);
+
+-- Append only. An unsuccessful refresh never replaces an earlier validation.
+CREATE TABLE IF NOT EXISTS procurement.package_check (
+    check_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    dataset_id text NOT NULL, period text NOT NULL, source_url text NOT NULL,
+    checked_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    batch_id bigint REFERENCES procurement.batch(batch_id),
+    outcome text NOT NULL CHECK(outcome IN ('downloaded','revalidated','failed')),
+    strong_etag text,
+    CHECK ((outcome = 'failed') = (batch_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS package_check_latest_idx
+    ON procurement.package_check(dataset_id, period, check_id DESC);
