@@ -104,6 +104,8 @@ MAX_OFFSET = 10000
 def cursor_scope(tool,q):
     # A continuation is bound to the same dataset, parser and filters, not a credential.
     filters={k:v for k,v in q.items() if k not in ("offset","limit","cursor","after")}
+    if q.get("modifications_only"):
+        filters["snapshot"] = os.getenv("EXECUTION_INDEX_SHA256")
     return hashlib.sha256(json.dumps([tool,PARSER_VERSION,filters],sort_keys=True).encode()).hexdigest()
 
 def encode_cursor(tool,q,row):
@@ -173,7 +175,13 @@ def shape(tool,a):
         if q["nuts"] and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{1,3}",q["nuts"]):
             raise RecoverableQueryError("invalid execution_nuts")
         q["folder_id"]=string(a,"folder_id",maxlen=200)
-        if not any((q["title"],q["nuts"],q["folder_id"])):
+        if type(a.get("modifications_only", False)) is not bool:
+            raise RecoverableQueryError("modifications_only requires boolean")
+        if a.get("modifications_only"):
+            if len(periods) != 1 or local:
+                raise RecoverableQueryError("modifications_only requires one official package")
+            q["modifications_only"] = True
+        if not any((q["title"],q["nuts"],q["folder_id"],q.get("modifications_only"))):
             raise RecoverableQueryError("supply at least one search filter")
     if tool=="party":
         q["scheme"]=string(a,"scheme",True,50)
@@ -198,8 +206,13 @@ def scope(q):
         where.append("b.acquisition_mode='official'")
     return " AND ".join(where),args
 
-def build(tool,q):
+def build(tool,q,index=None):
     cond,params=scope(q)
+    if q.get("modifications_only"):
+        if index is None:
+            raise RecoverableQueryError("execution index unavailable")
+        cond += " AND b.archive_sha256=%s"
+        params.append(index[0]["archive_sha256"])
     if tool=="coverage":
         # Include failed and local batches for transparency, regardless of search availability.
         return ("""SELECT period, status, acquisition_mode, parser_version, archive_sha256,
@@ -214,17 +227,34 @@ def build(tool,q):
                  AND o.source_id=%s AND o.content_sha256=%s
                  ORDER BY b.period,b.batch_id,o.member,o.ordinal LIMIT %s OFFSET %s""",
                 params+[q["source_id"],q["version_sha256"],q["limit"]+1,q["offset"]])
-    # Choose only versions having a matching successful occurrence in the requested period.
-    cond += " AND o.dataset_id=r.dataset_id AND o.source_id=r.source_id AND o.content_sha256=r.content_sha256 AND o.parser_version=r.parser_version"
     sql = """SELECT r.source_id,r.content_sha256 AS version_sha256,r.source_updated_at,r.folder_id,r.status_code,
              r.payload->>'record_kind' AS record_kind, r.payload->>'title' AS title,
              r.payload->>'url' AS source_url, r.payload->'buyer' AS buyer,
              r.payload->'project' AS project,r.payload->'lots' AS lots,r.payload->'results' AS results,
              r.payload->'warnings' AS warnings
-             FROM procurement.record_version r WHERE r.dataset_id=%s AND r.parser_version=%s
+             """
+    if index:
+        # Drive point lookups from the pinned occurrences, never a scan of all versions.
+        sql += """FROM procurement.batch b
+            CROSS JOIN jsonb_to_recordset(%s::jsonb) AS k(sha text,member text,ordinal integer)
+            CROSS JOIN LATERAL (
+                SELECT o.source_id FROM procurement.occurrence o
+                WHERE o.batch_id=b.batch_id AND o.member=k.member AND o.ordinal=k.ordinal
+                  AND o.dataset_id=b.dataset_id AND o.parser_version=b.parser_version
+                  AND o.content_sha256=k.sha LIMIT 1
+            ) occurrence
+            CROSS JOIN LATERAL (
+                SELECT v.* FROM procurement.record_version v
+                WHERE v.dataset_id=b.dataset_id AND v.source_id=occurrence.source_id
+                  AND v.content_sha256=k.sha AND v.parser_version=b.parser_version LIMIT 1
+            ) r WHERE """ + cond
+        params = [json.dumps(index[1])] + params
+    else:
+        cond += " AND o.dataset_id=r.dataset_id AND o.source_id=r.source_id AND o.content_sha256=r.content_sha256 AND o.parser_version=r.parser_version"
+        sql += """FROM procurement.record_version r WHERE r.dataset_id=%s AND r.parser_version=%s
              AND EXISTS (SELECT 1 FROM procurement.occurrence o JOIN procurement.batch b ON b.batch_id=o.batch_id
              WHERE """+cond+")"
-    params=[q["dataset"],PARSER_VERSION]+params
+        params=[q["dataset"],PARSER_VERSION]+params
     if tool=="contract":
         sql+=" AND r.source_id=%s"
         params.append(q["source_id"])
@@ -264,7 +294,14 @@ def build(tool,q):
     return sql,params+[q["limit"]+1,q["offset"]]
 
 def query(conn,tool,q):
-    sql,params=build(tool,q)
+    index = None
+    if q.get("modifications_only"):
+        from .execution_index import candidates
+        try:
+            index = candidates(q)
+        except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError):
+            raise RecoverableQueryError("execution index unavailable or package not indexed; coverage unknown") from None
+    sql,params=build(tool,q,index)
     summary=None
     with conn:
         with conn.cursor() as cur:
@@ -281,6 +318,15 @@ def query(conn,tool,q):
                     FROM procurement.batch WHERE dataset_id=%s AND period=ANY(%s)
                     GROUP BY period""",[PARSER_VERSION]*5+[q["dataset"],q["inspected_periods"]])
                 summary=coverage_summary(q,cur.fetchall())
+            if index:
+                item = index[0]
+                cur.execute("""SELECT 1 FROM procurement.batch WHERE dataset_id=%s AND period=%s
+                            AND parser_version=%s AND archive_sha256=%s AND rows_seen=%s
+                            AND status='processed' AND acquisition_mode='official'""",
+                            (q["dataset"], q["period"], PARSER_VERSION,
+                             item["archive_sha256"], item["counts"]["observations"]))
+                if not cur.fetchone():
+                    raise RecoverableQueryError("indexed package not verified; coverage unknown")
             cur.execute(sql,params)
             columns=[d[0] for d in cur.description]
             rows=[dict(zip(columns,x)) for x in cur.fetchall()]
@@ -330,6 +376,12 @@ def query(conn,tool,q):
         result["pagination_note"]="Use next_arguments unchanged until has_more=false. Pages are not a shared database snapshot; imports between calls may change results. Versions are not unique awards."
     elif more and result["next_offset"] is None:
         result["pagination_note"]="Offset limit reached; narrow the query. Results are incomplete."
+    if index:
+        result["execution_scope"] = dict(archive_sha256=index[0]["archive_sha256"],
+            snapshot=os.environ["EXECUTION_INDEX_SHA256"], counts_before_filters=index[0]["counts"],
+            note="Solo versiones con ContractModification del paquete indicado. Puede incluir prórrogas. "
+                 "No sumar nodos o versiones ni inferir sobrecostes. Para comprobar cada versión usar "
+                 "procurement_contract con dataset, period, source_id e include_execution=true.")
     if summary is not None:
         result["coverage_summary"]=summary
     return result

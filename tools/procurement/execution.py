@@ -11,6 +11,10 @@ def compile_entry(entry, spec, anchor):
     row = parse_entry(entry)
     if any(row[k] != spec[k] for k in ("source_id", "version_sha256", "folder_id")):
         raise ValueError("wrong version")
+    return project(entry, row, anchor)
+
+
+def project(entry, row, anchor):
     events = []
     for i, node in enumerate(nodes(entry, "ext:ContractFolderStatus/cac:ContractModification"), 1):
         warnings = []
@@ -43,11 +47,23 @@ def validate(record):
 
 def attach(cur, query, rows):
     selected = ute.load_events("EXECUTION", validate)
-    matches, status = ute.verified_events(cur, query, rows, selected)
+    from .execution_index import lookup
+    reviews, status = selected
+    try:
+        extra, scope = lookup(query)
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError):
+        extra, scope = [], {"error": "index_unavailable"}
+    if extra and status in ("loaded", "not_configured"):
+        reviews = reviews + extra
+        status = "loaded"
+    matches, status = ute.verified_events(cur, query, rows, (reviews, status))
     for row in rows:
         hits = [x for x in matches if x["version_sha256"] == row["version_sha256"]
                 and x["folder_id"] == row["folder_id"]]
-        if not hits and status == "loaded":
+        hits = [e for i, e in enumerate(hits) if e not in hits[:i]]
+        if scope is not None and not hits and status in ("loaded", "not_configured"):
+            state = "index_unavailable" if "error" in scope else "no_index_match"
+        elif not hits and status == "loaded":
             state = "not_reviewed"
         elif hits and any(x["events"] != hits[0]["events"] for x in hits):
             state = "conflicting_occurrences"
@@ -56,6 +72,8 @@ def attach(cur, query, rows):
         row["execution"] = dict(status=state, note=NOTE, coverage="ContractModification_only",
                                 delta=None, events=hits[0]["events"] if hits and state == "loaded" else None,
                                 evidence=[{k: v for k, v in x.items() if k != "events"} for x in hits])
+        if scope is not None:
+            row["execution"]["index"] = scope
 
 
 if __name__ == "__main__":
