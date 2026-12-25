@@ -543,7 +543,11 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 	}
 	if toolName != "procurement_contract" {
 		delete(merged, "UTE_REVIEW_FILE")
+		delete(merged, "PSCP_REVIEW_FILE")
+		delete(merged, "EXECUTION_REVIEW_FILE")
 		delete(merged, "UTE_REVIEW_SHA256")
+		delete(merged, "PSCP_REVIEW_SHA256")
+		delete(merged, "EXECUTION_REVIEW_SHA256")
 	}
 	delete(merged, "ADS_WRITE_DSN")
 	// Explicit operator opt-in, in addition to both named toolsets.

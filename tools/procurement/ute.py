@@ -228,8 +228,8 @@ def load_events(prefix="UTE", validator=None):
         return [], "unavailable"
 
 
-def verified_events(cur, q, rows):
-    events, status = load_events()
+def verified_events(cur, q, rows, review=None):
+    events, status = load_events() if review is None else review
     versions = {r["version_sha256"] for r in rows}
     selected = [e for e in events if e["dataset"] == q["dataset"] and e["source_id"] == q["source_id"]
                 and e["version_sha256"] in versions and (not q["periods"] or e["period"] in q["periods"])]

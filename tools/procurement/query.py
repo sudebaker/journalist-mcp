@@ -145,6 +145,12 @@ def shape(tool,a):
     if not isinstance(local,bool):
         raise RecoverableQueryError("invalid include_local_unverified")
     q=dict(dataset=ds,period=period,periods=periods,limit=limit,offset=offset,include_local_unverified=local)
+    if "execution_sha256" in a:
+        raise RecoverableQueryError("execution_sha256 requires pscp_execution")
+    if "include_execution" in a:
+        if tool != "contract" or type(a["include_execution"]) is not bool:
+            raise RecoverableQueryError("include_execution requires a boolean on procurement_contract")
+        q["include_execution"] = a["include_execution"]
     if "include_ute" in a:
         if tool != "contract" or type(a["include_ute"]) is not bool:
             raise RecoverableQueryError("include_ute requires a boolean on procurement_contract")
@@ -278,6 +284,9 @@ def query(conn,tool,q):
             cur.execute(sql,params)
             columns=[d[0] for d in cur.description]
             rows=[dict(zip(columns,x)) for x in cur.fetchall()]
+            if tool == "contract" and q.get("include_execution"):
+                from .execution import attach
+                attach(cur, q, rows[:q["limit"]])
             if tool == "contract" and q.get("include_ute"):
                 from . import ute
                 events, status = ute.verified_events(cur, q, rows[:q["limit"]])
@@ -336,7 +345,14 @@ def main(tool):
         if not isinstance(request,dict):
             raise RecoverableQueryError("invalid request")
         request_id=request.get("request_id","")
-        q=shape(tool,request.get("arguments",{}))
+        args = request.get("arguments", {})
+        if tool == "contract" and isinstance(args, dict) and args.get("dataset") == "pscp_execution":
+            from .pscp import lookup
+            data = dict(lookup(args), execution_scope="pscp_publication")
+            print(json.dumps(dict(success=True, request_id=request_id, structured_content=data,
+                                  content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])))
+            return
+        q=shape(tool,args)
         dsn=os.environ.get("PROCUREMENT_READ_DATABASE_URL")
         if not dsn:
             result={"success":False,"request_id":request_id,"error":{"code":"NOT_CONFIGURED","message":"Procurement read-only database is not configured"}}
@@ -344,6 +360,8 @@ def main(tool):
             import psycopg2
             conn=psycopg2.connect(dsn,connect_timeout=5)
             data=query(conn,tool,q)
+            if tool == "contract" and q.get("include_execution"):
+                data["execution_scope"] = "codice_selected_occurrences"
             result={"success":True,"request_id":request_id,
                     "content":[{"type":"text","text":json.dumps(data,ensure_ascii=False,default=str)}],
                     "structured_content":data}

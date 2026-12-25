@@ -196,7 +196,7 @@ func main() {
 	defer signal.Stop(sigChan)
 
 	go func() {
-		if err := 	mcpTransport.Start(); err != nil {
+		if err := mcpTransport.Start(); err != nil {
 			log.Error().Err(err).Msg("Server error")
 			cancel()
 		}
@@ -215,7 +215,7 @@ func main() {
 		Dur("timeout", cfg.Server.ShutdownTimeout).
 		Msg("Shutting down server")
 
-	if err := 	mcpTransport.Shutdown(shutdownCtx); err != nil {
+	if err := mcpTransport.Shutdown(shutdownCtx); err != nil {
 		log.Error().Err(err).Msg("Error during shutdown")
 	}
 
@@ -279,7 +279,7 @@ func registerInvestigationTool(mcpServer *server.MCPServer, cfg *config.Config, 
 		}
 		structured, _ := json.Marshal(result)
 		return &mcp.CallToolResult{
-			Content:          []mcp.Content{mcp.TextContent{Type: "text", Text: text}},
+			Content:           []mcp.Content{mcp.TextContent{Type: "text", Text: text}},
 			StructuredContent: json.RawMessage(structured),
 		}, nil
 	})
@@ -488,8 +488,10 @@ func createToolHandler(exec *executor.Executor, toolName string) server.ToolHand
 			result := &mcp.CallToolResult{Content: contents}
 			// These public-source search tools provide evidence envelopes in
 			// addition to the human-readable text. Preserve their provenance.
+			_, hasExecution := resultExec.StructuredContent["execution_scope"]
 			_, hasCompetition := resultExec.StructuredContent["bidder_competition"]
 			if toolName == "borme_search" || toolName == "bdns_search" || toolName == "procurement_company_dossier" || toolName == "procurement_company_discovery" ||
+				(toolName == "procurement_contract" && hasExecution) ||
 				(toolName == "procurement_concentration" && hasCompetition) {
 				result.StructuredContent = resultExec.StructuredContent
 			}
