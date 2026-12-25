@@ -59,6 +59,8 @@ func TestExplicitAdvertisingReview(t *testing.T) {
 func TestUTEReviewScope(t *testing.T) {
 	t.Setenv("EXECUTION_REVIEW_FILE", "archive")
 	t.Setenv("PSCP_REVIEW_SHA256", "digest")
+	t.Setenv("REGISTER_REVIEW_FILE", "local")
+	t.Setenv("REGISTER_REVIEW_SHA256", "hash")
 	t.Setenv("UTE_REVIEW_FILE", "file")
 	t.Setenv("UTE_REVIEW_SHA256", "pin")
 	for _, name := range []string{"procurement_contract", "procurement_search", "procurement_company_dossier", "echo"} {
@@ -66,6 +68,7 @@ func TestUTEReviewScope(t *testing.T) {
 		allowed := name == "procurement_contract"
 		if slices.Contains(env, "EXECUTION_REVIEW_FILE=archive") != allowed ||
 			slices.Contains(env, "PSCP_REVIEW_SHA256=digest") != allowed ||
+			slices.Contains(env, "REGISTER_REVIEW_FILE=local") != allowed || slices.Contains(env, "REGISTER_REVIEW_SHA256=hash") != allowed ||
 			slices.Contains(env, "UTE_REVIEW_FILE=file") != allowed || slices.Contains(env, "UTE_REVIEW_SHA256=pin") != allowed {
 			t.Fatal("review scope", name)
 		}

@@ -398,6 +398,14 @@ def main(tool):
             raise RecoverableQueryError("invalid request")
         request_id=request.get("request_id","")
         args = request.get("arguments", {})
+        if tool == "contract" and isinstance(args, dict) and args.get("dataset") == "local_minor":
+            from .local_register import lookup
+            data = lookup(args)
+            print(json.dumps(dict(success=True, request_id=request_id, structured_content=data,
+                                  content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])))
+            return
+        if tool == "contract" and isinstance(args, dict) and ("compare_dataset" in args or "compare_source_id" in args):
+            raise RecoverableQueryError("compare fields require local_minor")
         calendar = None
         if tool == "contract" and isinstance(args, dict) and any(k.startswith("calendar_") for k in args):
             from . import institutional
