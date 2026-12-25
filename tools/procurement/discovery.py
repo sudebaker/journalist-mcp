@@ -4,7 +4,7 @@ import os
 import re
 import time
 
-from . import analytics as a
+from . import analytics as a, bdns_scope
 from .company_research import call_tool
 from .query import CONTRACT_DATASETS, RecoverableQueryError, integer, string
 
@@ -13,7 +13,7 @@ GRANT_LIMIT = 5
 
 
 def parse(args):
-    if not isinstance(args, dict) or REQUIRED - args.keys() or args.keys() - REQUIRED - {"min_authorities", "limit", "cursor"}:
+    if not isinstance(args, dict) or REQUIRED - args.keys() or args.keys() - REQUIRED - {"min_authorities", "limit", "cursor", "bdns_mode"}:
         raise RecoverableQueryError("use the documented discovery fields")
     datasets = args["datasets"]
     if (not isinstance(datasets, list) or not 1 <= len(datasets) <= 3
@@ -29,6 +29,7 @@ def parse(args):
     scope = dict(datasets=sorted(datasets), periods=queries[0]["periods"], execution_nuts=nuts,
                  buyer_postal_province=province, date_from=args["date_from"], date_to=args["date_to"],
                  min_authorities=integer(args, "min_authorities", 2, 2, 10))
+    scope["bdns_mode"] = bdns_scope.route(args)
     return scope, queries, integer(args, "limit", 3, 1, 5), string(args, "cursor", maxlen=80)
 
 
@@ -84,6 +85,10 @@ def grants(number, scope, deadline):
            "https_proxy", "NO_PROXY", "no_proxy", "ALL_PROXY", "all_proxy") if key in os.environ}
     env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     data, error = call_tool("bdns_search", args, timeout=min(4, remaining), env=env)
+    return check_grants(number, scope, data, error)
+
+
+def check_grants(number, scope, data, error=None):
     records = (data or {}).get("results")
     if error or not isinstance(records, list):
         return dict(status="unavailable", reason=error or "invalid_response")
@@ -108,6 +113,9 @@ def grants(number, scope, deadline):
             continue
         grant = dict(codConcesion=code, beneficiary=title, date=day, amount=meta.get("importe"),
                      grantor=meta.get("nivel3"), record_lookup_url=meta["record_lookup_url"])
+        if scope.get("bdns_mode") == "local":
+            grant.update({key: meta.get(key) for key in ("snapshot", "captured_at", "version_sha256",
+                         "page_sha256", "numeroConvocatoria", "fechaAlta", "currency", "bdns_id", "last_modified")})
         if matches.setdefault(code, grant) != grant:
             disputed.add(code)
     for code in disputed:
@@ -166,15 +174,34 @@ def discover(conn, request, deadline):
         if start >= len(ranked):
             raise RecoverableQueryError("cursor outside selection")
     page = []
-    for number in ranked[start:start + limit]:
+    selected = ranked[start:start + limit]
+    local = scope["bdns_mode"] == "local"
+    if local:
+        grant_scope, local_data = bdns_scope.batch(selected, scope["date_from"], scope["date_to"],
+                                                   GRANT_LIMIT, deadline)
+    else:
+        grant_scope = dict(mode="online", coverage="unknown")
+    for number in selected:
         buyers = groups[number]
         evidence = sample(buyers)
+        if local:
+            coverage_state = grant_scope["coverage"]
+            if coverage_state in ("not_queried", "unavailable"):
+                check = dict(status=coverage_state)
+            else:
+                check = check_grants(number, scope, local_data[number])
+                check["limit_reached"] = local_data[number]["truncated"]
+                if coverage_state == "partial" and check["status"] == "no_match_in_sample":
+                    check["status"] = "inconclusive"
+            check.update(mode="local", coverage=coverage_state)
+        else:
+            check = grants(number, scope, deadline)
         page.append(dict(scheme="NIF", identifier=number, distinct_municipalities=len(buyers),
                          authority_sample_truncated=len(buyers) > 10, evidence=evidence,
-                         bdns=grants(number, scope, deadline)))
+                         bdns=check))
     end = start + len(page)
     available = any(c.get("imported") for c in coverage)
-    return dict(scope=scope, coverage=coverage, coverage_status="unknown",
+    return dict(scope=scope, bdns_scope=grant_scope, coverage=coverage, coverage_status="unknown",
                 outcome="sample" if page else "inconclusive" if available else "unavailable",
                 candidates=page, next_cursor=f"{fingerprint}:{end}" if end < len(ranked) else None,
                 interpretation="Solo explicit_fiscal_match acredita coincidencia por NIF en concesiones nacionales. "

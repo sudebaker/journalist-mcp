@@ -7,13 +7,13 @@ import sys
 from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from procurement import company_research as company, provinces, temporal
+from procurement import company_research as company, bdns_scope, provinces, temporal
 from procurement.borme_scope import route
 from procurement.query import CONTRACT_DATASETS, integer, string
 
 REQUIRED = {"name", "identifier", "periods", "award_from", "award_to"}
 WINDOW = {"borme_from", "borme_to"}
-OPTIONAL = {"scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
+OPTIONAL = {"bdns_mode", "scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
 SOURCE_SECONDS = {"procurement_supplier_profile": 3, "bdns_search": 5, "borme_search": 9}
 TOTAL_SECONDS = 23
 SOURCE_BYTES = 24000
@@ -43,6 +43,7 @@ def arguments(raw):
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
                               execution_nuts=nuts, limit=limit)
     args.requested_scheme = raw.get("scheme")
+    args.bdns_mode = bdns_scope.route(raw)
     args.temporal = temporal.options(raw)
     args.borme_scope = route(raw, args.borme_from, args.borme_to)
     company.validate(args)
@@ -71,6 +72,9 @@ def source_summary(section):
                                             conflict=conflict, source=provinces.SOURCE)
     if "dataset" in section:
         summary["strict_filter"] = {"scheme": params["supplier_scheme"], "value": params["supplier_identifier"]}
+    if not error and section["tool"] == "bdns_search" and params.get("mode") == "local":
+        return dict(summary, **{k: v for k, v in data.items() if k != "results"},
+                    shown=len(data.get("results", [])), outcome=section["outcome"])
     if section["status"] == "not_queried" or error == "deadline_exceeded":
         return dict(summary, outcome="not_queried")
     if error and section["arguments"].get("borme_mode") == "archive":
@@ -140,6 +144,7 @@ def reading_guide(args, result):
         "PLACSP_adjudicacion": [args.award_from, args.award_to],
         "PLACSP_ejecucion_NUTS": args.execution_nuts,
         "PLACSP_ambito": "ejecución filtrada" if args.execution_nuts else "nacional, sin filtro territorial",
+        "BDNS_modo": args.bdns_mode,
         "BDNS_concesion_nacional": [args.award_from, args.award_to],
         "BORME_publicacion_nacional_solo_nombre": [args.borme_from, args.borme_to] if args.borme_from and args.borme_scope.get("borme_mode") != "archive" else None,
         "cobertura": [source_summary(section) for section in result["sources"]],
@@ -155,6 +160,13 @@ def dossier(args):
         if remaining <= 0:
             return None, "deadline_exceeded"
         env = {"PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+        if tool == "bdns_search" and params.get("mode") == "local":
+            scope, batch = bdns_scope.batch([params["target"]], params["date_from"], params["date_to"],
+                                             params["count"], deadline)
+            data = dict(scope, **batch.get(params["target"], dict(results=[], truncated=False)))
+            if len(encode(data).encode()) > SOURCE_BYTES:
+                return None, "source_budget_exceeded"
+            return data, None
         if tool == "procurement_supplier_profile":
             env["PROCUREMENT_READ_DATABASE_URL"] = os.environ["PROCUREMENT_READ_DATABASE_URL"]
             env["PGOPTIONS"] = "-c default_transaction_read_only=on"

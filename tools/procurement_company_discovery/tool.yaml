@@ -1,5 +1,5 @@
 name: procurement_company_discovery
-description: "Descubre SA y SL con NIF publicado y adjudicaciones en varios ayuntamientos. Exige provincia postal de sede del comprador y NUTS de ejecución por separado. Usa paquetes PLACSP mensuales disponibles y fechas de adjudicación y concesión. Contrasta en BDNS nacional solo la página actual. Cita únicamente coincidencias fiscales explícitas. Sin censo, pagos ni inferencias de irregularidad."
+description: "Descubre SA y SL con NIF publicado y adjudicaciones en varios ayuntamientos. Exige provincia postal de sede del comprador y NUTS de ejecución por separado. Usa paquetes PLACSP anuales o mensuales sin solaparlos y fechas de adjudicación y concesión. Contrasta en BDNS nacional solo la página actual. Cita únicamente coincidencias fiscales explícitas. Sin censo, pagos ni inferencias de irregularidad."
 command: python3
 args: [main.py]
 timeout: 28s
@@ -8,6 +8,7 @@ input_schema:
   additionalProperties: false
   required: [datasets, periods, buyer_postal_province, execution_nuts, date_from, date_to]
   properties:
+    bdns_mode: {type: string, enum: [local, online], description: "Por defecto local si está configurado. Solo SA/SL con NIF A/B válido, hasta 366 días de concesión. Sin salto a Internet. Para BDNS remota pide online. Una muestra parcial sin resultados no descarta subvenciones."}
     datasets:
       type: array
       items: {type: string, enum: [placsp_minor, placsp_profiles, placsp_aggregated]}

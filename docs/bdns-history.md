@@ -66,11 +66,11 @@ GRANT USAGE ON SCHEMA bdns TO grants_reader;
 GRANT SELECT ON bdns.latest, bdns.public_grants TO grants_reader;
 ```
 
-Solo bdns_search recibe BDNS_READ_DSN. Usar mode=local, target_type=nif,
+BDNS_READ_DSN solo se entrega a bdns_search y a las dos herramientas de empresa.
+Para bdns_search usar mode=local, target_type=nif,
 target con el NIF exacto, date_from y date_to ISO explícitas (hasta 366 días)
 y count de 1 a 50. Sin acceso remoto alternativo. Por defecto sigue online.
-El expediente y el descubrimiento transversal mantienen la ruta online hasta
-revisar la propagación de días y muestras parciales. Para el cruce de operador
+Para el cruce de operador
 usar la vista bdns.public_grants por nif exacto y día, comparando únicamente
 identificadores fiscales validados de PLACSP. No sumar canales ni inferir
 irregularidad. Una comprobación reproducible de la muestra puede agrupar así:
@@ -91,3 +91,27 @@ de año para eliminación de filas en PostgreSQL. Definir también caducidad
 de copias y aplicar las supresiones antes de habilitar una restauración.
 Las huellas y metadatos de páginas no bastan para conocer retiradas externas.
 No activar en producción sin responsable de revisión, purga y restauración.
+
+## Expediente y descubrimiento transversal
+
+En procurement_company_dossier y procurement_company_discovery, bdns_mode
+admite local u online. Si se omite, se usa local con BDNS_READ_DSN configurado
+y online en instalaciones sin índice. local nunca activa la API remota, aunque
+falle la lectura, falten días o el NIF esté fuera del subconjunto A/B. Para
+consultar expresamente la fuente remota usar online. La consulta individual
+bdns_search mantiene su propio parámetro mode y el comportamiento anterior.
+
+El expediente aplica award_from y award_to a la fecha de concesión. Revisar
+reading_guide.cobertura para bdns_search y la referencia de cada evento. El
+descubrimiento aplica date_from y date_to y consulta los NIF de la página
+seleccionada en una sola transacción de lectura repetible. No filtra la página
+por coincidencias BDNS ni altera el orden PLACSP. El cursor vincula el modo
+de consulta. La captura puede cambiar entre páginas, comparar days_sha256 y
+los identificadores de captura antes de combinar resultados.
+
+La cobertura incluye los primeros diez días con captura, el recuento por
+estado, los días ausentes y la huella de todos los días inspeccionados.
+En descubrimiento figura en bdns_scope. Los días caducados y fallidos no
+acreditan ausencia. Sin días consultados se devuelve not_queried. Con una
+muestra parcial vacía se devuelve inconclusive. Una coincidencia fiscal exacta
+puede coexistir con cobertura parcial. Nunca sumar ayudas y adjudicaciones.

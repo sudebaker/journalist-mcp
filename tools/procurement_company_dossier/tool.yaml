@@ -8,6 +8,7 @@ input_schema:
   additionalProperties: false
   required: [identifier, name, periods, award_from, award_to]
   properties:
+    bdns_mode: {type: string, enum: [local, online], description: "Por defecto local si está configurado. Solo SA/SL con NIF A/B válido, hasta 366 días de concesión. Sin salto a Internet. Para BDNS remota pide online. Una muestra parcial sin resultados no descarta subvenciones."}
     borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige fechas de publicación de 1 a 3 días y busca a escala nacional."}
     borme_province: {type: string, pattern: '^(0[1-9]|[1-4][0-9]|5[0-2])$', description: "Código provincial registral de dos cifras para archivo. Nunca inferir de NUTS. Sin fechas consulta el último año registrado, máximo 366 días."}
     identifier: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$', description: "Identificador fiscal publicado de persona jurídica"}
