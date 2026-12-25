@@ -14,7 +14,13 @@ def main(argv=None):
         sub = subs.add_parser(command)
         sub.add_argument("dataset", choices=DATASETS)
         sub.add_argument("period", help="YYYY, YYYY-MM or snapshot for buyers")
-        if command != "plan":
+        if command == "plan":
+            sub.add_argument("--through", help="inclusive final YYYY-MM for read-only inventory (1-24 months)")
+            sub.add_argument("--also", choices=DATASETS, action="append", default=[])
+            sub.add_argument("--archive-dir", type=Path)
+            sub.add_argument("--catalogue", action="store_true", help="read only official HTML listings")
+            sub.add_argument("--human", action="store_true")
+        else:
             src = sub.add_mutually_exclusive_group(required=True)
             src.add_argument("--file", type=Path, help="Local package (unverified origin)")
             src.add_argument("--download", action="store_true", help="Explicit official package download")
@@ -29,7 +35,17 @@ def main(argv=None):
     diagnostics = {}
     phase = "configuration"
     try:
-        if args.command == "init-db":
+        if args.command == "plan" and (args.through or args.also or args.archive_dir or args.catalogue or args.human):
+            from .inventory import inventory, human
+            if not args.through or not args.archive_dir:
+                parser.error("inventory requires --through and --archive-dir")
+            phase = "inventory"
+            result = inventory([args.dataset, *args.also], args.period, args.through,
+                               args.archive_dir, args.catalogue)
+            if args.human:
+                print(human(result))
+                return 0
+        elif args.command == "init-db":
             phase = "database"
             conn = connect()
             try:
