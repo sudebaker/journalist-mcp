@@ -488,7 +488,9 @@ func createToolHandler(exec *executor.Executor, toolName string) server.ToolHand
 			result := &mcp.CallToolResult{Content: contents}
 			// These public-source search tools provide evidence envelopes in
 			// addition to the human-readable text. Preserve their provenance.
-			if toolName == "borme_search" || toolName == "bdns_search" || toolName == "procurement_company_dossier" || toolName == "procurement_company_discovery" {
+			_, hasCompetition := resultExec.StructuredContent["bidder_competition"]
+			if toolName == "borme_search" || toolName == "bdns_search" || toolName == "procurement_company_dossier" || toolName == "procurement_company_discovery" ||
+				(toolName == "procurement_concentration" && hasCompetition) {
 				result.StructuredContent = resultExec.StructuredContent
 			}
 			return result, nil
