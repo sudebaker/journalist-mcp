@@ -31,19 +31,23 @@ def package_lock(conn, dataset, period):
 
 
 def previous(conn, dataset, period):
+    with conn, conn.cursor() as cur:
+        return previous_row(cur, dataset, period)
+
+
+def previous_row(cur, dataset, period):
     # Pre-migration official batches can be replayed but carry no validator.
     # A parser replay must never date an origin check at replay time.
-    with conn, conn.cursor() as cur:
-        cur.execute("""
-          SELECT b.archive_sha256,b.archive_size,c.strong_etag,c.checked_at
-          FROM procurement.batch b
-          LEFT JOIN procurement.package_check c ON c.batch_id=b.batch_id
-            AND (c.dataset_id,c.period,c.source_url)=(b.dataset_id,b.period,b.source_url)
-          WHERE b.dataset_id=%s AND b.period=%s AND b.source_url=%s
-            AND b.acquisition_mode='official' AND b.status='processed'
-          ORDER BY c.check_id DESC NULLS LAST,b.observed_at DESC,b.batch_id DESC LIMIT 1
-        """, (dataset.key, period, dataset.package(period)))
-        row = cur.fetchone()
+    cur.execute("""
+      SELECT b.archive_sha256,b.archive_size,c.strong_etag,c.checked_at
+      FROM procurement.batch b
+      LEFT JOIN procurement.package_check c ON c.batch_id=b.batch_id
+        AND (c.dataset_id,c.period,c.source_url)=(b.dataset_id,b.period,b.source_url)
+      WHERE b.dataset_id=%s AND b.period=%s AND b.source_url=%s
+        AND b.acquisition_mode='official' AND b.status='processed'
+      ORDER BY c.check_id DESC NULLS LAST,b.observed_at DESC,b.batch_id DESC LIMIT 1
+    """, (dataset.key, period, dataset.package(period)))
+    row = cur.fetchone()
     if row and re.fullmatch("[0-9a-f]{64}", row[0]):
         return Previous(*row)
     return None

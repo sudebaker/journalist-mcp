@@ -593,3 +593,47 @@ disconnected. No response body was consumed by the probe. This observation
 does not guarantee validator support for other periods or channels. The automated
 operator tests use a loopback HTTP server, synthetic ZIPs and a disposable
 PROCUREMENT_TEST_DATABASE_URL.
+
+## Read-only monthly inventory
+
+Keep the existing single-package `plan DATASET PERIOD` for catalogue URL planning
+without a database. To inspect local holdings, use the operator connection
+(`PROCUREMENT_DATABASE_URL`, SELECT on procurement.batch and procurement.package_check)
+and the private archive directory. Do not expand the MCP reader's privileges.
+The inventory uses a read-only repeatable-read snapshot, closes it before reading
+files and never writes a package check.
+
+```sh
+export PYTHONPATH=tools
+python -m procurement plan placsp_profiles 2025-01 --through 2025-12 \
+  --also placsp_minor --also placsp_aggregated --archive-dir "$ARCHIVE" --catalogue --human
+```
+
+Use 1–24 inclusive publication months in the catalogue calendar. Omit --human
+for JSON and --catalogue for offline operation. With --catalogue, only the
+official HTML documentation for each selected channel is requested. Links are
+compared against the reviewed monthly URL, never followed. A listing confirms
+a published link only. A missing link or unavailable page does not prove absence.
+No ZIP is transferred or parsed. SHA verification reads the selected original
+from disk. Run during a quiet interval as the filesystem is outside the DB snapshot.
+
+* Inspect state and official_batches alongside local_unverified. A processed
+  official version may coexist with failed attempts, other parser versions
+  or an unverified copy. Archive integrity and replay refer to the same
+  last good official object selected by backfill.
+* Check last_attempt, last_attempt_at and last_verified_at independently.
+  A failed attempt leaves the previous verification date intact. No check
+  history means unknown freshness, even for a closed year. A conditional GET
+  may still transfer a full ZIP. estimated_full_download_bytes is a historical
+  local size, null when unknown. Never extrapolate a missing month's size.
+* For one approved month, choose one of the following commands. Refresh checks
+  the origin or acquires a missing published package. Replay works offline for
+  verified originals and parses only when required by the parser version.
+  Resolve blocked, repair_archive, review and confirm_listing states first.
+  Re-run the plan afterwards. Do not add results across channels or interpret
+  publication coverage as coverage of awards made in the same year.
+
+```sh
+python -m procurement.backfill placsp_aggregated 2025 --month 2 --mode refresh --archive-dir "$ARCHIVE"
+python -m procurement.backfill placsp_aggregated 2025 --month 2 --mode replay --archive-dir "$ARCHIVE"
+```
