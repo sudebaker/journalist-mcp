@@ -63,3 +63,61 @@ No hay salto automático a Internet. Para una consulta nacional independiente us
 ### Validación aislada
 
 Con las dependencias instaladas y el intérprete de prueba en PATH, ejecutar `go build -o /tmp/mcp-borme ./cmd/server` y `python tests/procurement/borme_archive_mcp_smoke.py /tmp/mcp-borme`. Esta prueba sustituye el almacenamiento por dos anuncios ficticios homónimos y simula las otras fuentes. Verifica autenticación, búsqueda y cronología sin consultar servicios externos.
+
+## Operación incremental por fecha de publicación
+
+El intervalo obligatorio comprende de 1 a 366 días ya cerrados en Europe/Madrid.
+Se puede cruzar el 31 de diciembre. Para intervalos mayores, elegir bloques
+explícitos. No hay calendario de ejecución automática ni ampliación por defecto.
+
+Ejemplo de planificación de un intervalo ficticio de fin de año. Sustituir
+provincia, fechas y presupuesto por los aprobados antes de ejecutar la escritura.
+
+```sh
+export PYTHONPATH=tools
+python -m borme_search.archive coverage 09 2024-12-30 2025-01-04
+python -m borme_search.archive plan 09 2024-12-30 2025-01-04 --max-days 2
+python -m borme_search.archive update 09 2024-12-30 2025-01-04 --max-days 2
+```
+
+1. Con el lector, consultar `coverage` y `plan`. Ambos cuentan los documentos
+   y anuncios activos en PostgreSQL. El plan detalla las primeras fechas
+   pendientes o fallidas en orden cronológico (`selected`), las aplazadas
+   (`deferred`) y las ya contabilizadas (`reusable_days`). Es una previsión
+   de días, no de bytes ni de peticiones. Un día puede tener varios diarios.
+2. Con el escritor, `update` recalcula el plan bajo el bloqueo de sesión.
+   El máximo es de 31 fechas de trabajo por defecto, configurable de 1 a 366.
+   Solo procesa las seleccionadas. No abre ni verifica los archivos de días
+   ya contabilizados. Para verificar sus huellas usar `backfill --offline`.
+   Para recuperar un XML guardado sin indexar se puede usar `update --offline`
+   con el directorio privado ya creado. Faltantes sin red dejan un fallo.
+3. Conservar la salida JSON de la ejecución en un lugar privado. Incluye
+   transiciones por fecha, solicitudes, XML analizados y el plan restante.
+   Los diagnósticos van a stderr. El código 0 indica intervalo contabilizado,
+   2 indica fallos en el intervalo y 3 indica pendientes sin fallos. No repetir
+   en bucle ante errores. Acotar el intervalo si una fecha bloquea el lote.
+   Consultar `borme.errors` con el propietario para conocer el motivo.
+4. Un calendario guardado antes de cerrar el día solicitado se renueva al
+   necesitar ese día. No se revalida automáticamente lo ya contabilizado.
+   Para cotejar una corrección usar un solo día, por ejemplo
+   `python -m borme_search.archive backfill 09 2025-01-03 2025-01-03 --refresh-day`.
+   Si falla, `refresh_day_required` exige repetir esa revalidación expresa.
+   La caché antigua no resuelve el fallo. Se conservan manifiestos anteriores,
+   errores, originales y versiones por huella. `notice` admite la versión
+   concreta con su SHA. No se necesita una migración nueva.
+
+Los rangos de `find` y cobertura corresponden a publicación. En `notice`,
+`registrations` identifica cada párrafo desde cero, hoja, número de inscripción
+(I/A) y fecha registral si es inequívoca. I/A no expresa tomo ni folio. La
+inscripción puede ser del año anterior. No se infiere la fecha del acuerdo
+ni se incorpora el año anterior al archivo.
+
+### Diferencia con PLACSP
+
+En contratación, revisar `procurement_coverage` por canal y paquete publicado.
+Elegir los meses faltantes de forma explícita con el backfill de contratación
+existente. El proceso de adquisición de PLACSP descarga el paquete antes de
+determinar si el lote ya estaba procesado. No ofrece la misma omisión de
+descargas que este plan BORME. Las fechas de adjudicación se filtran aparte
+y no se deducen de la publicación. Doce paquetes procesados no garantizan
+un censo de adjudicaciones. No sumar observaciones de canales solapados.
