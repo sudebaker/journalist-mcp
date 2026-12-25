@@ -1,5 +1,5 @@
 name: institutional_ads
-description: "Memorias oficiales de publicidad institucional. Busca por fragmento literal de campaña y consulta una ficha por card_id. Importes en céntimos EUR. Cobertura parcial. Coste publicado por soporte, sin acreditar pago, titularidad ni IVA."
+description: "Publicidad institucional. Catálogos euskadi-2024 (PDF), madrid-national-2024 y madrid-national-2025 (XLSX nacional). En Madrid consulta una vista por vez, sin vincular campañas y soportes. Indica año, IVA, hoja y fila. Sin acreditar pagos ni titularidad."
 command: python3
 args: [main.py]
 timeout: 8s
@@ -10,5 +10,10 @@ input_schema:
   properties:
     catalog: {type: string, description: "Clave del informe, por ejemplo euskadi-2024"}
     campaign: {type: string, minLength: 1, maxLength: 120}
-    card_id: {type: string, pattern: '^[0-9]+:[0-9]+$', description: "Página y línea de Nombre. Devuelve las tablas conciliadas."}
-    offset: {type: integer, minimum: 0, maximum: 10000}
+    card_id: {type: string, pattern: '^[0-9]+:[0-9]+$', description: "PDF página:línea o XLSX índice de hoja:fila. Usar sin otros filtros."}
+    offset: {type: integer, minimum: 0, maximum: 30000}
+    kind: {type: string, enum: [unit, campaign, support], description: "Solo XLSX. Por defecto campaign, o support al filtrar por soporte o medio."}
+    unit: {type: string, maxLength: 500, description: "Unidad municipal exacta (XLSX)"}
+    quarter: {type: integer, minimum: 1, maximum: 4, description: "Trimestre de campaña o soporte (XLSX)"}
+    medium: {type: string, maxLength: 500, description: "Medio exacto (XLSX)"}
+    support: {type: string, maxLength: 500, description: "Soporte exacto (XLSX)"}
