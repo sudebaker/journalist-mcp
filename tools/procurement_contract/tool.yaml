@@ -1,5 +1,5 @@
 name: procurement_contract
-description: "Para composición de UTE usa include_ute. No inferir miembros por el nombre, repartir importes ni sumar versiones. Recupera versiones y retiradas por identificador Atom exacto en su fuente; no infiere estado vigente. Requiere dataset y source_id exacto (identificador Atom). period o periods son opcionales; no enviar ambos."
+description: "Ejecución catalana archivada: dataset pscp_execution y source_id ID numérico de publicación como texto, sin periodos. Para modificaciones PLACSP usa include_execution. No calcular pagos ni sumar eventos. Para composición de UTE usa include_ute. No inferir miembros por el nombre, repartir importes ni sumar versiones. Recupera versiones y retiradas por identificador Atom exacto en su fuente; no infiere estado vigente. En PLACSP se requiere dataset y source_id Atom exacto. period o periods son opcionales; no enviar ambos."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -8,8 +8,8 @@ input_schema:
   properties:
     dataset:
       type: string
-      enum: [placsp_profiles, placsp_aggregated, placsp_minor]
-      description: "Obligatorio: placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP). Usar el literal exacto; no traducir ni inventar valores."
+      enum: [placsp_profiles, placsp_aggregated, placsp_minor, pscp_execution]
+      description: "pscp_execution (solo publicación catalana por ID), placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP). Usar el literal exacto; no traducir ni inventar valores."
     periods:
       type: array
       items: {type: string}
@@ -34,9 +34,14 @@ input_schema:
     include_local_unverified:
       type: boolean
       default: false
+    include_execution:
+      type: boolean
+      default: false
+      description: "Adjunta ContractModification de versiones PLACSP verificadas. Puede incluir prórrogas. Cobertura parcial."
     include_ute:
       type: boolean
       default: false
       description: "Por versión y resultado, indicios fiscales U y menciones documentadas revisadas. Cobertura parcial. Sin prueba de pago o vigencia."
+    execution_sha256: {type: string, description: "Solo PSCP. Selecciona la huella exacta si hay varias versiones."}
     source_id: {type: string}
   required: [dataset, source_id]
