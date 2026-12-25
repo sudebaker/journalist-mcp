@@ -9,7 +9,7 @@ input_schema:
     include_bidders:
       type: boolean
       default: false
-      description: "Añade bidder_competition solo sobre listas revisadas del XML PLACSP. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
+      description: "Añade bidder_competition solo sobre listas revisadas en XML o PDF vinculado a PLACSP. Para PDF cita fase, página y URL. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]

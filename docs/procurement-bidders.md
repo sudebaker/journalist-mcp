@@ -11,9 +11,10 @@ Ejemplo de consulta sobre una muestra, sin suponer que haya actas disponibles.
 El periodo selecciona paquetes publicados y las fechas filtran adjudicaciones.
 `ReceivedTenderQuantity` cuenta ofertas. `WinningParty` identifica al adjudicatario.
 Ninguno prueba quién más concurrió. Véase la [documentación técnica PLACSP](https://contrataciondelestado.es/b2b/DGPE_PLACE_WS_OC_DocumentoTecnico.v3.16.pdf).
-Primera fuente admitida: relación expresa de **presentados** en una única
+La revisión XML verifica la relación expresa de **presentados** en una única
 `cac:TenderResult/cbc:Description` del XML. Se excluyen listas basadas solo en
-nombres, puntuaciones parciales, anuncios que solo dan la cifra, y PDF externos.
+nombres, puntuaciones parciales, anuncios que solo dan la cifra y PDF sin vínculo oficial.
+Para documentos PDF vinculados consultar la sección de admisión documental.
 
 ## Operación sin red
 
@@ -52,6 +53,84 @@ Solo procurement_concentration recibe esas variables. Un fichero por instancia,
 un ZIP por compilación, hasta 100 revisiones, 32 licitadores por lista, 1 MiB.
 Restringir el ámbito si se supera el presupuesto de respuesta de 128000 bytes.
 El operador de confianza debe conservar cada original y versión anterior.
+
+## Admisión de actas y decretos PDF
+
+Solo para el operador. Se usa el mismo MCP y el mismo argumento include_bidders.
+El servidor lee el fichero de evidencias compilado y fijado por SHA-256. No abre
+PDF, no recibe rutas o documentos del cliente y no realiza descargas.
+
+Partir del JSON de revisión anterior con los mismos campos de anclaje al ZIP,
+miembro, ordinal, expediente y versión exacta. Para PDF se exige un único
+resultado, sin lotes, con un único adjudicatario NIF/CIF entre los presentados.
+Este ejemplo ficticio sustituye los campos complete y bidders y añade pdf.
+
+```json
+{
+  "complete": true,
+  "pdf": {
+    "phase": "award",
+    "url": "https://contrataciondelestado.es/FileSystem/servlet/GetDocumentByIdServlet?DocumentIdParam=test",
+    "sha256": "<64 hexadecimales del PDF original>",
+    "submitted_count": 2,
+    "scope_reference": {"page": 1, "quote": "Obra ficticia EXP-1"},
+    "count_reference": {"page": 1, "quote": "Dos ofertas"},
+    "sections": [{"page": 1, "quote": "Dos ofertas. Empresa A12345674 y Union U12345674."}]
+  },
+  "bidders": [
+    {"nif": "A12345674", "state": "submitted"},
+    {"nif": "U12345674", "state": "excluded",
+     "state_reference": {"page": 2, "quote": "Excluir a la Union por desistimiento."}}
+  ]
+}
+```
+
+1. Comprobar el enlace exacto en el XML. Para award usar
+   AdditionalPublicationDocumentReference con tipo ACTA_ADJ. Para opening se
+   acepta GeneralDocumentDocumentReference de tipo 1 solo si el operador
+   confirma que es un acta de apertura con la relación íntegra. Una convocatoria
+   o aviso de apertura resulta insuficiente.
+2. Obtener el PDF de la URL pública indicada y conservarlo fuera del repositorio
+   en un directorio privado como `<sha256>.pdf`. Verificar manualmente el
+   origen y comparar objeto, expediente y adjudicación cuando conste. La
+   huella fija los bytes revisados. El compilador no certifica el origen de
+   una copia aportada por terceros ni verifica firmas electrónicas.
+3. Revisar visualmente todas las páginas relevantes. Transcribir el recuento
+   de presentados y las secciones completas en páginas consecutivas, una
+   cita por página. Usar páginas físicas desde 1 y texto de pypdf normalizado
+   con `" ".join(page.extract_text().split())`. Se cotejan citas literales
+   únicas, NIF completos y cantidad con el XML. La interpretación de números
+   escritos en letras y la atribución de cada decisión al licitador son
+   responsabilidad del revisor. Para estados distintos de submitted se
+   exige una cita específica de la decisión. Si queda pendiente una
+   subsanación, solo consta la presentación. No atribuir una exclusión
+   posterior al acta inicial. Abstenerse si faltan identificadores, hay
+   personas físicas, discrepan las cifras o la extracción es ambigua.
+4. Compilar sin red con Python 3.11+ y la versión de pypdf de deployments.
+   Usar un entorno aislado sin privilegios. El proceso de extracción limita
+   CPU, memoria, salida y tiempo en Linux. Rechaza enlaces simbólicos al
+   PDF, cifrado, ficheros de más de 6 MB, más de 30 páginas y textos de más
+   de 32000 caracteres por página. Hasta 12 revisiones por ejecución.
+   Sin OCR. Se mantienen los límites del ZIP del compilador XML.
+
+```sh
+PYTHONPATH=tools python -m procurement.bidder_pdf paquete.zip revision.json pdfs salida.json
+# Para ampliar otro fichero ya validado, emplear una salida nueva
+PYTHONPATH=tools python -m procurement.bidder_pdf otro.zip otra.json pdfs nueva.json   --base salida.json --base-sha256 "$HUELLA_ANTERIOR"
+```
+
+Revisar el resultado antes de activar la nueva huella. Si falla una revisión
+se rechaza el lote. Para revertir, restaurar la ruta y la huella anteriores.
+Nunca sobrescribir el original. No publicar los JSON privados.
+
+En sample, review.pdf conserva URL, huella, fase, extractor y referencias
+de objeto, recuento y secciones. Cada NIF tiene página y desplazamiento
+desde cero. Las citas de decisión incluyen longitud y huellas de cita
+y página. El servidor no necesita el texto original. Si coinciden todos
+los NIF y estados en un mismo resultado con varias evidencias, se conserva
+corroborating_reviews y se cuenta una vez. Cualquier discrepancia entre
+fases o identificadores deja el resultado en conflicting_reviews hasta
+revisión, sin elegir una fase automáticamente.
 
 ## Lectura de bidder_competition
 
