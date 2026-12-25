@@ -457,3 +457,55 @@ Las fechas de adjudicación y concesión comparten el intervalo inclusivo indica
   compartido de 23 s, 4 s por consulta BDNS y corte MCP de 28 s.
   Para enriquecer una sociedad concreta después, usar el expediente y tratar
   la publicación BORME por nombre solo como candidata.
+
+## Comparación temporal opcional en procurement_company_dossier
+
+Para preguntar qué párrafos mercantiles se inscribieron en los 30 días previos
+a una adjudicación, añadir estos campos a una consulta normal del expediente.
+
+```json
+{
+  "temporal_days": 30,
+  "temporal_basis": "registration",
+  "temporal_direction": "before",
+  "temporal_anchor": "award"
+}
+```
+
+Sin campos temporales se mantiene la respuesta habitual. El cálculo usa solo
+la muestra ya recuperada. No añade descargas, amplía fechas ni sigue páginas.
+Se mantienen los límites de 1 a 5 resultados por fuente o canal, 367 días de
+adjudicación y concesión, hasta 366 días de publicación en archivo o 3 en línea,
+23 segundos de presupuesto compartido y 256.000 bytes de respuesta.
+
+- `temporal_days` activa la comparación. Entero de 0 a 366, límite inclusivo.
+  `delta_days` es la fecha BORME elegida menos la fecha de adjudicación o
+  concesión en días naturales. `before` exige signo negativo, `after` positivo
+  y `both` (predeterminado) admite también el mismo día. Para 0 usar `both`.
+- `temporal_basis` admite `publication` por defecto o `registration` para la
+  inscripción explícita del párrafo de sección A. No se deduce la fecha del
+  acuerdo societario. Las fechas ausentes, inválidas o ambiguas se omiten de
+  la comparación que las necesite. No se sustituyen por otras fechas.
+- `temporal_anchor` selecciona `award`, `grant` o `both` por defecto. Se
+  comparan adjudicaciones del filtro fiscal exacto y concesiones con el
+  identificador explícito en el beneficiario y referencia individual. Las
+  variantes fiscales separadas y las coincidencias de texto quedan fuera.
+  BORME mantiene siempre el carácter de candidato nominal.
+- En `temporal_comparison.pairs`, resolver cada `evidence` desde la raíz de
+  la respuesta. Citar source_id, versión, resultado y canal de adjudicación,
+  o código y URL de consulta de concesión. Para BORME citar CVE, anuncio,
+  URL original y `record.metadata.actos[act_index]` (índice desde cero).
+  Varios cargos de un párrafo no generan pares adicionales. Las referencias
+  coincidentes conservan sus canales sin sumar importes. Versiones o fechas
+  contradictorias para la misma clave quedan en `omissions`.
+- Se revisan los primeros 32 párrafos por anuncio y se muestran hasta 20 pares
+  por menor distancia absoluta, fecha de referencia, diferencia con signo,
+  punteros de evidencia e índice. Comprobar `truncated`, `omissions`, `coverage`
+  y `window_edges`. Si el resultado no cabe, se descarta primero la comparación
+  con aviso de presupuesto. Una muestra vacía o incompleta no prueba ausencia.
+- `publication_continuity` solo describe días de publicación contabilizados.
+  Una inscripción puede publicarse después del corte, por lo que la comparación
+  por inscripción siempre es parcial. Si la ventana cruza los límites disponibles
+  haría falta consultar más publicaciones para cubrirla. El sistema no lo hace
+  automáticamente. Proximidad temporal no acredita identidad, vigencia,
+  causalidad, pago ni irregularidad.
