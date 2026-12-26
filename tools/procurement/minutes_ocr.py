@@ -40,7 +40,8 @@ def fetch(cache, raw, count, client: OCRProvider | None, submit, wait):
         tr.require(not os.path.lexists(package))
         if not submit:
             return dict(status="not_submitted"), []
-        tr.require(client is not None)
+        if client is None:
+            return dict(status="ocr_not_configured"), []
         # El marcador impide repetir el POST tras una respuesta perdida.
         minutes.publish(job, b"uncertain")
         jid = client.submit(raw)
@@ -58,7 +59,8 @@ def fetch(cache, raw, count, client: OCRProvider | None, submit, wait):
     if reused:
         data = pdf.read_file(package, tr.MAX_PACKAGE)
     else:
-        tr.require(client is not None)
+        if client is None:
+            return dict(status="ocr_not_configured"), []
         deadline = time.monotonic() + wait
         while True:
             state = client.status(jid, sha)
@@ -139,11 +141,12 @@ def batch(args, report):
             specs.append(dict({k: row[k] for k in (*minutes.KEYS, "member", "ordinal")}, index=i))
         tr.require(len({r["source_id"] for r, _, _ in selected}) == len(selected))
         start = time.monotonic()
-        client = tr.Transcriptor(os.environ["OCR_API"]) if "OCR_API" in os.environ else None
+        client = tr.Transcriptor(os.environ["OCR_API"]) if os.environ.get("OCR_API") else None
         submissions = 0
+        configured = client is not None
 
         def process(entry, spec, anchor):
-            nonlocal submissions
+            nonlocal submissions, client
             row, doc, info = selected[spec["index"]]
             pin = doc["sha256"]
             fresh = minutes.discover(entry, spec, anchor)
@@ -158,7 +161,15 @@ def batch(args, report):
             if submit and not os.path.lexists(args.cache / (pin + ".job")):
                 submissions += 1
             wait = max(0, args.wait - (time.monotonic() - start))
-            receipt, pages = fetch(args.cache, raw, count, client, submit, wait)
+            try:
+                receipt, pages = fetch(args.cache, raw, count, client, submit, wait)
+            except tr.requests.RequestException:
+                # Preserve uncertain receipts. Continue offline for the rest of this batch.
+                client = None
+                info.update(status="transport_error_check_receipt")
+                return
+            if configured and receipt["status"] == "ocr_not_configured":
+                receipt["status"] = "ocr_unavailable"
             info.update(status=receipt["status"], reused=receipt.get("reused", False))
             if not pages:
                 return
@@ -231,7 +242,7 @@ def main():
     fd = os.open(cache, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        client = tr.Transcriptor(os.environ["OCR_API"]) if "OCR_API" in os.environ else None
+        client = tr.Transcriptor(os.environ["OCR_API"]) if os.environ.get("OCR_API") else None
         result, pages = fetch(cache, raw, count, client, args.submit, args.wait)
         result.update(anchor=anchor,
                       phase=doc["phase"], url=doc["url"], sha256=args.sha256, pages=count,

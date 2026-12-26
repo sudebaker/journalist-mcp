@@ -503,3 +503,13 @@ python -m procurement.minutes_ocr "$INFORME" "$PDF_DIR" "$CACHE_OCR" \
   Repetir con destino nuevo. Los recibos evitan reenvíos y la caché permite
   reproducir las entregas completas sin `OCR_API` ni `--submit`. No sumar
   versiones del mismo resultado ni reemplazar una revisión más detallada.
+
+El lector MCP no invoca Transcriptor. Sin servicio siguen disponibles las
+listas previamente generadas y la revisión manual de PDF. Si falta `OCR_API`
+o está vacía, el operador reutiliza entregas verificables. Una solicitud de
+envío nuevo o un trabajo sin entrega queda pendiente con `ocr_not_configured`.
+Sin petición de envío ni recibo se mantiene `not_submitted`. Ante un error
+de transporte en lote se indica `transport_error_check_receipt` y se continúa
+sin red para los demás documentos (`ocr_unavailable` si necesitan servicio).
+Reconciliar todo envío incierto antes de reintentar. Ninguno de estos estados
+acredita ausencia de licitadores.
