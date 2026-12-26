@@ -12,7 +12,7 @@ from .parser import nodes, parse_entry
 STATES = {"submitted", "admitted", "excluded", "withdrawn"}
 NOTE = ("Muestra documental de adjudicaciones elegibles. Presentados incluye excluidos y "
         "retirados, no implica admisión. Cada UTE cuenta una vez, sin atribución a miembros. "
-        "Sin lista no hay evidencia de concurrencia. Cambios entre ganadores observados "
+        "Sin lista fiscal íntegra no se calculan parejas. Cambios entre ganadores observados "
         "no demuestran acuerdos ni irregularidades. No extrapolar al mercado.")
 
 
@@ -22,7 +22,10 @@ def valid(nif):
 
 
 def check(event):
-    if (event["parser_version"] != PARSER_VERSION or type(event["complete"]) is not bool
+    if "kind" in event:
+        from .bidder_mentions import check as check_mentions
+        return check_mentions(event)
+    if ("mentions" in event or event["parser_version"] != PARSER_VERSION or type(event["complete"]) is not bool
             or not isinstance(event["bidders"], list) or not 1 <= len(event["bidders"]) <= 32
             or ("pdf" not in event and not re.fullmatch("[a-f0-9]{64}", event["description_sha256"]))
             or not re.fullmatch("[a-f0-9]{64}", event["version_sha256"])
@@ -132,6 +135,7 @@ def competition(rows, awards, packages, q):
                 reviews[key].append(e)
     records = {(sid, sha): rec for sid, sha, _, rec in rows}
     sample, excluded = [], Counter()
+    documented = []
     def key_for(a):
         rec = records[a["source_id"], a["version_sha256"]]
         buyers = {i["value"] for i in (rec.get("buyer") or {}).get("identifiers", [])
@@ -146,6 +150,16 @@ def competition(rows, awards, packages, q):
         sid, sha, idx = a["source_id"], a["version_sha256"], a["result_index"]
         record = records[sid, sha]
         matches = reviews[sid, sha, idx, a["lot_id"], record.get("folder_id")]
+        # Separate before comparing signatures or computing fiscal metrics.
+        mentions = [e for e in matches if "kind" in e]
+        if mentions:
+            documented.append(dict(source_id=sid, version_sha256=sha, result_index=idx,
+                                   lot_id=a["lot_id"], award_date=a["date"].isoformat(),
+                                   received_tenders=a["received_tenders"], evidence=mentions))
+            matches = [e for e in matches if "kind" not in e]
+            if not matches:
+                excluded["documented_only"] += 1
+                continue
         if len(matches) > 1 and any("pdf" in e for e in matches):
             # Identical rosters for one result count once. Preserve all references.
             def signature(e):
@@ -177,9 +191,18 @@ def competition(rows, awards, packages, q):
                  "al mismo expediente. Las transiciones se calculan por lotes.")
     if any("pdf" in e for e in events):
         note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
-                 "Citar URL, SHA-256 y páginas de la lista y de cada decisión. "
+                 "Citar URL, SHA-256 y páginas de cada evidencia. "
                  "La admisión inicial no acredita la admisión final.")
-    return dict(review_status=status, coverage="selected_lists_only" if sample else "unknown",
+    extra = {}
+    if documented:
+        documented.sort(key=lambda d: (d["award_date"], d["source_id"], d["result_index"]))
+        extra["documented_participation"] = dict(
+            coverage="selected_mentions_only", identity="unresolved", included_in_metrics=False, lots=len(documented),
+            truncated=len(documented) > q["limit"], sample=documented[:q["limit"]])
+        note += (" Participación documental por lote, identidad fiscal sin resolver. "
+                 "No enlazar etiquetas ni sumar menciones como ofertas. "
+                 "Solo las listas fiscales completas alimentan las métricas.")
+    return dict(**extra, review_status=status, coverage="selected_lists_only" if sample else "unknown",
                 eligible_before_review=len(awards) if packages else None, exclusions=dict(excluded),
                 sample=sample, metric=metrics(sample, q["limit"], key_for) if sample else None, note=note)
 

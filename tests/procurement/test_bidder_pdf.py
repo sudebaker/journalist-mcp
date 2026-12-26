@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import subprocess
 import sys
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
 import unittest
@@ -110,10 +110,83 @@ class BidderPDF(unittest.TestCase):
             specs.append(spec)
         return specs
 
+    def documentary(self, text="Lote 1: U.T.E. Uno SL / Dos SA excluida."):
+        if not hasattr(self, "_first_lot"):
+            self._first_lot = self.with_lots()[0]
+        spec = deepcopy(self._first_lot)
+        self.anchor.update(catalog_url=pdf.ute.DATASETS["placsp_profiles"].package("2025-01"))
+        del spec["bidders"]
+        raw = document(["Obra ficticia EXP-1", text])
+        pin = pdf.digest(raw)
+        (self.directory / (pin + ".pdf")).write_bytes(raw)
+        spec.update(kind="documented_participation", complete=False,
+                    mentions=[dict(label="U.T.E. Uno SL / Dos SA", entity_kind="ute",
+                                   state="excluded", reference=dict(page=2, quote=text))],
+                    pdf=dict(phase="award", url=spec["pdf"]["url"], sha256=pin,
+                             scope_reference=dict(page=1, quote="Obra ficticia EXP-1")))
+        return spec
+
+    def test_documentary_not_a_roster(self):
+        from procurement.bidders import check
+        spec = self.documentary()
+        event = self.compile(spec)
+        check(event)
+        self.assertNotIn("bidders", event)
+        self.assertNotIn("excluida", json.dumps(event))
+        self.assertEqual(event["mentions"][0]["reference"]["page"], 2)
+        for override in (dict(complete=True), dict(bidders=[]), dict(mentions=spec["mentions"]*2),
+                         dict(mentions=[dict(spec["mentions"][0], label="Uno SL", entity_kind="company")])):
+            with self.assertRaises(ValueError):
+                self.compile(dict(spec, **override))
+        for override in (dict(complete=True), dict(bidders=[]), dict(kind="other")):
+            with self.assertRaises(ValueError):
+                check(dict(event, **override))
+
+    def test_documentary_cross_lot_and_identifiers(self):
+        from procurement.bidder_mentions import check_label
+        for label in ("Persona", "Titular ***1234** SL", "Nombre 12345678X SL", "Grupo B12345678 SL"):
+            with self.assertRaises(ValueError):
+                check_label(label, "company")
+        for heading in ("Lote 10", "Lotes 1 y 2", "Lote 1 y 10", "Lote 1.2", "Lote 1 / Lote 2"):
+            with self.subTest(heading=heading):
+                with self.assertRaises(ValueError):
+                    self.compile(self.documentary(heading + ": U.T.E. Uno SL / Dos SA excluida."))
+
+        clipped = self.documentary("U.T.E. Uno SL / Dos SA excluida del lote 10")
+        clipped["mentions"][0]["reference"]["quote"] = clipped["mentions"][0]["reference"]["quote"][:-1]
+        with self.assertRaises(ValueError):
+            self.compile(clipped)
+
+    def test_mentions_independent_of_fiscal_metrics(self):
+        r, full = example("first", A, "2024-06-01")
+        partial = dict(full, kind="documented_participation", complete=False,
+                       mentions=[dict(label="Grupo SL")], pdf=dict(phase="opening"))
+        del partial["bidders"]
+        only = analyze([r], [partial, partial])
+        self.assertIsNone(only["metric"])
+        self.assertEqual(only["exclusions"]["documented_only"], 1)
+        doc = only["documented_participation"]
+        self.assertFalse(doc["included_in_metrics"])
+        self.assertEqual(doc["sample"][0]["evidence"], [partial])
+        mixed = analyze([r], [partial, full])
+        self.assertEqual(mixed["metric"], analyze([r], [full])["metric"])
+        self.assertEqual(mixed["documented_participation"], doc)
+        stale = analyze([r], [dict(partial, version_sha256="0"*64)])
+        self.assertNotIn("documented_participation", stale)
+
+    def test_annual_preflight_is_explicit(self):
+        archive, sha, _, _ = self.package()
+        batch = json.loads((self.directory / "review.json").read_bytes())
+        with self.assertRaisesRegex(ValueError, "annual profiles only"):
+            pdf.ute.compile_package(archive, batch, annual_preflight=True)
+        result = pdf.ute.compile_package(archive, dict(batch, period="2024"),
+                                         lambda entry, spec, anchor: anchor, annual_preflight=True)
+        self.assertEqual([a["archive_sha256"] for a in result], [sha, sha])
+
     def package(self):
         specs = self.with_lots()
         archive = self.directory / "fixture.zip"
-        with ZipFile(archive, "w") as package:
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as package:
             package.writestr("a.atom", etree.tostring(self.node.getparent()))
         review = self.directory / "review.json"
         output = self.directory / "output.json"

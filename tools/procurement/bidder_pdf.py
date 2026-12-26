@@ -142,6 +142,8 @@ def within(section, ref):
 def compile_pdf(entry, spec, anchor, directory):
     from .bidders import checked_record, check, valid
 
+    if "mentions" in spec and "kind" not in spec:
+        raise ValueError("explicit documentary review required")
     record = checked_record(entry, spec)
     result = scoped_result(entry, record, spec)
     pdf = spec["pdf"]
@@ -156,6 +158,11 @@ def compile_pdf(entry, spec, anchor, directory):
     raw = read_file(directory / (pin + ".pdf"), MAX_PDF)
     if not raw.startswith(b"%PDF-") or digest(raw) != pin:
         raise ValueError("wrong PDF bytes")
+    if "kind" in spec:
+        from .bidder_mentions import KIND, compile_mentions
+        if spec["kind"] != KIND:
+            raise ValueError("unknown review kind")
+        return compile_mentions(spec, anchor, code, *extract(raw))
     count = pdf["submitted_count"]
     if (spec["complete"] is not True or type(count) is not int or not 1 <= count <= 32
             or count != result["received_tenders"] or count != len(spec["bidders"])):
@@ -254,6 +261,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("archive", "review", "directory", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--annual-preflight", action="store_true")
     parser.add_argument("--base", type=Path)
     parser.add_argument("--base-sha256")
     args = parser.parse_args()
@@ -273,7 +281,8 @@ def main():
     if not 1 <= len(batch["reviews"]) <= 12 or args.directory.is_symlink():
         parser.error("review budget or directory")
     for event in ute.compile_package(args.archive, batch,
-                                     lambda e, s, a: compile_pdf(e, s, a, args.directory)):
+                                     lambda e, s, a: compile_pdf(e, s, a, args.directory),
+                                     annual_preflight=args.annual_preflight):
         if not any({k:v for k,v in old.items() if k != "reviewed_on"} ==
                    {k:v for k,v in event.items() if k != "reviewed_on"} for old in events):
             events.append(event)

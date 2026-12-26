@@ -170,9 +170,61 @@ significado del encabezado, el recuento, las decisiones y la integridad de
 la lista. Abstenerse ante cuadros comunes, referencias cruzadas, listas
 entre páginas o identificaciones dudosas. El compilador conserva en
 `pdf.lot_reference` la etiqueta, página, posición, longitud y huellas.
-El texto de la lista queda fuera del resultado. La validación inicial
-utiliza documentos sintéticos. Falta contrastar este formato con un acta
-oficial de varios lotes antes de utilizarlo en una investigación.
+El texto de la lista queda fuera del resultado. La validación positiva de listas fiscales completas por lote
+utiliza documentos sintéticos. La evidencia documental parcial tiene un criterio distinto.
+
+## Participación documentada sin identificación fiscal completa
+
+Cuando faltan NIF o la lista es parcial, el operador puede documentar hechos
+individuales de sociedades o UTE en lotes explícitos. Esta vía es opcional.
+Conserva los mismos controles del ZIP, versión Atom, expediente, resultado,
+lote, enlace oficial y huella PDF. La revisión de lista íntegra sigue
+exigiendo sus propios recuentos, NIF y decisiones.
+
+Usar la misma CLI y los campos de identificación de la revisión por lote.
+Para perfiles anuales (periodo de cuatro dígitos), añadir
+`--annual-preflight` para verificar todos los miembros y CRC con los límites
+anuales antes de leer el Atom elegido. No cambia los límites mensuales.
+En la revisión, omitir `bidders` y los campos PDF de recuento y secciones.
+Conservar en `pdf` solo `url`, `sha256`, `phase` y `scope_reference`.
+Este fragmento ficticio ilustra los campos adicionales de la revisión.
+
+```json
+{
+  "kind": "documented_participation",
+  "complete": false,
+  "mentions": [{
+    "label": "Ejemplo SL",
+    "entity_kind": "company",
+    "state": "ranked",
+    "reference": {"page": 2, "quote": "Lote 1. Clasificación de ofertas. 2. Ejemplo SL"}
+  }]
+}
+```
+
+El revisor confirma visualmente la denominación íntegra, su carácter
+empresarial, el lote, la fase y el sentido de cada decisión. Usar `company`
+o `ute` para la unión completa, nunca sus miembros por separado. El formato
+conservador admite formas societarias reconocibles y UTE con rótulo explícito.
+Omitir personas físicas, identificadores, rótulos ambiguos y menciones sin
+contexto suficiente. Usar `listed` para una oferta listada, `ranked` para
+clasificación, `admitted`, `excluded` o `withdrawn` solo con decisión expresa.
+No inferir admisión final ni adjudicación de la posición. Cada cita debe
+ser única en su página e incluir el lote y la denominación literal una vez.
+Abstenerse ante encabezados conjuntos o tablas partidas sin contexto local.
+El programa comprueba localización y anclaje. La interpretación es humana.
+Mantener originales y revisión en privado. La salida compilada conserva
+rótulos, estados, páginas, posiciones y huellas, sin transcribir los párrafos.
+
+Con `include_bidders=true`, leer `bidder_competition.documented_participation`
+cuando exista. `lots` cuenta lotes con menciones seleccionadas, `sample` se
+limita por `limit` y `received_tenders` procede del XML. La ausencia del bloque
+no determina si hubo ofertas. No unir rótulos entre lotes o documentos,
+ni equiparar menciones con ofertas. `exclusions.documented_only` cuenta lotes
+con solo esta evidencia. Si también hay lista fiscal, se evalúa por separado.
+Una mención nunca completa una lista, cambia el ganador o aporta una pareja,
+transición o cuota. Sin listas válidas, `bidder_competition.metric` queda en
+`null` aunque haya participación documentada.
 
 ## Lectura de bidder_competition
 
