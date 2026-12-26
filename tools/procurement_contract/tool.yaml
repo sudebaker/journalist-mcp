@@ -1,5 +1,5 @@
 name: procurement_contract
-description: "Versiones y retiradas por dataset y source_id. PLACSP requiere ID Atom exacto, period o periods opcionales. include_execution añade modificaciones y include_ute composición documentada sin repartir importes. Página de 1–50 (limit). Si necesitas más, copia next_offset en offset (0–10000). En local_minor usa NIF A/B (hasta 5 fichas, offset 0–100) y compara mediante compare_dataset y compare_source_id sin inferir identidad. En pscp_execution usa ID numérico de publicación como texto, solo execution_sha256 opcional sin periodos ni paginación. En PLACSP y PSCP comparación temporal opcional con los cuatro calendar_*. No deduzcas vigencia, causalidad ni pagos."
+description: "Versiones y retiradas por dataset y source_id. PLACSP requiere ID Atom exacto, period o periods opcionales. include_execution añade modificaciones y include_ute composición documentada sin repartir importes. Página de 1–50 (limit). Si necesitas más, copia next_offset en offset (0–10000). En local_minor usa NIF A/B (hasta 5 fichas, offset 0–100) y compara mediante compare_dataset y compare_source_id sin inferir identidad. En rpc_cat consulta el Registro público catalán por código de organismo:expediente exactos, sin periodos ni paginación. Liquidación no acredita pago. En pscp_execution usa ID numérico de publicación como texto, solo execution_sha256 opcional sin periodos ni paginación. En PLACSP y PSCP comparación temporal opcional con los cuatro calendar_*. No deduzcas vigencia, causalidad ni pagos."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -15,8 +15,8 @@ input_schema:
     calendar_days: {type: integer, minimum: 0, maximum: 366, description: "Ventana inclusiva en días antes y después del hito. Máximo 20 fechas de la muestra."}
     dataset:
       type: string
-      enum: [placsp_profiles, placsp_aggregated, placsp_minor, pscp_execution, local_minor]
-      description: "local_minor (fichas revisadas de contratos menores), pscp_execution (solo publicación catalana por ID), placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP). Usar el literal exacto; no traducir ni inventar valores."
+      enum: [placsp_profiles, placsp_aggregated, placsp_minor, pscp_execution, local_minor, rpc_cat]
+      description: "rpc_cat (registro catalán de adjudicación y ejecución por lote), local_minor (fichas revisadas de contratos menores), pscp_execution (solo publicación catalana por ID), placsp_profiles (perfiles de contratante PLACSP), placsp_aggregated (plataformas agregadas sin menores), placsp_minor (contratos menores PLACSP). Usar el literal exacto; no traducir ni inventar valores."
     periods:
       type: array
       items: {type: string}
@@ -50,8 +50,8 @@ input_schema:
       type: boolean
       default: false
       description: "Por versión y resultado, indicios fiscales U y menciones documentadas revisadas. Cobertura parcial. Sin prueba de pago o vigencia."
-    execution_sha256: {type: string, description: "Solo PSCP. Selecciona la huella exacta si hay varias versiones."}
+    execution_sha256: {type: string, description: "Solo PSCP o rpc_cat. Selecciona la huella exacta si hay varias versiones."}
     compare_dataset: {type: string, enum: [placsp_minor, placsp_profiles, placsp_aggregated], description: "Solo local_minor. period o periods restringen publicaciones PLACSP."}
     compare_source_id: {type: string, description: "Solo local_minor. ID Atom exacto junto con compare_dataset."}
-    source_id: {type: string, description: "ID Atom PLACSP, ID de publicación PSCP como texto o NIF A/B en local_minor."}
+    source_id: {type: string, description: "Para rpc_cat usa 10 dígitos del órgano, dos puntos y código exacto de expediente. ID Atom PLACSP, ID de publicación PSCP como texto o NIF A/B en local_minor."}
   required: [dataset, source_id]

@@ -182,3 +182,80 @@ missing_periods los solicitados ausentes. Si no se indican periodos se consulta
 solo lo indexado. no_index_match e index_unavailable no acreditan ausencia de
 cambios. Si hay conflicto o falta de verificación, comprobar la evidencia antes
 de interpretar el resultado.
+
+## Registre públic de contractes de Catalunya
+
+El conjunto [hb6v-jcbf](https://analisi.transparenciacatalunya.cat/Economia/Contractaci-p-blica-a-Catalunya-inscripcions-al-Re/hb6v-jcbf)
+publica inscripciones de organismos autonómicos, locales y de otros ámbitos.
+El adaptador `rpc_cat` sirve tanto a departamentos como a diputaciones en
+ese registro. Es una fuente distinta de la publicación de ejecución PSCP.
+El código de organismo pertenece al registro. No se convierte en NIF ni
+en identificador PLACSP. `subjecte_ambit` describe la administración,
+sin acreditar el lugar de ejecución.
+
+### Captura acotada de operador
+
+Revisar las condiciones de reutilización y el código exacto de organismo
+y expediente en el portal. El siguiente ejemplo usa una clave ficticia.
+Desde la raíz, elegir un directorio privado fuera del repositorio.
+
+```sh
+umask 077
+export PYTHONPATH=tools
+mkdir -m 700 "$CASO/originales"
+python -m procurement.rpc_cat "$CASO/originales" "$CASO/v1.json" '0000000001:DEMO/01'
+```
+
+La CLI solo consulta el recurso oficial por igualdad de ambos campos. Hasta
+cuatro claves por ejecución, una petición por clave nueva, sin redirecciones.
+Admite códigos de diez dígitos y expedientes de hasta cien caracteres con
+letras, números, espacios, punto, guion, barra y guion bajo. Solicita 41 filas
+para detectar exceso. Rechaza respuestas vacías, de más de 40 filas o de más
+de 128 000 bytes. La selección de columnas excluye adjudicatarios, objetos
+y motivos libres. Solo conserva la respuesta de las columnas solicitadas, por
+SHA-256, y un manifiesto con URL reproducible, fecha UTC, filas y versión.
+La consulta remota puede cambiar. El original archivado fija la evidencia.
+
+Comprobar el manifiesto, los originales y la huella impresa. Para reutilizar
+un manifiesto verificado usar una salida nueva y la huella anterior.
+
+```sh
+python -m procurement.rpc_cat "$CASO/originales" "$CASO/v2.json" '0000000001:DEMO/01' \
+  --base "$CASO/v1.json" --base-sha256 "$HUELLA_V1"
+```
+
+Las claves presentes en la base comprueban los originales locales sin red.
+Con `--refresh` se pide una nueva captura de las claves indicadas y se
+conservan las versiones distintas. Una respuesta idéntica no cambia la fecha
+original. Revisar cualquier retirada o corrección antes de exponer el nuevo
+manifiesto. Máximo 100 capturas y 1 MiB por manifiesto.
+
+### Consulta y lectura
+
+Montar únicamente el manifiesto revisado en lectura, limitado al operador
+o root y sin escritura de grupo u otros. Fijar `RPC_CAT_REVIEW_FILE` y
+`RPC_CAT_REVIEW_SHA256` en el servidor. Solo `procurement_contract` recibe
+ambas variables. Para revertir recuperar el par anterior o retirar ambos.
+
+```json
+{"dataset":"rpc_cat","source_id":"0000000001:DEMO/01"}
+```
+
+No admite periodos, filtros de calendario ni paginación. Si aparece
+`select_version`, repetir con una de las huellas en `execution_sha256`.
+`not_in_snapshot` se refiere a la selección local. `not_configured` y
+`unavailable` distinguen configuración ausente y fallo. Ninguna consulta
+MCP descarga datos o requiere acceso a la base de contratación.
+
+- Citar ID de fila, posición desde uno en el original, lote, versión y URL.
+  El orden por ID es reproducible dentro de la captura, no cronológico.
+  Un ID repetido con contenido distinto invalida la captura. Filas con
+  distintos ID e igual importe se conservan sin sumar.
+- `exercici` es el año de inicio de ejecución. La fecha del evento depende
+  de la fase. Una prórroga usa su fecha de inicio y conserva su fin si consta.
+  Una modificación usa la aprobación. Una liquidación usa su propia fecha
+  y distingue cumplimiento y resolución. Un campo ausente queda nulo.
+- `import_adjudicacio` puede corresponder a la adjudicación o a una prórroga.
+  Si se repite en filas de liquidación o modificación, se usa únicamente
+  el importe específico de esa fase. No se deduce IVA, moneda, pago ni coste
+  adicional. Sin enlace automático con otras fuentes por importe o texto.

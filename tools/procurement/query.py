@@ -398,8 +398,11 @@ def main(tool):
             raise RecoverableQueryError("invalid request")
         request_id=request.get("request_id","")
         args = request.get("arguments", {})
-        if tool == "contract" and isinstance(args, dict) and args.get("dataset") == "local_minor":
-            from .local_register import lookup
+        if tool == "contract" and isinstance(args, dict) and args.get("dataset") in ("local_minor", "rpc_cat"):
+            if args["dataset"] == "rpc_cat":
+                from .rpc_cat import lookup
+            else:
+                from .local_register import lookup
             data = lookup(args)
             print(json.dumps(dict(success=True, request_id=request_id, structured_content=data,
                                   content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])))
