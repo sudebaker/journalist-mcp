@@ -205,10 +205,12 @@ def competition(rows, awards, packages, q):
     extra = {}
     if documented:
         documented.sort(key=lambda d: (d["award_date"], d["source_id"], d["result_index"]))
+        singles = sum(d["lot_id"] is None for d in documented)
         extra["documented_participation"] = dict(
-            coverage="selected_mentions_only", identity="unresolved", included_in_metrics=False, lots=len(documented),
+            coverage="selected_mentions_only", identity="unresolved", included_in_metrics=False,
+            lots=len(documented) - singles, single_results=singles,
             truncated=len(documented) > q["limit"], sample=documented[:q["limit"]])
-        note += (" Participación documental por lote, identidad fiscal sin resolver. "
+        note += (" Participación documental por lote o expediente sin lotes (single_results), identidad fiscal sin resolver. "
                  "No enlazar etiquetas ni sumar menciones como ofertas. "
                  "Solo las listas fiscales completas alimentan las métricas.")
     return dict(**extra, review_status=status, coverage="selected_lists_only" if sample else "unknown",

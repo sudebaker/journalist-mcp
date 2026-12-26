@@ -9,7 +9,7 @@ input_schema:
     include_bidders:
       type: boolean
       default: false
-      description: "Añade bidder_competition con listas revisadas y, por separado, documented_participation de PDF por lote sin identidad fiscal resuelta. No cruzar menciones ni usarlas en métricas. Para PDF cita fase, página y URL. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
+      description: "Añade bidder_competition con listas revisadas y, por separado, documented_participation de PDF por lote o expediente sin lotes (single_results) sin identidad fiscal resuelta. No cruzar menciones ni usarlas en métricas. Para PDF cita fase, página y URL. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]

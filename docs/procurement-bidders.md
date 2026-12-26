@@ -176,7 +176,7 @@ utiliza documentos sintéticos. La evidencia documental parcial tiene un criteri
 ## Participación documentada sin identificación fiscal completa
 
 Cuando faltan NIF o la lista es parcial, el operador puede documentar hechos
-individuales de sociedades o UTE en lotes explícitos. Esta vía es opcional.
+individuales de sociedades o UTE en lotes explícitos o en expedientes sin lotes con un único resultado. Esta vía es opcional.
 Conserva los mismos controles del ZIP, versión Atom, expediente, resultado,
 lote, enlace oficial y huella PDF. La revisión de lista íntegra sigue
 exigiendo sus propios recuentos, NIF y decisiones.
@@ -210,17 +210,40 @@ Omitir personas físicas, identificadores, rótulos ambiguos y menciones sin
 contexto suficiente. Usar `listed` para una oferta listada, `ranked` para
 clasificación, `admitted`, `excluded` o `withdrawn` solo con decisión expresa.
 No inferir admisión final ni adjudicación de la posición. Cada cita debe
-ser única en su página e incluir el lote y la denominación literal una vez.
+ser única en su página e incluir la denominación literal una vez y el lote cuando exista.
 Abstenerse ante encabezados conjuntos o tablas partidas sin contexto local.
 El programa comprueba localización y anclaje. La interpretación es humana.
 Mantener originales y revisión en privado. La salida compilada conserva
 rótulos, estados, páginas, posiciones y huellas, sin transcribir los párrafos.
 
+### Expediente sin división en lotes
+
+Usar `lot_id: null` y `result_index: 1` solo cuando el XML tenga un único
+resultado y ninguna declaración o referencia de lote, ni siquiera vacía.
+Revisar el documento completo para descartar otros expedientes y comprobar
+el objeto. La vía conservadora rechaza menciones explícitas de lotes en
+cualquier página y exige que las menciones estén en la página de la cita
+de ámbito. Esa cita identifica el expediente por su código completo o
+incluye `project_excerpt`, un fragmento literal de la cita que coincide con
+el nombre del proyecto del XML sin distinguir mayúsculas (mínimo cinco
+palabras y 24 caracteres). Elegir un fragmento distintivo, nunca una fórmula
+genérica. Ejemplo ficticio de `pdf.scope_reference` en la revisión privada.
+
+```json
+{"page":1,"quote":"Objeto publicado: Reforma del patio del colegio municipal",
+ "project_excerpt":"Reforma del patio del colegio municipal"}
+```
+
+El fichero compilado indica `pdf.scope: single_result` y conserva las huellas
+y posiciones sin copiar las citas. Una lista parcial no resuelve discrepancias
+entre el recuento publicado y el XML. Mantenerlas explícitas en el informe.
+
 Con `include_bidders=true`, leer `bidder_competition.documented_participation`
-cuando exista. `lots` cuenta lotes con menciones seleccionadas, `sample` se
+cuando exista. `lots` cuenta lotes explícitos y `single_results` expedientes sin
+lotes con menciones seleccionadas. La muestra conjunta `sample` se
 limita por `limit` y `received_tenders` procede del XML. La ausencia del bloque
 no determina si hubo ofertas. No unir rótulos entre lotes o documentos,
-ni equiparar menciones con ofertas. `exclusions.documented_only` cuenta lotes
+ni equiparar menciones con ofertas. `exclusions.documented_only` cuenta resultados
 con solo esta evidencia. Si también hay lista fiscal, se evalúa por separado.
 Una mención nunca completa una lista, cambia el ganador o aporta una pareja,
 transición o cuota. Sin listas válidas, `bidder_competition.metric` queda en
