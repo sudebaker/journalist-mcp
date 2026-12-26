@@ -1,5 +1,6 @@
 """Offline admission of reviewed PLACSP PDFs. Never fetch a URL or accept MCP file arguments."""
 import argparse
+from collections import Counter
 from datetime import date
 from hashlib import sha256
 import json
@@ -89,13 +90,60 @@ def citation(pages, spec):
                 quote_sha256=digest(quote.encode()), page_sha256=digest(text.encode()))
 
 
+def scoped_result(entry, record, spec):
+    # checked_record already resolves the lot of this exact TenderResult.
+    lot = spec["lot_id"]
+    if lot is not None:
+        # Normalization reads the first value. Reject duplicate XML keys before
+        # attaching a list to a result, even if the first value matches.
+        folder = nodes(entry, "ext:ContractFolderStatus")[0]
+        if any(len(nodes(n, "cbc:ID")) != 1 for n in nodes(folder, ".//cac:ProcurementProjectLot")):
+            raise ValueError("ambiguous lot declaration")
+        for result in nodes(folder, "cac:TenderResult"):
+            fields = nodes(result, "cbc:ProcurementProjectLotID")
+            project_fields = nodes(result, "cac:AwardedTenderedProject/cbc:ProcurementProjectLotID")
+            if (len(fields) > 1 or len(project_fields) > 1
+                    or any(not (f.text or "").strip() for f in fields + project_fields)):
+                raise ValueError("ambiguous XML lot key")
+        selected = nodes(folder, "cac:TenderResult")[spec["result_index"] - 1]
+        if len(nodes(selected, "cbc:ReceivedTenderQuantity")) != 1:
+            raise ValueError("ambiguous XML offer count")
+        declared = Counter(item["lot_id"] for item in record["lots"])
+        results = [ute.lot(item) for item in record["results"]]
+        if (not isinstance(lot, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", lot)
+                or declared[lot] != 1 or results.count(lot) != 1
+                or any(not item or declared[item] != 1 for item in results)):
+            raise ValueError("ambiguous lot or result")
+    return record["results"][spec["result_index"] - 1]
+
+
+def lot_heading(lot, sections, refs, pages):
+    # Only one self-contained roster. Do not assign shared tables by proximity.
+    if len(sections) != 1:
+        raise ValueError("one self-contained section per lot required")
+    text = sections[0]["quote"]
+    heading = re.match(r"(?ai:lote?) " + re.escape(lot) + r":(?= )", text)
+    if not heading or re.search(r"(?i)\b(?:lotes?|lots?)\b", text[heading.end():]):
+        raise ValueError("expected an explicit single lot heading")
+    section = refs[0]
+    if section["offset"] and not pages[section["page"]-1][section["offset"]-1].isspace():
+        raise ValueError("heading inside another token")
+    return dict(label=heading.group(), page=section["page"], page_sha256=section["page_sha256"],
+                offset=section["offset"], length=heading.end(),
+                quote_sha256=digest(heading.group().encode()))
+
+
+def within(section, ref):
+    return (ref["page"] == section["page"] and ref["page_sha256"] == section["page_sha256"]
+            and section["offset"] <= ref["offset"]
+            and ref["offset"] + ref["length"] <= section["offset"] + section["length"])
+
+
 def compile_pdf(entry, spec, anchor, directory):
     from .bidders import checked_record, check, valid
 
     record = checked_record(entry, spec)
-    if record["lots"] or spec["lot_id"] is not None or len(record["results"]) != 1:
-        raise ValueError("PDF requires one unambiguous contract without lots")
-    result = record["results"][0]
+    result = scoped_result(entry, record, spec)
     pdf = spec["pdf"]
     tag, code = TYPES[pdf["phase"]]
     url, pin = pdf["url"], pdf["sha256"]
@@ -148,8 +196,10 @@ def compile_pdf(entry, spec, anchor, directory):
                     extractor="pypdf-" + version, sections=citations, submitted_count=count,
                     scope_reference=citation(pages, pdf["scope_reference"]),
                     count_reference=citation(pages, pdf["count_reference"]))
+    if spec["lot_id"] is not None:
+        document["lot_reference"] = lot_heading(spec["lot_id"], sections, citations, pages)
     event = dict(anchor, source_id=record["source_id"], version_sha256=record["version_sha256"],
-                 folder_id=record["folder_id"], result_index=1, lot_id=None, complete=True,
+                 folder_id=record["folder_id"], result_index=spec["result_index"], lot_id=spec["lot_id"], complete=True,
                  reviewed_on=date.today().isoformat(), bidders=bidders, pdf=document)
     check(event)
     return event
@@ -160,16 +210,38 @@ def check_pdf(event):
     if (not official(pdf["url"]) or TYPES[pdf["phase"]][1] != pdf["document_type"]
             or not re.fullmatch("[a-f0-9]{64}", pdf["sha256"])
             or pdf["submitted_count"] != len(event["bidders"]) or not event["complete"]
-            or event["lot_id"] is not None or event["result_index"] != 1
+            or type(event["result_index"]) is not int or event["result_index"] < 1
+            or type(pdf["submitted_count"]) is not int
             or not 1 <= len(pdf["sections"]) <= MAX_PAGES):
         raise ValueError("invalid PDF evidence")
     refs = [pdf["scope_reference"], pdf["count_reference"], *pdf["sections"]]
+    lot = event["lot_id"]
+    if lot is None:
+        if event["result_index"] != 1 or "lot_reference" in pdf:
+            raise ValueError("unexpected lot reference")
+    else:
+        section = pdf["sections"][0]
+        heading = pdf["lot_reference"]
+        if (not isinstance(lot, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", lot)
+                or not re.fullmatch(r"(?ai:lote?) " + re.escape(lot) + ":", heading["label"])
+                or heading["length"] != len(heading["label"])
+                or heading["quote_sha256"] != digest(heading["label"].encode())
+                or len(pdf["sections"]) != 1 or not within(section, heading)
+                or heading["offset"] != section["offset"]
+                or not within(section, pdf["count_reference"])):
+            raise ValueError("invalid lot scope")
+        refs.append(heading)
     for b in event["bidders"]:
         if not any(b["page"] == s["page"] and s["offset"] <= b["offset"]
                    and b["offset"]+9 <= s["offset"]+s["length"] for s in pdf["sections"]):
             raise ValueError("invalid bidder position")
         if b["state"] != "submitted":
-            refs.append(b["state_reference"])
+            decision = b["state_reference"]
+            if lot is not None and (not within(section, decision)
+                                    or not decision["offset"] <= b["offset"]
+                                    <= decision["offset"] + decision["length"] - 9):
+                raise ValueError("decision must cite this bidder within the lot")
+            refs.append(decision)
     for c in refs:
         if (type(c["page"]) is not int or not 1 <= c["page"] <= MAX_PAGES
                 or not 0 <= c["offset"] < c["offset"]+c["length"] <= MAX_TEXT

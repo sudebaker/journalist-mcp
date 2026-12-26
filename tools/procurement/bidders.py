@@ -83,7 +83,16 @@ def compile_review(entry, spec, anchor):
     return event
 
 
-def metrics(sample, limit):
+def metrics(sample, limit, key_for):
+    # Reuse the same buyer/folder key as the exclusion of duplicate lots.
+    folders = [key_for(item)[:2] for item in sample]
+
+    def count_folders(indices):
+        keys = {folders[i] for i in indices}
+        if any(len(ids) != 1 or not ids[0] or not folder for ids, folder in keys):
+            return None
+        return len(keys)
+
     pair_lots = defaultdict(list)
     wins = Counter()
     for index, entry in enumerate(sample):
@@ -105,9 +114,10 @@ def metrics(sample, limit):
                 changes += int(previous != current)
             previous = current
         pairs.append(dict(pair=list(pair), joint_lots=len(indices), sample_indices=indices,
+                          distinct_buyer_folders=count_folders(indices),
                           winner_changes=changes if transitions else None, comparable_transitions=transitions))
     n = len(sample)
-    return dict(lots=n, wins_by_nif=dict(wins), hhi_10000=round(10000*sum(v*v for v in wins.values())/n**2, 2),
+    return dict(lots=n, distinct_buyer_folders=count_folders(range(n)), wins_by_nif=dict(wins), hhi_10000=round(10000*sum(v*v for v in wins.values())/n**2, 2),
                 distinct_pairs=len(pair_lots), truncated=len(pair_lots)>limit, pairs=pairs)
 
 
@@ -161,13 +171,17 @@ def competition(rows, awards, packages, q):
             sample.append(dict(ref(a), review=event, winner=winner, received_tenders=a["received_tenders"]))
     sample.sort(key=lambda x: (x["award_date"], x["source_id"], x["result_index"]))
     note = NOTE
+    if sample:
+        note += (" distinct_buyer_folders cuenta combinaciones de ID_PLATAFORMA y expediente, "
+                 "o null si faltan identificadores inequívocos. Varios lotes pueden pertenecer "
+                 "al mismo expediente. Las transiciones se calculan por lotes.")
     if any("pdf" in e for e in events):
         note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
                  "Citar URL, SHA-256 y páginas de la lista y de cada decisión. "
                  "La admisión inicial no acredita la admisión final.")
     return dict(review_status=status, coverage="selected_lists_only" if sample else "unknown",
                 eligible_before_review=len(awards) if packages else None, exclusions=dict(excluded),
-                sample=sample, metric=metrics(sample, q["limit"]) if sample else None, note=note)
+                sample=sample, metric=metrics(sample, q["limit"], key_for) if sample else None, note=note)
 
 
 if __name__ == "__main__":
