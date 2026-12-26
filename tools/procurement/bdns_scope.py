@@ -47,6 +47,8 @@ def batch(numbers, start, end, limit, deadline, page=None):
                      day_states=dict(Counter(v["state"] for v in days.values())),
                      days=dict(list(days.items())[:10]), days_truncated=len(days) > 10,
                      days_sha256=canonical_sha256(days), terms=sample["terms"], endpoint=sample["endpoint"])
+        if "capture_health" in sample:
+            scope["capture_health"] = sample["capture_health"]
         if page and sample["coverage"] in ("partial", "pages_read"):
             scope.update(checked_companies=len(numbers), matched_companies=len(counts),
                          matched_grants=sum(counts.values()), matches_sha256=canonical_sha256(versions),

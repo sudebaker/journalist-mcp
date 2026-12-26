@@ -147,3 +147,40 @@ recorrió el total anunciado en ese filtro en el momento de captura. Revisar
 también caducidad y fallos. Las capturas anteriores carecen de estos campos.
 Los lectores anteriores muestran cobertura parcial sin explicar el filtro.
 Los límites de páginas y vigencia, retiradas y purga siguen siendo los mismos.
+
+## Auditoría local de capturas
+
+Desde la raíz, con `BDNS_READ_DSN` del lector y el ID numérico oficial de la
+región de impacto en `REGION_ID`, comprobar un intervalo de fechas de concesión.
+
+```sh
+PYTHONPATH=tools python -m bdns.coverage --start 2025-01-01 --end 2025-12-31 \
+  --impact-region "$REGION_ID" --warning-hours 24
+```
+
+Para capturas sin filtro regional, sustituir `--impact-region "$REGION_ID"`
+por `--unfiltered`. Se admiten hasta 366 días, dentro del año corriente y
+los cuatro anteriores, hasta hoy. La consulta solo lee metadatos de
+`bdns.latest` en una transacción de lectura. No consulta beneficiarios ni
+la API, no revalida capturas y no instala tareas. La fecha `checked_at`
+corresponde al reloj de PostgreSQL.
+
+* Salida 0. Todas las páginas del ámbito solicitado constan leídas y sin
+  avisos dentro del horizonte (1 a 168 horas, por defecto 24). Una región
+  de impacto no acredita domicilio, cobertura nacional ni un censo.
+* Salida 1. Revisar `alerts` por intervalos antes de actuar. Cada día cuenta
+  una vez. `leaving_window` tiene prioridad cuando el cambio de año en Madrid
+  va a retirar el día del histórico. Revisar `scope_conflict` antes de
+  sincronizar y conservar el filtro original. Distinguir huecos, fallos,
+  caducidad a siete días, ámbitos mixtos y lecturas parciales. Para
+  `expiring`, revisar el mantenimiento y revalidar solo fechas autorizadas.
+* Salida 2. Argumentos inválidos o comprobación indisponible. No interpretar
+  como ausencia de concesiones.
+
+En modo local, `bdns_search`, el expediente y el cruce inverso comparten
+`capture_health`. Los recuentos cubren todo el intervalo aunque se muestren
+diez capturas. MCP indica hasta tres intervalos por motivo y cuántos omite.
+El operador devuelve todos y comprueba además el ámbito solicitado y el
+cambio de año. En el expediente, `BDNS_fecha_concesion` indica las fechas
+consultadas y `BDNS_concesion_nacional` queda a null en local. Una concesión
+no acredita un pago.
