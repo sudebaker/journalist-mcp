@@ -116,6 +116,9 @@ los últimos por fecha y CVE, con número de coincidencias e indicador de corte.
   NIF en sus párrafos de identificación. La búsqueda funciona desde la
   titular y desde cada participada. Las demás participadas dependen de la
   titular publicada. No son filiales de la empresa consultada por ese hecho.
+- `wholly_owned` recoge la titularidad de todas las participaciones cuando la
+  declaración no precisa la vía. El rol `holder` conserva esa incertidumbre.
+  Solo `direct_holder` permite describir una titularidad directa declarada.
 - `same_sole_holder_unidentified` recoge dos sociedades que declaran el mismo
   socio único sin identificarlo. `owner` queda nulo. La absorbente no se
   convierte en matriz por el hecho de absorber a la otra.
@@ -146,11 +149,49 @@ PYTHONPATH=tools python -m procurement.company_groups "$ARCHIVO_XML" "$REVISION_
    impresa. El ejecutor limita ambas variables al expediente. Para revertir
    recuperar el par anterior o quitar ambas. El cliente no elige archivos.
 
-La primera versión reconoce dos estructuras textuales en castellano con
-roles, cabecera y declaración compatibles. Rechaza estructuras no reconocidas,
-NIF contradictorios, avisos de rectificación y distintas versiones de un
-mismo CVE en un lote. Repetir una referencia idéntica no duplica el anuncio.
-Una revisión nueva requiere compilar otra versión. No hay rastreo automático
-de retiradas ni catálogo nacional completo. `not_configured`, `unavailable`
-y `not_found_in_reviewed_notices` distinguen configuración ausente, fallo y
-ausencia dentro de la selección revisada. Ninguno descarta otros vínculos.
+El lector admite catálogos v1 y v2. El compilador genera v2 y mantiene las
+estructuras anteriores. Reconoce también fichas de identificación separadas
+por rol con NIF en el párrafo siguiente, y pares de sociedades con razón
+social completa, NIF y declaración separada de titularidad íntegra. Citar
+`name_paragraph` cuando el nombre y el NIF estén en párrafos distintos.
+`counterparty_nifs` y `counterparty_role` delimitan las contrapartes del NIF
+consultado dentro de cada anuncio. Desde una participada solo se señala
+a la titular. Las demás sociedades del anuncio se conservan como contexto.
+Una absorción asimilada, una fusión inversa o una sucesión universal por sí
+solas no justifican atribuir el control de la absorbida a la absorbente.
+Nunca transferir contratos de una empresa a otra.
+
+### Revisiones y anuncios sustituidos
+
+El operador puede cotejar hasta cuatro XML distintos contra el BOE sin
+escribir en el archivo ni actualizar el catálogo publicado.
+
+```sh
+PYTHONPATH=tools python -m procurement.company_groups "$ARCHIVO_XML" "$REVISION_JSON" --check-origin
+```
+
+Salida 0 si las huellas siguen iguales, 1 si alguna revisión necesita
+atención. Un contenido XML distinto devuelve `review_required`. HTTP 410,
+errores de transporte, páginas de rechazo y XML incompatibles devuelven
+`unavailable`. Ninguno prueba retirada ni cancelación. Guardar y revisar
+las versiones nuevas por separado. Un XML intacto puede tener una corrección
+publicada en otro CVE. Esta comprobación no descubre anuncios posteriores.
+
+Para excluir un anuncio sustituido, añadir a su objeto de revisión el campo
+`superseded_by` con el CVE y SHA-256 del anuncio posterior. Conservar ambos XML.
+Cada original debe aparecer una sola vez con la misma decisión. Este adaptador
+acepta la fórmula expresa «Esta publicación deja sin efecto los anuncios de
+fusión por absorción de estas sociedades publicados en el BORME número…».
+Contrasta número de diario, fecha anterior, roles y conjunto de denominaciones
+de la cabecera. La normalización de vocales acentuadas y formas legales en
+este contraste solo sirve para comprobar la exclusión revisada por el operador.
+Ante homónimos u otra ambigüedad, detener la publicación y revisar las fuentes.
+
+El catálogo conserva ambas referencias y el párrafo en `superseded`. Las
+sustituciones no transfieren NIF ni generan relaciones nuevas. El expediente
+indica cuántos anuncios se excluyeron en todo el catálogo, sin atribuirlos al
+NIF consultado. Si todos se excluyen devuelve `no_eligible_notices`. Las
+rectificaciones fuera de la estructura admitida requieren revisión manual.
+`not_configured`, `unavailable` y `not_found_in_reviewed_notices` distinguen
+configuración ausente, fallo y ausencia dentro de la selección revisada.
+Ninguno descarta otros vínculos ni acredita vigencia.
