@@ -94,3 +94,63 @@ Las pruebas usan datos ficticios siguiendo la estructura del [BORME de 3 de ener
 - En BORME, el sujeto es la sociedad del anuncio, con hoja e inscripción cuando constan. Su vínculo con la consulta sigue siendo candidato por nombre. El objeto es una mención con forma societaria reconocida, como SL o SA, y queda sin identidad resuelta. El rol describe lo publicado, incluido un posible cese. Cada elemento conserva documento, anuncio e índices del evento y del párrafo original. Una corrección o cambio de denominación no crea vínculos adicionales. Los nombres sin forma societaria reconocida permanecen en el anuncio original.
 
 La igualdad entre denominaciones no enlaza entidades. La lista solo representa la muestra y no establece vigencia, titularidad actual, control efectivo ni relaciones indirectas. El límite es de 40 declaraciones. Si la proyección supera el presupuesto de respuesta, se omite primero la lista derivada con `truncated` y el motivo, conservando las referencias originales.
+
+## Grupos documentados en anuncios de fusión
+
+En la consulta habitual añadir `"include_group": true` y especificar el
+NIF de una SA o SL. Por defecto la respuesta se conserva sin esta sección.
+No se añaden herramientas ni llamadas de red. El operador selecciona y
+revisa anuncios de la sección C del BORME. El índice provincial de la
+sección A sigue aportando coincidencias nominales independientes.
+
+`corporate_group` consulta todas las fechas del catálogo local por NIF
+exacto, con independencia de los periodos de contratación, las fechas de
+concesión y los filtros de la sección A. Si se indica CIF expresamente,
+`requires_nif_scheme` conserva el filtro y evita atribuirle una equivalencia.
+No se busca por nombre. Los límites de publicación del catálogo no prueban
+continuidad territorial ni temporal. Se devuelven hasta cinco anuncios,
+los últimos por fecha y CVE, con número de coincidencias e indicador de corte.
+
+- `direct_wholly_owned` exige una declaración expresa de titularidad directa
+  de todas las participaciones, los roles de absorbente y absorbidas y los
+  NIF en sus párrafos de identificación. La búsqueda funciona desde la
+  titular y desde cada participada. Las demás participadas dependen de la
+  titular publicada. No son filiales de la empresa consultada por ese hecho.
+- `same_sole_holder_unidentified` recoge dos sociedades que declaran el mismo
+  socio único sin identificarlo. `owner` queda nulo. La absorbente no se
+  convierte en matriz por el hecho de absorber a la otra.
+- Cada anuncio conserva URL, CVE, fecha de publicación, SHA-256 del XML y
+  posiciones de los párrafos `/documento/texto/p` desde uno. Citar tanto la
+  declaración como la identificación de cada sociedad. La fuente acredita
+  lo declarado en el anuncio. No establece por sí sola el registro de la
+  operación, la fecha efectiva, la situación actual o el perímetro contable.
+  No encadenar relaciones entre anuncios ni consolidar importes.
+
+### Preparación por el operador
+
+1. Desde el documento oficial de BOE abrir su enlace XML. Verificar el CVE,
+   el PDF firmado, la fecha, los párrafos de titularidad, los NIF y las
+   eventuales correcciones. Conservar el original fuera de Git en directorio
+   privado como `<sha256>.xml`. La huella comprueba integridad. La verificación
+   de origen corresponde al operador.
+2. Preparar una lista JSON de hasta 40 objetos con `cve` y `sha256`. Ejecutar
+   desde la raíz con un destino nuevo, preservando versiones anteriores.
+
+```sh
+umask 077
+PYTHONPATH=tools python -m procurement.company_groups "$ARCHIVO_XML" "$REVISION_JSON" "$CATALOGO_NUEVO"
+```
+
+3. Revisar la proyección y montar solo el catálogo en lectura. Configurar
+   `GROUP_REVIEW_FILE` con su ruta y `GROUP_REVIEW_SHA256` con la huella
+   impresa. El ejecutor limita ambas variables al expediente. Para revertir
+   recuperar el par anterior o quitar ambas. El cliente no elige archivos.
+
+La primera versión reconoce dos estructuras textuales en castellano con
+roles, cabecera y declaración compatibles. Rechaza estructuras no reconocidas,
+NIF contradictorios, avisos de rectificación y distintas versiones de un
+mismo CVE en un lote. Repetir una referencia idéntica no duplica el anuncio.
+Una revisión nueva requiere compilar otra versión. No hay rastreo automático
+de retiradas ni catálogo nacional completo. `not_configured`, `unavailable`
+y `not_found_in_reviewed_notices` distinguen configuración ausente, fallo y
+ausencia dentro de la selección revisada. Ninguno descarta otros vínculos.

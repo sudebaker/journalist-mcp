@@ -537,6 +537,10 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 		merged[k] = v
 	}
 
+	if toolName != "procurement_company_dossier" {
+		delete(merged, "GROUP_REVIEW_FILE")
+		delete(merged, "GROUP_REVIEW_SHA256")
+	}
 	if toolName != "procurement_concentration" {
 		delete(merged, "BIDDER_REVIEW_FILE")
 		delete(merged, "BIDDER_REVIEW_SHA256")

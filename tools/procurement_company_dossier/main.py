@@ -15,7 +15,7 @@ from procurement.query import CONTRACT_DATASETS, integer, string
 REQUIRED = {"name", "identifier", "periods", "award_from", "award_to"}
 WINDOW = {"borme_from", "borme_to"}
 ADS = {"ads_catalog", "ads_card_id", "ads_sha256"}
-OPTIONAL = ADS | {"bdns_mode", "scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
+OPTIONAL = ADS | {"include_group", "bdns_mode", "scheme", "datasets", "execution_nuts", "limit", "borme_province", "borme_mode"}
 SOURCE_SECONDS = {"procurement_supplier_profile": 3, "bdns_search": 5, "borme_search": 9}
 TOTAL_SECONDS = 23
 SOURCE_BYTES = 24000
@@ -44,6 +44,9 @@ def arguments(raw):
         raise ValueError("limit debe ser un entero de 1 a 5. Omítelo para usar 3 y conserva los demás filtros.") from None
     args = argparse.Namespace(**values, scheme=scheme, periods=raw["periods"], dataset=datasets,
                               execution_nuts=nuts, limit=limit)
+    args.include_group = raw.get("include_group", False)
+    if type(args.include_group) is not bool:
+        raise ValueError("include_group debe ser booleano")
     args.ads = None
     if ADS & raw.keys():
         if (not ADS <= raw.keys() or not company.analytics.corporate_number(args.identifier)
@@ -144,7 +147,7 @@ def reading_guide(args, result):
         "distinciones": ("Esquema recibido por MCP, no inferido del número. PLACSP solo incorpora el par exacto. "
                          "scheme_review queda fuera de la cronología y del cálculo. BDNS consulta nifCif sin distinguir "
                          "etiqueta. El territorio del concedente no determina la provincia registral BORME. "
-                         "Cita su código y nombre de registry_province. BORME solo por nombre, sin enlace fiscal."),
+                         "Cita su código y nombre de registry_province. BORME A solo por nombre, sin enlace fiscal."),
         "uso": ("Muestra ya consultada. Repite solo por cambio de alcance o fallo recuperable. "
                 "Los paquetes ausentes no se recuperan repitiendo. No sumes canales. "
                 "Cita ID y versión del contrato, código y URL íntegra de consulta BDNS, documento y anuncio BORME. "
@@ -167,7 +170,7 @@ def advertising(args, deadline):
     ref = args.ads
     out = dict(request=ref, status="unavailable", linked=False,
                note="Solo la fila y el rol documentados. No sumar publicidad, contratos y concesiones. "
-                    "No acredita pago, propiedad, vigencia actual ni irregularidad. BORME sigue siendo nominal.")
+                    "No acredita pago, propiedad, vigencia actual ni irregularidad. BORME A sigue siendo nominal.")
     keys = ("ADS_READ_DSN", "ADS_REVIEW_FILE")
     if not all(os.getenv(key) for key in keys):
         return dict(out, status="not_configured")
@@ -263,9 +266,24 @@ def dossier(args):
             result["advertising"] = dict(status="result_budget_exceeded", linked=False)
         if not result["advertising"]["linked"]:
             result["status"] = "partial"
+    if getattr(args, "include_group", False):
+        from procurement import company_groups
+        if args.scheme != "NIF":
+            group = dict(status="requires_nif_scheme", notices=[], interpretation=company_groups.NOTE)
+        elif monotonic() >= deadline:
+            group = dict(status="deadline_exceeded", notices=[])
+        else:
+            group = company_groups.lookup(args.identifier)
+        result["corporate_group"] = group
+        if len(encode(result).encode()) > RESULT_BYTES:
+            group = result["corporate_group"] = dict(status="result_budget_exceeded", notices=[])
+        if group["status"] != "observed" or group.get("truncated"):
+            result["status"] = "partial"
     # Keep the original evidence if long grant URLs leave no room for the guide.
     # Text-only clients consume the serialized envelope in order.
     guided = {"reading_guide": reading_guide(args, result)}
+    if "corporate_group" in result:
+        guided["corporate_group"] = result["corporate_group"]
     if "temporal_comparison" in result:
         guided["temporal_comparison"] = result["temporal_comparison"]
     guided.update(result)
