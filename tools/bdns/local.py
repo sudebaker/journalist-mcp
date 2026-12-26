@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import date
 import os
 
+from .coverage import read_days, summarize
 from .history import LEGAL, URL, corporate_number, today
 
 
@@ -35,14 +36,8 @@ def lookup_many(numbers, start, end, limit, evidence, page=None):
         conn.set_session(readonly=True, isolation_level="REPEATABLE READ")
         with conn, conn.cursor() as cur:
             cur.execute("SET LOCAL statement_timeout='1s'")
-            cur.execute("""SELECT day,id,captured,state,manifest->>'scanned',manifest->>'total_reported',
-                            captured < now()-interval '7 days',manifest->'impact_region_id',manifest->'filter_pages_read',
-                            manifest->'mixed'
-                            FROM bdns.latest WHERE day BETWEEN %s AND %s ORDER BY day""", (first, last))
-            days = {d.isoformat(): dict(snapshot=s, captured=t.isoformat(), state="expired" if expired else state,
-                                         impact_region_id=region, filter_pages_read=read, mixed=bool(mixed),
-                                         scanned=int(n) if n else None, reported=int(total) if total else None)
-                    for d, s, t, state, n, total, expired, region, read, mixed in cur.fetchall()}
+            days, due = read_days(cur, first, last)
+            health = summarize(first, last, days, due, limit=3)
             if page:
                 offset, size = page
                 if not 0 <= offset < len(numbers) or not 1 <= size <= 5:
@@ -63,11 +58,11 @@ def lookup_many(numbers, start, end, limit, evidence, page=None):
                 if row[0]["beneficiario"] != number:
                     raise RuntimeError("beneficiary mismatch")
                 rows[number].append(row)
-    data = {n: render(n, start, end, limit, evidence, days, items) for n, items in rows.items()}
+    data = {n: render(n, start, end, limit, evidence, days, items, health) for n, items in rows.items()}
     return (data, counts, versions) if page else data
 
 
-def render(nif, start, end, limit, evidence, days, rows):
+def render(nif, start, end, limit, evidence, days, rows, health):
     first, last = date.fromisoformat(start), date.fromisoformat(end)
     results = []
     lines = ["BDNS local · Origen de los datos: Intervención General de la Administración del Estado.",
@@ -101,6 +96,19 @@ def render(nif, start, end, limit, evidence, days, rows):
         lines.append(f"Días con filtro de región de impacto BDNS {regions}. Totales del filtro, no nacionales.")
     lines.append(f"Cobertura {status}. Días sin captura {missing}. No es un censo. "
                  "La falta de coincidencias no acredita ausencia de ayudas.")
+    labels = {"missing": "sin captura", "partial": "páginas incompletas",
+              "failed": "fallo de captura", "expired": "captura caducada",
+              "mixed": "ámbito mixto", "expiring": "caducan en las próximas 24 h"}
+    for reason, alert in health["alerts"].items():
+        periods = ", ".join(r["start"] if r["start"] == r["end"] else
+                            f"{r['start']} a {r['end']}" for r in alert["ranges"])
+        extra = alert["omitted_ranges"]
+        lines.append(f"{labels[reason]} · {alert['days']} días · {periods}"
+                     + (f" · {extra} intervalos omitidos" if extra else ""))
+    filtered = health["day_counts"].get("filtered_pages_read", 0)
+    if filtered:
+        lines.append(f"Páginas leídas dentro del filtro de impacto en {filtered} días. "
+                     "No acredita domicilio ni cobertura nacional.")
     for day, v in list(days.items())[:10]:
         lines.append(f"{day} {v['state']} {v['scanned']}/{v['reported']} filas · {v['captured']}")
     if len(days) > 10:
@@ -109,6 +117,6 @@ def render(nif, start, end, limit, evidence, days, rows):
         lines.append("Resultados truncados.")
     return dict(content=[dict(type="text", text="\n".join(lines))],
                 structured_content=dict(source="BDNS", mode="local", target=nif, results=results,
-                                        count=len(results), truncated=len(rows)>limit, days=days,
+                                        count=len(results), truncated=len(rows)>limit, days=days, capture_health=health,
                                         date_from=start, date_to=end, coverage=status, missing_days=missing,
                                         endpoint=URL, terms=LEGAL, remote_checked=False))

@@ -22,6 +22,14 @@ class DossierBoundaryTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_local_grant_window_does_not_claim_national_coverage(self):
+        args = dict(self.args, bdns_mode="local", identifier="B12345674")
+        with patch.object(adapter.company, "call_tool", return_value=(None, "deadline_exceeded")):
+            result = adapter.respond({"arguments": args})["structured_content"]
+        guide = result["reading_guide"]
+        self.assertIsNone(guide["BDNS_concesion_nacional"])
+        self.assertEqual(guide["BDNS_fecha_concesion"], [args["award_from"], args["award_to"]])
+
     def test_invalid_scope_never_calls_tools(self):
         with patch.object(adapter.company, "call_tool") as call:
             for change in ({"limit": True}, {"limit": 6}, {"periods": ["2025", "2025-01"]},
