@@ -199,7 +199,12 @@ def competition(rows, awards, packages, q):
                  "Para cambios entre expedientes usa solo los dos contadores de cross_folder, "
                  "que exige dos claves de órgano y expediente distintas e identificadas.")
     if any("pdf" in e for e in events):
-        note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
+        if any("corroboration" in e.get("pdf", {}) for e in events):
+            note += (" Las listas con corroboration proceden de contraste automático XML/PDF/OCR. "
+                     "submitted solo acredita presentación. Decisiones por nombre quedan sin atribuir.")
+        else:
+            note += " PDF revisados por operador."
+        note += (" opening = apertura, award = adjudicación. "
                  "Citar URL, SHA-256 y páginas de cada evidencia. "
                  "La admisión inicial no acredita la admisión final.")
     extra = {}

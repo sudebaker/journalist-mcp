@@ -66,6 +66,19 @@ class TranscriptorTests(unittest.TestCase):
         self.client.submit.assert_called_once()
         self.client.result.assert_called_once()
 
+    def test_no_service_preserves_pending_and_avoids_new_receipts(self):
+        def offline():
+            return op.fetch(self.root, RAW, 2, None, True, 0)
+        self.assertEqual(offline(), ({"status": "ocr_not_configured"}, []))
+        self.assertFalse(list(self.root.iterdir()))
+        self.client.status.return_value = "procesando"
+        self.fetch()
+        self.assertEqual(offline(), ({"status": "ocr_not_configured"}, []))
+        self.client.status.return_value = "terminado"
+        self.fetch()
+        self.assertTrue(offline()[0]["reused"])
+        self.client.submit.assert_called_once()
+
     def test_unverified_pages_never_become_roster(self):
         self.client.result.return_value = package("truncada")
         info, pages = self.fetch()
