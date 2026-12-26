@@ -55,6 +55,17 @@ class Municipal(unittest.TestCase):
         page = main.query(db, dict(catalog=key, kind="support", quarter=1))
         self.assertEqual(page["scope"], stats)
         self.assertNotIn("filter_totals", page)
+        self.assertEqual(page["filter_totals_scope"]["status"], "not_supported")
+        self.assertEqual(page["applied_filters"], dict(kind="support", quarter=1))
+        cur.fetchall.return_value = []
+        default = main.query(db, dict(catalog=key, support="Ficticio"))
+        self.assertEqual(default["applied_filters"], dict(kind="support", support="Ficticio"))
+        card = main.query(db, dict(catalog=key, card_id="1:2"))
+        self.assertEqual(card["applied_filters"], {"card_id": "1:2"})
+        cur.fetchone.return_value = None
+        missing = main.query(db, dict(catalog=key))
+        self.assertEqual(missing["filter_totals_scope"]["status"], "unavailable")
+        self.assertNotIn("filter_totals", missing)
 
     def test_quarter_mismatch_even_if_year_matches(self):
         data = sheets()

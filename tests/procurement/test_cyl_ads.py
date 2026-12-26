@@ -72,6 +72,9 @@ class AnnualLabels(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ingest.ingest(db, key, root, refresh=True)
         page = main.query(db, dict(catalog=key, year=2025, label_contains="local", offset=10))
+        self.assertEqual(page["applied_filters"], dict(year=2025, label_contains="local"))
+        self.assertEqual(page["filter_totals_scope"]["group_by"], ["year", "medium"])
+        self.assertEqual(page["filter_totals_scope"]["amount_field"], "amount_eur")
         self.assertEqual(page["source"]["sha256"], first["sha256"])
         self.assertEqual(page["filter_totals"][0]["amount_eur"], "11.0132")
         self.assertEqual(len(page["results"]), 1)
