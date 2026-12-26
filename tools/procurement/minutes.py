@@ -103,6 +103,10 @@ def publish(path, data):
 
 def inspect_pages(raw, folder):
     version, pages = pdf.extract(raw)
+    return dict(pypdf=version, **inspect_text(pages, folder))
+
+
+def inspect_text(pages, folder, *, markdown=False):
     hints = []
     for i, text in enumerate(pages, 1):
         ids = {}
@@ -116,8 +120,8 @@ def inspect_pages(raw, folder):
         if ids or lots or match:
             hints.append(dict(page=i, page_sha256=pdf.digest(text.encode()),
                               corporate_ids=sorted(ids), offsets=ids, lot_headings=lots, folder_literal=match))
-    return dict(pypdf=version, page_count=len(pages), hints=hints,
-                participation_candidates=minute_roles.candidates(pages))
+    return dict(page_count=len(pages), hints=hints,
+                participation_candidates=minute_roles.candidates(pages, markdown=markdown))
 
 
 def slot(row, url):

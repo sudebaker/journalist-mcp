@@ -394,3 +394,64 @@ transición o cuota. Sin listas válidas, `bidder_competition.metric` queda en
   intermedios ni se reduce cada expediente a un único ganador. Dos lotes del
   mismo expediente en fechas distintas pueden sumar una transición por lote,
   nunca una entre expedientes.
+
+## Lectura auxiliar con Transcriptor v2
+
+Cuando falte la capa de texto o haya una discrepancia que revisar, el operador
+puede pedir una segunda lectura de **un PDF ya archivado**. El descubrimiento y
+la admisión ordinarios siguen siendo locales. Este paso no recupera enlaces
+bloqueados, HTML de rechazo, NIF ocultos ni actas sin publicar.
+
+Usar únicamente un servidor de confianza autorizado para recibir el documento
+completo, incluida cualquier información personal que pueda contener. Acordar
+retención y acceso antes de enviar el original. Configurar `OCR_API` en el
+entorno del operador, mediante HTTPS o HTTP en loopback. La URL no admite
+credenciales, consultas ni redirecciones. No se usa un proxy del entorno.
+El servidor MCP y el chat no reciben esta opción. Los motores, modelos y
+clasificador pertenecen a [Transcriptor](https://github.com/sudebaker/transcriptor/blob/85e8a31e1bf6e776d2efe6c9a3e7f35994b9f4b7/docs/API.md).
+
+Desde la raíz, con el informe JSON de `procurement.minutes`, el directorio
+de PDF originales y una caché privada separada por proveedor y política de motor:
+
+```sh
+umask 077
+export PYTHONPATH=tools
+mkdir -m 700 "$CACHE_OCR"
+python -m procurement.minutes_ocr "$INFORME" "$PDF_DIR" "$CACHE_OCR" \
+    --folder "$EXPEDIENTE" --sha256 "$SHA_PDF" --submit
+python -m procurement.minutes_ocr "$INFORME" "$PDF_DIR" "$CACHE_OCR" \
+    --folder "$EXPEDIENTE" --sha256 "$SHA_PDF" --wait 60 > "$REVISION"
+```
+
+* Exigir una sola referencia para la combinación de expediente y huella. Si
+  existen varios lotes o versiones, preparar primero un informe de selección
+  inequívoca. Comprobar la procedencia contra el ZIP y la versión de PLACSP.
+* Solo `--submit` permite subir un archivo nuevo. El recibo local evita repetir
+  el POST. Si se pierde la respuesta, `check_submission` exige reconciliar con la
+  cola por SHA-256 antes de recuperar el recibo o iniciar otra captura. Un envío
+  caducado o fallido requiere decisión del operador. No se purgan trabajos del
+  servidor desde aquí. `--wait` limita el sondeo a 0–600 segundos más el tiempo
+  de la petición en curso. Sin espera, repetir la segunda orden más tarde.
+* Mantener protegidos el informe, la caché y el original. Se conserva el paquete
+  tar.gz por huella del PDF y se devuelve también su SHA-256. Se puede volver a
+  procesar sin `OCR_API`. El paquete contiene texto completo, posibles datos
+  personales y diagnósticos. Aplicar su política de retirada también a la copia
+  local. No incluirlo en Git. Para una versión nueva conservar la anterior solo
+  si está permitido y utilizar un directorio de caché nuevo.
+* El adaptador coteja el SHA-256 del PDF con el recibo y el estado del trabajo,
+  comprueba el identificador, nombre, páginas del PDF, manifiesto, certificado
+  y hash del Markdown. Transcriptor añade un salto LF después de calcular
+  `sha256_md`. Límites de 8 MB de paquete y 16 MB descomprimidos. No se extraen
+  rutas del tar. El certificado mide completitud técnica, sin garantía de
+  fidelidad de cifras ni de asignación de columnas.
+* Salida 0 para revisión, 3 para trabajo pendiente o sin lectura certificada
+  y 2 para errores de configuración, transporte o integridad. Las páginas
+  fallidas o truncadas impiden proponer una lista a partir del resto.
+  `only_native`, `only_ocr` y `decision_disagreements` comparan conjuntos
+  de identificadores y pares identificador-estado. Los indicadores de
+  clasificación exigen cabecera de admitidos y coincidencia nominal inequívoca
+  dentro del documento. Los desplazamientos de `ocr` se cuentan por página
+  tras normalizar espacios, conservando el marcado de tabla. Cotejar con el
+  original. `admitted=false` se refiere al ingreso de evidencia en el índice.
+  No trasladar posiciones OCR al texto nativo ni incorporar automáticamente
+  estas pistas a métricas entre contratos.
