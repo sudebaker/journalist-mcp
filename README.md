@@ -9,6 +9,8 @@ JSON contract over stdin/stdout.
 
 ## Highlights
 
+[Operator guide for incremental maintenance and alerts](docs/mantenimiento-incremental.md)
+
 - **Streamable HTTP transport** (only supported MCP transport) (`POST /mcp`, 2025 spec) plus health, metrics,
   upload, and OpenAPI endpoints.
 - **55 tool manifests** discovered from `tools/*/tool.yaml` manifests — no code

@@ -142,13 +142,23 @@ def download(url):
 
 
 def capture(directory, key, records, refresh=False):
-    url = address(key)
+    address(key)
     previous = [r for r in records if r["source_id"] == key]
     if previous and not refresh:
         for record in previous:
             raw = read_file(directory/record["sha256"], 128000)
             require(sha256(raw).hexdigest() == record["sha256"] and json.loads(raw) == record["rows"])
         return "reused_offline"
+    record = fetch_record(directory, key)
+    pin = record["sha256"]
+    if any(old["sha256"] == pin for old in previous):
+        return "unchanged"
+    records.append(record)
+    return "new_snapshot"
+
+
+def fetch_record(directory, key):
+    url = address(key)
     raw = download(url)
     pin = sha256(raw).hexdigest()
     record = dict(version=VERSION, source_id=key, url=url, sha256=pin,
@@ -158,10 +168,7 @@ def capture(directory, key, records, refresh=False):
         f.write(raw)
         f.flush()
         archive_local(Path(f.name), pin, len(raw), directory)
-    if any(old["sha256"] == pin for old in previous):
-        return "unchanged"
-    records.append(record)
-    return "new_snapshot"
+    return record
 
 
 def main():
