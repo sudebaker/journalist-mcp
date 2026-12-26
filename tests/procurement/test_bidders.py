@@ -35,7 +35,8 @@ class Competition(unittest.TestCase):
         m = result["metric"]
         self.assertEqual((m["lots"], m["hhi_10000"], m["wins_by_nif"]), (2, 5000, {A: 1, U: 1}))
         self.assertEqual(m["pairs"][0], dict(pair=[A, U], joint_lots=2, distinct_buyer_folders=2, sample_indices=[0, 1],
-                                           winner_changes=1, comparable_transitions=1))
+                                           winner_changes=1, comparable_transitions=1,
+                                           cross_folder=dict(winner_changes=1, comparable_transitions=1)))
         two["results"][0]["award_date"] = "2024-06-01"
         self.assertIsNone(analyze([one, two], [x, y])["metric"]["pairs"][0]["winner_changes"])
 
@@ -49,7 +50,8 @@ class Competition(unittest.TestCase):
         metric = analyze([one, two], [x, y])["metric"]
         self.assertIsNone(metric["distinct_buyer_folders"])
         self.assertIsNone(metric["pairs"][0]["distinct_buyer_folders"])
-        self.assertEqual(metric["pairs"][0]["comparable_transitions"], 0)
+        self.assertEqual(metric["pairs"][0]["comparable_transitions"], 1)
+        self.assertEqual(metric["pairs"][0]["cross_folder"], dict(comparable_transitions=0, winner_changes=None))
 
     def test_absent_conflict_partial_wrong_version(self):
         r, x = example("first", A, "2024-06-01")
@@ -80,8 +82,12 @@ class Competition(unittest.TestCase):
         y = dict(x, result_index=2, lot_id="2")
         pair = analyze([r], [x, y])["metric"]["pairs"][0]
         self.assertEqual((pair["joint_lots"], pair["distinct_buyer_folders"]), (2, 1))
-        self.assertEqual(pair["comparable_transitions"], 0)
-        self.assertIsNone(pair["winner_changes"])
+        self.assertEqual((pair["comparable_transitions"], pair["winner_changes"]), (1, 1))
+        self.assertEqual(pair["cross_folder"], dict(comparable_transitions=0, winner_changes=None))
+        second["award_date"] = r["results"][0]["award_date"]
+        tied = analyze([r], [x, y])["metric"]["pairs"][0]
+        self.assertEqual((tied["comparable_transitions"], tied["winner_changes"]), (0, None))
+        self.assertEqual(tied["cross_folder"], dict(comparable_transitions=0, winner_changes=None))
 
     def test_only_valid_distinct_legal_identifiers(self):
         _, x = example("first", A, "2024-06-01")

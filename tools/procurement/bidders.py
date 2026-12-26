@@ -108,17 +108,24 @@ def metrics(sample, limit, key_for):
         for i in indices:
             dates[sample[i]["award_date"]].append(i)
         changes = transitions = 0
+        cross_changes = cross_transitions = 0
         previous = None
         for _, lots in sorted(dates.items()):
             # Same-day lots have no order. A third winner breaks this pair's sequence.
             current = lots[0] if len(lots) == 1 and sample[lots[0]]["winner"] in pair else None
-            if previous is not None and current is not None and count_folders((previous, current)) == 2:
+            if previous is not None and current is not None:
                 transitions += 1
-                changes += int(sample[previous]["winner"] != sample[current]["winner"])
+                changed = int(sample[previous]["winner"] != sample[current]["winner"])
+                changes += changed
+                if count_folders((previous, current)) == 2:
+                    cross_transitions += 1
+                    cross_changes += changed
             previous = current
         pairs.append(dict(pair=list(pair), joint_lots=len(indices), sample_indices=indices,
                           distinct_buyer_folders=count_folders(indices),
-                          winner_changes=changes if transitions else None, comparable_transitions=transitions))
+                          winner_changes=changes if transitions else None, comparable_transitions=transitions,
+                          cross_folder=dict(comparable_transitions=cross_transitions,
+                                            winner_changes=cross_changes if cross_transitions else None)))
     n = len(sample)
     return dict(lots=n, distinct_buyer_folders=count_folders(range(n)), wins_by_nif=dict(wins), hhi_10000=round(10000*sum(v*v for v in wins.values())/n**2, 2),
                 distinct_pairs=len(pair_lots), truncated=len(pair_lots)>limit, pairs=pairs)
@@ -188,7 +195,9 @@ def competition(rows, awards, packages, q):
     if sample:
         note += (" distinct_buyer_folders cuenta combinaciones de ID_PLATAFORMA y expediente, "
                  "o null si faltan identificadores inequívocos. Varios lotes pueden pertenecer "
-                 "al mismo expediente. Solo se comparan lotes consecutivos del par en expedientes distintos e identificados.")
+                 "al mismo expediente. winner_changes sobre comparable_transitions mide cambios por lote. "
+                 "Para cambios entre expedientes usa solo los dos contadores de cross_folder, "
+                 "que exige dos claves de órgano y expediente distintas e identificadas.")
     if any("pdf" in e for e in events):
         note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
                  "Citar URL, SHA-256 y páginas de cada evidencia. "
