@@ -83,6 +83,7 @@ class Advertising(unittest.TestCase):
                 ingest.ingest(db,key,"test")
         result = main.query(db,dict(catalog=key,campaign="ficticia"))
         self.assertEqual(result["source"]["sha256"], "a"*64)
+        self.assertNotIn("filter_totals", result)
         self.assertEqual(result["results"][0]["investment_cents"],11000)
         with self.assertRaises(ValueError):
             main.query(db,dict(catalog=key,url="https://example.invalid"))

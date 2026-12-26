@@ -109,7 +109,8 @@ En [publicidad](institutional-ads.md), para un total por filtro basta una llamad
 si la captura aporta `filter_totals`. Cataluña devuelve céntimos netos por tipo
 de gasto y Castilla y León euros por ejercicio y tipo de medio. Mantener estos
 grupos separados. Madrid y Euskadi carecen de ese total filtrado. Una página
-aislada no acredita el gasto total. Distinguir fuente indisponible, ejercicio
+aislada y el campo `scope` del catálogo no acreditan el gasto filtrado.
+Una página vacía puede conservar un total positivo para el filtro. Distinguir fuente indisponible, ejercicio
 sin publicar y página vacía. Frente a `INVALID_ARGUMENTS`, corregir los campos
 indicados antes de reintentar.
 
