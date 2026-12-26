@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
+from html import escape
 import json
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ import time
 from zipfile import BadZipFile
 from urllib.parse import parse_qsl, urlsplit
 
-from . import bidder_pdf as pdf, bidders, ute
+from . import bidder_pdf as pdf, bidders, minute_roles, ute
 from .parser import nodes, value
 
 KEYS = ("folder_id", "source_id", "version_sha256", "lot_id", "result_index")
@@ -115,12 +116,44 @@ def inspect_pages(raw, folder):
         if ids or lots or match:
             hints.append(dict(page=i, page_sha256=pdf.digest(text.encode()),
                               corporate_ids=sorted(ids), offsets=ids, lot_headings=lots, folder_literal=match))
-    return dict(pypdf=version, page_count=len(pages), hints=hints)
+    return dict(pypdf=version, page_count=len(pages), hints=hints,
+                participation_candidates=minute_roles.candidates(pages))
 
 
-def process(rows, directory, fetch=0, pins=None, offset=0):
+def slot(row, url):
+    return pdf.digest(json.dumps([row["version_sha256"], url]).encode())
+
+
+def handoff(rows):
+    # Private offline index. No scripts, automatic requests or inline document text.
+    parts = ['<!doctype html><html lang="es"><meta charset="utf-8">',
+             '<meta name="referrer" content="no-referrer">',
+             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'">',
+             '<title>Actas PLACSP</title><h1>Actas para revisión</h1>',
+             '<p>Comprueba el expediente en el portal y guarda cada PDF con el nombre indicado. '
+             'El nombre sirve para organizar la revisión, no verifica el origen.</p><ol>']
+    seen = set()
+    for row in rows:
+        for doc in row["documents"]:
+            if doc["status"] in ("ambiguous", "review_required", "before_offset", "limit"):
+                continue
+            url = doc["url"]
+            key = slot(row, url)
+            if key in seen or not allowed(url):
+                continue
+            seen.add(key)
+            parts.append(f'<li>{escape(row["folder_id"])} · {escape(doc["phase"])} · '
+                         f'<a href="{escape(url)}" target="_blank" rel="noopener noreferrer">'
+                         f'Abrir documento oficial</a> · <code>{key[:24]}.pdf</code></li>')
+    return ("".join(parts) + "</ol></html>").encode()
+
+
+def process(rows, directory, fetch=0, pins=None, offset=0, inbox=None):
     if directory.is_symlink() or not directory.is_dir() or directory.stat().st_mode & 0o077:
         raise ValueError("private directory required")
+    if inbox is not None and (fetch or inbox.is_symlink() or not inbox.is_dir()
+                              or inbox.stat().st_mode & 0o077):
+        raise ValueError("private offline inbox required")
     cache = {}
     attempted = 0
     blocked = False
@@ -129,7 +162,7 @@ def process(rows, directory, fetch=0, pins=None, offset=0):
             if doc["status"] != "pending":
                 continue
             url = doc["url"]
-            key = pdf.digest(json.dumps([row["version_sha256"], url]).encode())
+            key = slot(row, url)
             if key in cache:
                 doc.update(cache[key])
                 continue
@@ -144,11 +177,33 @@ def process(rows, directory, fetch=0, pins=None, offset=0):
                 continue
             receipt = directory / (key + ".json")
             try:
-                if receipt.exists():
+                local = inbox / (key[:24] + ".pdf") if inbox else None
+                if local is not None and local.exists():
+                    item.update(status="integrity_failed")
+                    raw = pdf.read_file(local, pdf.MAX_PDF)
+                    if not raw.startswith(b"%PDF-"):
+                        continue
+                    pin = pdf.digest(raw)
+                    if url in (pins or {}) and pin != pins[url]:
+                        item.update(status="pin_conflict")
+                        continue
+                    if receipt.exists():
+                        old = json.loads(pdf.read_file(receipt, 8192))
+                        if old["sha256"] != pin or old["url"] != url or old["version_sha256"] != row["version_sha256"]:
+                            item.update(status="receipt_conflict")
+                            continue
+                    path = directory / (pin + ".pdf")
+                    if not path.exists():
+                        publish(path, raw)
+                    item.update(origin="operator_unverified", acquired_at=None)
+                elif receipt.exists():
                     meta = json.loads(pdf.read_file(receipt, 8192))
                     if meta["url"] != url or meta["version_sha256"] != row["version_sha256"]:
                         raise ValueError("receipt mismatch")
                     pin = meta["sha256"]
+                    if url in (pins or {}) and pin != pins[url]:
+                        item.update(status="pin_conflict")
+                        continue
                     item.update(origin="cached", acquired_at=meta["acquired_at"])
                 elif url in (pins or {}):
                     pin = pins[url]
@@ -211,14 +266,20 @@ def main():
         parser.add_argument(name, type=Path)
     parser.add_argument("--fetch", type=int, choices=range(5), default=0)
     parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--inbox", type=Path)
+    parser.add_argument("--links", type=Path)
     parser.add_argument("--annual-preflight", action="store_true")
     args = parser.parse_args()
     batch = json.loads(pdf.read_file(args.selection, ute.MAX_FILE))
+    if args.links and (args.links.exists() or args.links.resolve() == args.output.resolve()):
+        parser.error("new distinct links path required")
     if (args.output.exists() or args.offset < 0 or len(batch["reviews"]) > 12
             or not isinstance(batch.get("pins", {}), dict)):
         parser.error("new output and up to twelve observations required")
     rows = ute.compile_package(args.archive, batch, discover, annual_preflight=args.annual_preflight)
-    report = process(rows, args.directory, args.fetch, batch.get("pins"), args.offset)
+    report = process(rows, args.directory, args.fetch, batch.get("pins"), args.offset, args.inbox)
+    if args.links:
+        publish(args.links, handoff(rows))
     publish(args.output, json.dumps(report, ensure_ascii=False, indent=2).encode())
     print(json.dumps(report["status_by_reference"]))
 

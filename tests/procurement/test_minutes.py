@@ -95,3 +95,64 @@ class Minutes(unittest.TestCase):
         self.assertEqual(page["corporate_ids"], [fixtures.A])
         self.assertEqual(len(page["offsets"][fixtures.A]), 2)
         self.assertTrue(page["folder_literal"])
+
+    def test_operator_inbox_never_attests_origin(self):
+        row = self.row()
+        html = m.handoff([row, row]).decode()
+        self.assertEqual(html.count("<a href="), 1)
+        key = m.slot(row, self.url)
+        inbox = self.directory / "inbox"
+        inbox.mkdir(mode=0o700)
+        name = key[:24] + ".pdf"
+        self.assertIn(name, html)
+        self.fx.path.rename(inbox / name)
+        with patch.object(m, "download", side_effect=AssertionError):
+            report = m.process([row], self.directory, inbox=inbox)
+            self.assertEqual(report["download_attempts"], 0)
+            self.assertEqual(self.fx.path.read_bytes(), self.fx.file)
+            self.assertEqual(row["documents"][0]["origin"], "operator_unverified")
+            self.assertFalse((self.directory / (key+".json")).exists())
+            conflict = m.process([self.row()], self.directory, pins={self.url: "0"*64}, inbox=inbox)
+            self.assertEqual(conflict["status_by_reference"], {"pin_conflict": 1})
+            (inbox / name).write_bytes(b"<html>Request Rejected</html>")
+            self.assertEqual(m.process([self.row()], self.directory, inbox=inbox)["status_by_reference"],
+                             {"integrity_failed": 1})
+
+
+class Roles(unittest.TestCase):
+    def setUp(self):
+        self.header = "Se han presentado dos proposiciones correspondientes a las siguientes empresas: "
+        self.first = "NIF: " + fixtures.A + " Ejemplo Azul S.A."
+        self.second = "NIF: " + fixtures.U + " UTE Ejemplo Oro SL"
+
+    def test_resolution_and_ranked_table_citations(self):
+        pages = [self.header+self.first+" "+self.second,
+                 "Clasificación de las proposiciones admitidas: Nº Empresa 1 Ejemplo Azul SA 40 Puntos IVA excluido",
+                 "4º.- Excluir del procedimiento de licitación a la empresa UTE Ejemplo Oro SL, por incumplir."]
+        entries = m.minute_roles.candidates(pages)["entries"]
+        self.assertEqual([x["assessment"] for x in entries], ["admitted", "excluded"])
+        for x in entries:
+            d, = x["decisions"]
+            self.assertIn("local_name_only", d["basis"])
+            ref = d["citation"]
+            a = ref["offset"]
+            self.assertEqual(ref["quote_sha256"], m.pdf.digest(
+                pages[ref["page"]-1][a:a+ref["length"]].encode()))
+
+    def test_personal_identifier_and_negative_evidence(self):
+        page = self.header + "NIF: 12345678Z Persona Ficticia "+self.first
+        out = m.minute_roles.candidates([page, "No se acuerda excluir a Ejemplo Azul SA. IVA excluido."])
+        self.assertNotIn("Persona", json.dumps(out))
+        self.assertNotIn("12345678", json.dumps(out))
+        self.assertEqual(out["entries"][0]["assessment"], "unknown")
+        self.assertFalse(m.minute_roles.candidates([self.first])["entries"])
+
+    def test_conflict_lot_and_proposal(self):
+        roster = self.header+self.first+" - Admitida "+self.second+" - Excluida"
+        order = "4º.- Excluir a Ejemplo Azul SA, por incumplir."
+        self.assertEqual([e["assessment"] for e in m.minute_roles.candidates([roster, order])["entries"]],
+                         ["conflict", "excluded"])
+        for prefix in ("Lote 2: ", "Propuesta de resolución "):
+            self.assertEqual(m.minute_roles.candidates([roster, prefix+order])["entries"][0]["assessment"],
+                             "admitted")
+        self.assertEqual(m.minute_roles.candidates([roster, roster])["status"], "no_unique_roster")
