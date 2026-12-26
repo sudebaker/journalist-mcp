@@ -167,6 +167,7 @@ def validate(job):
     source = job["source"]
     fields = {
         "rpc_cat": {"source_id", "base_sha256", "max_age_hours", "archive"},
+        "borme_groups": {"nifs", "watch", "start", "end", "archive", "max_age_hours"},
         "borme": {"province", "start", "end", "archive"},
         "bdns": {"impact_region", "start", "end", "warning_hours"},
         "placsp_minor": {"archive", "start", "end", "max_age_hours"},
@@ -196,6 +197,9 @@ def inspect(job, previous, apply, now):
     first = date.fromisoformat(job["start"])
     last = today - timedelta(days=1) if job["end"] == "yesterday" else date.fromisoformat(job["end"])
     require(0 <= (last - first).days < 366 and last < today)
+    if source == "borme_groups":
+        from procurement.group_monitor import run
+        return run(job, folder, first, last, previous, apply, now)
     if source == "borme":
         if apply:
             require(folder.resolve() == Path(os.environ["BORME_ARCHIVE"]).resolve())
@@ -210,6 +214,7 @@ def inspect(job, previous, apply, now):
 def evaluate(job, previous, apply, now):
     state = dict(previous)
     extra = {}
+    notices = []
     try:
         if "archive" in job:
             free = shutil.disk_usage(job["archive"]).free // 2**20
@@ -217,7 +222,14 @@ def evaluate(job, previous, apply, now):
             if free < job["min_free_mib"]:
                 extra["blocked"] = "low_space"
                 apply = False
-        info, alerts = inspect(job, previous, apply, now)
+        result = inspect(job, previous, apply, now)
+        if job["source"] == "borme_groups":
+            info, alerts, notices = result
+            if apply:
+                state["ledger"] = info["ledger"]
+                state["pending_pin"] = info.get("pending_pin")
+        else:
+            info, alerts = result
         if "blocked" in extra:
             alerts["low_space"] = 1
         if "attempted" in info:
@@ -233,6 +245,7 @@ def evaluate(job, previous, apply, now):
     old = previous.get("alerts", {})
     events = [dict(code=k, event="opened" if k in alerts else "resolved")
               for k in sorted(old.keys() ^ alerts.keys())]
+    events.extend(notices)
     if info.get("outcome") == "new_snapshot":
         events.append(dict(code="rpc_cat", event="version_added", sha256=info["accepted"]))
     for item in info.get("processed", []):
@@ -265,7 +278,7 @@ def main():
     args = parser.parse_args()
     job = json.loads(read_file(args.job, 8192))
     validate(job)
-    require(not args.apply or args.action == "run" and job["source"] in ("borme", "rpc_cat"))
+    require(not args.apply or args.action == "run" and job["source"] in ("borme", "rpc_cat", "borme_groups"))
     root = args.state_dir
     require(root.stat().st_uid == os.getuid() and root.is_dir() and not root.is_symlink() and not root.stat().st_mode & 0o077)
     signature = sha256(encoded(job)).hexdigest()
