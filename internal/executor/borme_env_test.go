@@ -107,3 +107,14 @@ func TestGroupReviewScope(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalanRegisterScope(t *testing.T) {
+	t.Setenv("RPC_CAT_REVIEW_FILE", "fixture")
+	for _, name := range []string{"procurement_contract", "procurement_company_dossier", "procurement_search"} {
+		env := buildEnvironment(map[string]string{"RPC_CAT_REVIEW_SHA256": "digest"}, name)
+		allowed := name == "procurement_contract"
+		if slices.Contains(env, "RPC_CAT_REVIEW_FILE=fixture") != allowed || slices.Contains(env, "RPC_CAT_REVIEW_SHA256=digest") != allowed {
+			t.Errorf("incorrect RPC environment for %s", name)
+		}
+	}
+}
