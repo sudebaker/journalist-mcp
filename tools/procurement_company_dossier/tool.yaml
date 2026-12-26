@@ -8,7 +8,7 @@ input_schema:
   additionalProperties: false
   required: [identifier, name, periods, award_from, award_to]
   properties:
-    include_group: {type: boolean, default: false, description: "Hasta cinco anuncios de grupo por NIF exacto del catálogo local BORME C. Todas las fechas del catálogo, sin los filtros de BORME A. Distingue titular directa y socio común desconocido."}
+    include_group: {type: boolean, default: false, description: "Hasta cinco anuncios de grupo por NIF exacto del catálogo local BORME C. Todas las fechas del catálogo, sin los filtros de BORME A. Usa counterparty_nifs del anuncio. Distingue titular directa, titular sin vía precisada y socio común desconocido."}
     calendar_process:
       type: string
       enum: [BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002]
