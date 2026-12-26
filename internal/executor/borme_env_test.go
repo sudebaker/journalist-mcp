@@ -96,3 +96,14 @@ func TestExecutionIndexScope(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupReviewScope(t *testing.T) {
+	t.Setenv("GROUP_REVIEW_FILE", "fixture")
+	for _, name := range []string{"procurement_company_dossier", "procurement_contract", "borme_search"} {
+		env := buildEnvironment(map[string]string{"GROUP_REVIEW_SHA256": "digest"}, name)
+		allowed := name == "procurement_company_dossier"
+		if slices.Contains(env, "GROUP_REVIEW_FILE=fixture") != allowed || slices.Contains(env, "GROUP_REVIEW_SHA256=digest") != allowed {
+			t.Errorf("incorrect group environment for %s", name)
+		}
+	}
+}

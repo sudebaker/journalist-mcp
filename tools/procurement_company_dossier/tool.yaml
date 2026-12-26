@@ -1,5 +1,5 @@
 name: procurement_company_dossier
-description: "Expediente de persona jurídica por identifier y name. Respeta scheme explícito, omítelo si falta. Revisa scheme_review antes de interpretar ceros. Separa periods de publicación PLACSP, adjudicación y concesión BDNS de publicación BORME nominal. limit 1–5 por fuente, sin paginación. Una llamada basta salvo fallo o cambio de ámbito. Lee reading_guide, cita originales y declara fuentes parciales. Sin sumar canales ni inferir pago o vigencia. temporal_days 0–366 compara hasta 20 pares. Comparación institucional con los cuatro calendar_*. Publicidad solo con vínculo documentado, periodo completo y ads_catalog, ads_card_id y ads_sha256."
+description: "Expediente de persona jurídica por identifier y name. Para grupos usa include_group con NIF. BORME C revisado, sin inferir vigencia ni fusión inscrita. Respeta scheme explícito, omítelo si falta. Revisa scheme_review antes de interpretar ceros. Separa periods de publicación PLACSP, adjudicación y concesión BDNS de publicación BORME nominal. limit 1–5 por fuente, sin paginación. Una llamada basta salvo fallo o cambio de ámbito. Lee reading_guide, cita originales y declara fuentes parciales. Sin sumar canales ni inferir pago o vigencia. temporal_days 0–366 compara hasta 20 pares. Comparación institucional con los cuatro calendar_*. Publicidad solo con vínculo documentado, periodo completo y ads_catalog, ads_card_id y ads_sha256."
 command: python3
 args: [main.py]
 timeout: 26s
@@ -8,6 +8,7 @@ input_schema:
   additionalProperties: false
   required: [identifier, name, periods, award_from, award_to]
   properties:
+    include_group: {type: boolean, default: false, description: "Hasta cinco anuncios de grupo por NIF exacto del catálogo local BORME C. Todas las fechas del catálogo, sin los filtros de BORME A. Distingue titular directa y socio común desconocido."}
     calendar_process:
       type: string
       enum: [BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002]
