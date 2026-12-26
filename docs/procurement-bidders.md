@@ -455,3 +455,51 @@ python -m procurement.minutes_ocr "$INFORME" "$PDF_DIR" "$CACHE_OCR" \
   original. `admitted=false` se refiere al ingreso de evidencia en el índice.
   No trasladar posiciones OCR al texto nativo ni incorporar automáticamente
   estas pistas a métricas entre contratos.
+
+### Admisión automática por contraste documental
+
+El modo anterior sigue siendo auxiliar. La opción explícita `--admit-to`
+genera un archivo nuevo compatible con `BIDDER_REVIEW_FILE`. No lo publica,
+no actualiza la base ni sustituye revisiones humanas. Usar directorios privados
+y mantener la política de retirada de los PDF también para caché y derivados.
+
+```sh
+umask 077
+export PYTHONPATH=tools
+python -m procurement.minutes_ocr "$INFORME" "$PDF_DIR" "$CACHE_OCR" \
+    --batch --archive "$ZIP" --admit-to "$LISTA_NUEVA" --submit --wait 120
+```
+
+* El informe de `procurement.minutes` selecciona hasta 12 observaciones de un
+  único ZIP, sin repetir identificador de fuente. Cada ejecución permite como
+  máximo cuatro envíos nuevos. El presupuesto de espera se comparte entre
+  trabajos y excluye la duración adicional de las operaciones en curso.
+  Para un solo PDF, sustituir `--batch` por `--folder "$EXPEDIENTE" --sha256 "$SHA_PDF"`.
+* Exigir el recibo de descarga del operador. Si se conservan originales ya
+  revisados, añadir `--prior-review "$REVISION_PREVIA"` con el **manifiesto
+  de entrada** de `procurement.bidder_pdf` de confianza, que vincula archivo,
+  versión, miembro, posición, resultado, fase, URL y huella. No generarlo desde
+  la bandeja de entrada. Nunca se importan de él estados ni listas. Sin recibo
+  ni esa comprobación independiente se requiere revisión.
+* Solo se automatiza el tipo ACTA_ADJ con una referencia inequívoca, un único
+  resultado sin lotes, un único listado de presentados en una página, recuento
+  expreso (1–32 en cifras o hasta veinte en letras) e identificadores fiscales
+  corporativos válidos. El expediente literal o el título completo suficientemente
+  largo debe preceder a la lista. XML, PDF nativo y OCR certificado deben
+  concordar en lo que publican. Se comprueban orden, página, nombres normalizados,
+  identificadores, estados en la misma fila, cantidad y presencia del ganador.
+  Las citas y posiciones provienen de la capa nativa. Escaneos sin texto,
+  aperturas, listas partidas, omisiones, ambigüedades y conflictos pasan a revisión.
+* `compiled` significa que se generó una lista. `submitted` significa presentado.
+  Solo se asigna admisión o exclusión si la decisión aparece en la misma fila
+  que el NIF en ambas lecturas. Una clasificación nominal omitida por una
+  lectura se contabiliza en `pdf.corroboration.name_hint_differences` y no se
+  atribuye. Las decisiones opuestas bloquean la lista. Se conservan las huellas
+  del paquete y Markdown en `pdf.corroboration`.
+* Salida 0 cuando todo se compiló, 3 si queda revisión o trabajo pendiente
+  y 2 ante errores de integridad, transporte o configuración. Con salida 3 el
+  lote puede contener listas válidas. Comprobar `compiled`, `pending`, motivos
+  y huella antes de utilizarlo. Si ninguna lista es apta no se crea archivo.
+  Repetir con destino nuevo. Los recibos evitan reenvíos y la caché permite
+  reproducir las entregas completas sin `OCR_API` ni `--submit`. No sumar
+  versiones del mismo resultado ni reemplazar una revisión más detallada.
