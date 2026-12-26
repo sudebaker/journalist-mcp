@@ -1,5 +1,5 @@
 name: procurement_concentration
-description: "Cuotas e HHI de adjudicaciones atribuibles en EUR netos. Para concurrencia y alternancia usa include_bidders=true. Indica lotes con listas íntegras y transiciones comparables. Distingue pares totales de ejemplos y sin lista de cero ofertas. Sin inferir colusión. Acota por execution_nuts, cpv o buyer_scheme y buyer_identifier juntos. Usa period o periods de publicación y award_from/award_to de adjudicación (máximo 367 días). limit 1–50 acota el detalle, sin paginación. Cita reference_id y cobertura. analysis_available=false implica datos desconocidos."
+description: "Cuotas e HHI de adjudicaciones atribuibles en EUR netos. Para concurrencia y alternancia usa include_bidders=true. Indica lotes con listas íntegras y transiciones comparables. Las menciones documentales sin identidad fiscal quedan fuera de las métricas. Distingue pares totales de ejemplos y sin lista de cero ofertas. Sin inferir colusión. Acota por execution_nuts, cpv o buyer_scheme y buyer_identifier juntos. Usa period o periods de publicación y award_from/award_to de adjudicación (máximo 367 días). limit 1–50 acota el detalle, sin paginación. Cita reference_id y cobertura. analysis_available=false implica datos desconocidos."
 command: python3
 args: [main.py]
 timeout: 30s
@@ -9,7 +9,7 @@ input_schema:
     include_bidders:
       type: boolean
       default: false
-      description: "Añade bidder_competition solo sobre listas revisadas en XML o PDF vinculado a PLACSP. Para PDF cita fase, página y URL. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
+      description: "Añade bidder_competition con listas revisadas y, por separado, documented_participation de PDF por lote sin identidad fiscal resuelta. No cruzar menciones ni usarlas en métricas. Para PDF cita fase, página y URL. Diferencia presentados de admitidos y ganador. Sin lista, concurrencia desconocida. No inferir acuerdos."
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]

@@ -12,7 +12,7 @@ from .parser import nodes, parse_entry
 STATES = {"submitted", "admitted", "excluded", "withdrawn"}
 NOTE = ("Muestra documental de adjudicaciones elegibles. Presentados incluye excluidos y "
         "retirados, no implica admisión. Cada UTE cuenta una vez, sin atribución a miembros. "
-        "Sin lista no hay evidencia de concurrencia. Cambios entre ganadores observados "
+        "Sin lista fiscal íntegra no se calculan parejas. Cambios entre ganadores observados "
         "no demuestran acuerdos ni irregularidades. No extrapolar al mercado.")
 
 
@@ -22,7 +22,10 @@ def valid(nif):
 
 
 def check(event):
-    if (event["parser_version"] != PARSER_VERSION or type(event["complete"]) is not bool
+    if "kind" in event:
+        from .bidder_mentions import check as check_mentions
+        return check_mentions(event)
+    if ("mentions" in event or event["parser_version"] != PARSER_VERSION or type(event["complete"]) is not bool
             or not isinstance(event["bidders"], list) or not 1 <= len(event["bidders"]) <= 32
             or ("pdf" not in event and not re.fullmatch("[a-f0-9]{64}", event["description_sha256"]))
             or not re.fullmatch("[a-f0-9]{64}", event["version_sha256"])
@@ -103,19 +106,26 @@ def metrics(sample, limit, key_for):
     for pair, indices in sorted(pair_lots.items(), key=lambda item: (-len(item[1]), item[0]))[:limit]:
         dates = defaultdict(list)
         for i in indices:
-            dates[sample[i]["award_date"]].append(sample[i]["winner"])
+            dates[sample[i]["award_date"]].append(i)
         changes = transitions = 0
+        cross_changes = cross_transitions = 0
         previous = None
-        for _, winners in sorted(dates.items()):
+        for _, lots in sorted(dates.items()):
             # Same-day lots have no order. A third winner breaks this pair's sequence.
-            current = winners[0] if len(winners) == 1 and winners[0] in pair else None
-            if previous and current:
+            current = lots[0] if len(lots) == 1 and sample[lots[0]]["winner"] in pair else None
+            if previous is not None and current is not None:
                 transitions += 1
-                changes += int(previous != current)
+                changed = int(sample[previous]["winner"] != sample[current]["winner"])
+                changes += changed
+                if count_folders((previous, current)) == 2:
+                    cross_transitions += 1
+                    cross_changes += changed
             previous = current
         pairs.append(dict(pair=list(pair), joint_lots=len(indices), sample_indices=indices,
                           distinct_buyer_folders=count_folders(indices),
-                          winner_changes=changes if transitions else None, comparable_transitions=transitions))
+                          winner_changes=changes if transitions else None, comparable_transitions=transitions,
+                          cross_folder=dict(comparable_transitions=cross_transitions,
+                                            winner_changes=cross_changes if cross_transitions else None)))
     n = len(sample)
     return dict(lots=n, distinct_buyer_folders=count_folders(range(n)), wins_by_nif=dict(wins), hhi_10000=round(10000*sum(v*v for v in wins.values())/n**2, 2),
                 distinct_pairs=len(pair_lots), truncated=len(pair_lots)>limit, pairs=pairs)
@@ -132,6 +142,7 @@ def competition(rows, awards, packages, q):
                 reviews[key].append(e)
     records = {(sid, sha): rec for sid, sha, _, rec in rows}
     sample, excluded = [], Counter()
+    documented = []
     def key_for(a):
         rec = records[a["source_id"], a["version_sha256"]]
         buyers = {i["value"] for i in (rec.get("buyer") or {}).get("identifiers", [])
@@ -146,6 +157,16 @@ def competition(rows, awards, packages, q):
         sid, sha, idx = a["source_id"], a["version_sha256"], a["result_index"]
         record = records[sid, sha]
         matches = reviews[sid, sha, idx, a["lot_id"], record.get("folder_id")]
+        # Separate before comparing signatures or computing fiscal metrics.
+        mentions = [e for e in matches if "kind" in e]
+        if mentions:
+            documented.append(dict(source_id=sid, version_sha256=sha, result_index=idx,
+                                   lot_id=a["lot_id"], award_date=a["date"].isoformat(),
+                                   received_tenders=a["received_tenders"], evidence=mentions))
+            matches = [e for e in matches if "kind" not in e]
+            if not matches:
+                excluded["documented_only"] += 1
+                continue
         if len(matches) > 1 and any("pdf" in e for e in matches):
             # Identical rosters for one result count once. Preserve all references.
             def signature(e):
@@ -174,12 +195,23 @@ def competition(rows, awards, packages, q):
     if sample:
         note += (" distinct_buyer_folders cuenta combinaciones de ID_PLATAFORMA y expediente, "
                  "o null si faltan identificadores inequívocos. Varios lotes pueden pertenecer "
-                 "al mismo expediente. Las transiciones se calculan por lotes.")
+                 "al mismo expediente. winner_changes sobre comparable_transitions mide cambios por lote. "
+                 "Para cambios entre expedientes usa solo los dos contadores de cross_folder, "
+                 "que exige dos claves de órgano y expediente distintas e identificadas.")
     if any("pdf" in e for e in events):
         note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
-                 "Citar URL, SHA-256 y páginas de la lista y de cada decisión. "
+                 "Citar URL, SHA-256 y páginas de cada evidencia. "
                  "La admisión inicial no acredita la admisión final.")
-    return dict(review_status=status, coverage="selected_lists_only" if sample else "unknown",
+    extra = {}
+    if documented:
+        documented.sort(key=lambda d: (d["award_date"], d["source_id"], d["result_index"]))
+        extra["documented_participation"] = dict(
+            coverage="selected_mentions_only", identity="unresolved", included_in_metrics=False, lots=len(documented),
+            truncated=len(documented) > q["limit"], sample=documented[:q["limit"]])
+        note += (" Participación documental por lote, identidad fiscal sin resolver. "
+                 "No enlazar etiquetas ni sumar menciones como ofertas. "
+                 "Solo las listas fiscales completas alimentan las métricas.")
+    return dict(**extra, review_status=status, coverage="selected_lists_only" if sample else "unknown",
                 eligible_before_review=len(awards) if packages else None, exclusions=dict(excluded),
                 sample=sample, metric=metrics(sample, q["limit"], key_for) if sample else None, note=note)
 

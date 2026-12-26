@@ -140,7 +140,7 @@ def compile_event(entry, spec, anchor):
                 reviewed_on=date.today().isoformat(), **evidence)
 
 
-def compile_package(path, batch, compiler=compile_event):
+def compile_package(path, batch, compiler=compile_event, *, annual_preflight=False):
     dataset, period = batch["dataset"], batch["period"]
     if DATASETS[dataset].kind != "atom_zip":
         raise ValueError("requires Atom")
@@ -153,6 +153,12 @@ def compile_package(path, batch, compiler=compile_event):
         digest = hashlib.file_digest(src, "sha256").hexdigest()
         if digest != batch["archive_sha256"]:
             raise ValueError("archive mismatch")
+        if annual_preflight:
+            from .annual import ANNUAL, preflight
+            if dataset != "placsp_profiles" or not re.fullmatch(r"[0-9]{4}", period) or path.is_symlink():
+                raise ValueError("annual profiles only")
+            preflight(path)
+            limits = ANNUAL
         src.seek(0)
         with ZipFile(src) as archive:
             validate_zip(archive, limits)
