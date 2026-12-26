@@ -1,6 +1,6 @@
 # Mantenimiento incremental y alertas
 
-Operador de línea de comandos para Linux. Cada trabajo tiene una fuente, un ámbito y un directorio de estado propios. Los estados de cobertura se refieren exclusivamente al ámbito configurado. No hay tareas programadas por defecto, canales de envío, cambios de permisos del MCP ni sustitución automática de los documentos servidos.
+Operador de línea de comandos para Linux. Cada trabajo tiene una fuente, un ámbito y un directorio de estado propios. Los estados de cobertura se refieren exclusivamente al ámbito configurado. No hay tareas programadas ni envíos por defecto, tampoco hay cambios de permisos del MCP ni sustitución automática de los documentos servidos.
 
 ## Uso
 
@@ -18,7 +18,7 @@ python -m maintenance check "$JOB" --state-dir "$STATE" --deadline-hours 26
 ```
 
 * `plan` examina el inventario sin consultas a los portales ni escrituras. Requiere las conexiones locales de lectura de la fuente cuando proceda.
-* `run` registra una auditoría. Solo `run --apply` permite actuar sobre BORME A, BORME C o el registro catalán. La reserva mínima en MiB se comprueba en el sistema de archivos del archivo de origen. Si falta espacio se bloquea la actuación. Dimensionar aparte la base de datos, WAL y temporales.
+* `run` registra una auditoría. `run --apply` permite actuar sobre BORME A, BORME C y el registro catalán. BDNS y PLACSP requieren además una política de renovación. La reserva mínima en MiB se comprueba en el sistema de archivos del archivo de origen. Si falta espacio se bloquea la actuación. Dimensionar aparte la base de datos, WAL y temporales.
 * `check` lee únicamente el estado. Ejecutarlo desde un supervisor independiente. La primera ejecución ausente o un retraso igual o superior al límite produce `missed_run`. Una ejecución puntual puede haber fallado, por lo que también se devuelven sus alertas.
 * Estado privado 0700, fichero 0600, sustitución atómica y bloqueo local por directorio. La huella del JSON vincula ámbito y política. Si cambian, conservar el estado anterior y comenzar en un directorio distinto. Usar un único escritor por trabajo. Evitar ejecuciones simultáneas desde varias máquinas.
 
@@ -35,9 +35,9 @@ Cada línea siguiente es un trabajo independiente con valores de ejemplo.
 
 **BORME** usa `BORME_READ_DSN`. Para aplicar, indicar también `BORME_WRITE_DSN` y `BORME_ARCHIVE` coincidente. Hasta 366 días de publicación pasados por provincia registral. Se admite `end` igual a `yesterday` según Madrid. Elegir un comienzo y rotar el ámbito antes de superar el límite. Se procesa un día pendiente o fallido por vez, rotando entre ellos y volviendo a consultar el inventario. Se conservan las categorías sin edición y sin documento provincial. Un día ya contabilizado no se vuelve a descargar. La auditoría lee el libro de cobertura, sin releer todos los XML. Con `offline:true` solo se utiliza la caché y un fallo de caché queda registrado. En línea se aplican los límites del [operador BORME](borme-archivo.md) y un máximo de 300 segundos del subproceso. Una corrección oficial requiere revisión explícita.
 
-**BDNS** usa [la auditoría existente](bdns-history.md) con `BDNS_READ_DSN`, fecha de concesión, región de impacto oficial y 1–168 horas de preaviso. Elegir el identificador de la región en la fuente. Hasta 366 días pasados, admite `yesterday`. Separa páginas mezcladas, capturas parciales, ausencias, caducidad, conflictos y salida de la ventana permitida. Mantener la renovación, supresión y purga en el operador BDNS autorizado. Una concesión no acredita pago.
+**BDNS** usa [la auditoría existente](bdns-history.md) con `BDNS_READ_DSN`, fecha de concesión, región de impacto oficial y 1–168 horas de preaviso. Elegir el identificador de la región en la fuente. Hasta 366 días pasados, admite `yesterday`. Separa páginas mezcladas, capturas parciales, ausencias, caducidad, conflictos y salida de la ventana permitida. Mantener la supresión y purga en el operador BDNS autorizado. Una concesión no acredita pago.
 
-**PLACSP** usa `PROCUREMENT_DATABASE_URL` con el [inventario de contratación](procurement-foundation.md). Perfiles (`placsp_profiles`) y menores por separado, hasta 24 meses de publicación o actualización. Se admite `end` igual a `current`. Se verifica el ZIP oficial local y se informa de la fecha de comprobación remota, errores, necesidad de replay y cambios de hash a partir del segundo control. Un mes ausente puede corresponder a publicación solo anual. Verificar el catálogo antes de usar `procurement.backfill` con un mes y modo `refresh` o `replay`. Este monitor no descarga paquetes, ni suma canales ni determina cobertura por adjudicación.
+**PLACSP** usa `PROCUREMENT_DATABASE_URL` con el [inventario de contratación](procurement-foundation.md). Perfiles (`placsp_profiles`) y menores por separado, hasta 24 meses de publicación o actualización. Se admite `end` igual a `current`. Se verifica el ZIP oficial local y se informa de la fecha de comprobación remota, errores, necesidad de replay y cambios de hash a partir del segundo control. Un mes ausente puede corresponder a publicación solo anual. Verificar el catálogo antes de usar `procurement.backfill` con un mes y modo `refresh` o `replay`. La auditoría local no descarga paquetes. Los canales se mantienen separados y no se determina cobertura por adjudicación.
 
 **Registro catalán** usa [RPC de Cataluña](procurement-execution.md), conjunto `hb6v-jcbf`. Partir de un manifiesto de un expediente ya revisado, generado por `procurement.rpc_cat`. Guardar una copia exacta con su SHA-256 como nombre en el archivo privado junto a los originales. Fijar ese hash en `base_sha256`. El último registro del manifiesto es la referencia inicial.
 
@@ -89,7 +89,7 @@ Ejemplo ficticio de trabajo para un único día cerrado:
   presente como `<sha256>.xml` en el archivo. Se puede vigilar exclusivamente
   esos anuncios dejando `nifs` vacío. Ambos filtros no pueden estar vacíos.
 * Ejecutar `plan`, `run --apply` y `check` como al inicio de esta guía.
-  Solo `run --apply` adquiere documentos, con una fecha por invocación, hasta
+  En modo manual solo `run --apply` adquiere documentos, con una fecha por invocación, hasta
   cuatro XML de 512000 bytes más calendario y sumario de 2 MiB cada uno,
   sin redirecciones y con un segundo entre solicitudes. No instala tareas.
   Una fecha con más de 80 anuncios requiere revisión fuera de este flujo.
@@ -136,3 +136,119 @@ El lector requiere aprobación y configuración explícita de la ruta y la
 huella. Conservar la versión previa para revertir. Ninguna declaración
 acredita por sí misma la inscripción, la vigencia actual ni la transferencia
 de contratos o ayudas.
+
+## Programación y avisos persistentes
+
+El operador programado reutiliza los trabajos anteriores. Configurar un fichero por
+ámbito y un directorio de estado nuevo, separado del operador manual. Ejemplo
+de auditoría local sin escritura en la fuente ni llamadas a su portal.
+
+```json
+{
+  "job": {"source":"bdns","impact_region":77,"start":"2025-01-01","end":"2025-01-07","warning_hours":48},
+  "interval_minutes": 60,
+  "deadline_minutes": 90,
+  "apply": false
+}
+```
+
+Definir un intervalo de al menos cinco minutos y un plazo mayor, hasta 44640
+minutos. Incluir margen para la duración del proceso y el redondeo del temporizador.
+Cambiar cualquier campo requiere un estado nuevo. Drenar la cola anterior con
+su configuración original antes de retirar ese trabajo.
+
+```sh
+export PYTHONPATH=tools
+umask 077
+CFG="$HOME/.config/journalist-mcp/control.json"
+STATE="$HOME/.local/state/journalist-mcp/control"
+mkdir -p "$STATE"
+python -m maintenance_schedule tick "$CFG" --state-dir "$STATE"
+python -m maintenance_schedule status "$CFG" --state-dir "$STATE"
+python -m maintenance_schedule notify "$CFG" --state-dir "$STATE"
+```
+
+* `tick` ejecuta como máximo una vez por intervalo. Guarda el estado del
+  operador y sus avisos en una sola sustitución de `schedule.json`. La escritura
+  de la fuente es independiente. Tras una interrupción puede repetirse una
+  comprobación y hay que contrastar su inventario.
+* `status` lee la situación. `notify` supervisa los retrasos incluso durante
+  un trabajo largo y encola `missed_run` hasta que se registre otro intento.
+  Ejecutar primero `tick` para evitar un aviso inicial por falta de intentos.
+  Sin canal no se consume la cola. Si se detienen ambos relojes se detectará
+  el retraso al volver. Supervisar desde fuera la máquina y los dos procesos.
+* `notify --channel stdout` entrega al flujo local y retira cada mensaje tras
+  escribirlo. `--channel webhook` hace POST JSON a `MAINTENANCE_WEBHOOK`
+  por HTTPS, sin redirecciones, proxy, credenciales en URL ni parámetros de
+  consulta. HTTP solo para pruebas en 127.0.0.1 o ::1. Token Bearer opcional
+  en `MAINTENANCE_WEBHOOK_TOKEN`. El receptor debe persistir antes del 2xx
+  y deduplicar por `Idempotency-Key` (campo `id`). Puede recibir repeticiones.
+  Se entrega la huella de configuración, fuente, secuencia, hora y eventos
+  reducidos. Consultar el estado privado para conocer el alcance.
+* Máximo ocho mensajes por intento, en orden. Ante fallo se conserva el primero
+  con espera exponencial de 1 a 60 minutos. A partir de 254 mensajes se frenan
+  las ejecuciones, reservando espacio para transiciones. Revisar destino,
+  permisos y disco, reanudar la entrega y verificar `pending=0`. Código 1
+  indica incidencias o cola pendiente, 2 fallo operativo. Supervisar también
+  los fallos de entrega por un canal independiente.
+
+### Autorizar renovaciones
+
+Con `apply:true` se ejecutan las acciones de `run --apply`. Para BDNS y
+PLACSP añadir dentro de `job` el campo `"renewal":"existing"` para renovar
+unidades existentes o `"renewal":"extend"` para incluir además ausencias
+dentro del rango explícito. Se rota entre unidades elegibles. Usar un único
+escritor por ámbito y evitar solapamiento con otros programas de renovación.
+
+* BDNS requiere `BDNS_WRITE_DSN` para la misma base que el lector. Un día
+  por intento y hasta tres páginas por día. Se atienden capturas próximas
+  a caducar, caducadas o fallidas. Con 48 horas de preaviso e intervalo de
+  una hora caben como máximo 48 días simultáneamente pendientes antes de
+  caducar, menos si hay fallos. Dimensionar y escalonar antes de ampliar.
+  Ante truncamiento, marcas Last-Modified incompatibles, pérdida de códigos
+  conocidos o cambios de día o beneficiario se revierte la renovación y se
+  abre `update_failed`. La captura anterior sigue caducando a los siete días.
+  Revisar de inmediato posibles retiradas y aplicar el protocolo de supresión
+  y purga de BDNS. Sin una versión global publicada es imposible descartar
+  toda mezcla de páginas o detectar todas las omisiones en origen.
+* PLACSP requiere archivo privado y rol de ingesta en `PROCUREMENT_DATABASE_URL`.
+  Un mes por intento, límite de adquisición de 900 segundos. Verificar el
+  catálogo antes de descargar es obligatorio. Una ausencia de enlace abre
+  `listing_unconfirmed`. El cambio de parser usa replay local verificado.
+  Paquetes anuales, agregados, archivos dañados o solo locales y lotes sin
+  versión procesada que requieran reparación quedan para revisión manual.
+  Prever lectura y verificación de los ZIP de todo el rango en cada auditoría.
+  Restringir el rango y la frecuencia según su coste.
+* Un fallo de renovación queda asociado a la unidad afectada aunque otra se
+  recupere. Si se repara manualmente y queda fuera de rotación, contrastar
+  el inventario antes de cerrar el trabajo y abrir un estado nuevo.
+
+### Plantillas opcionales de systemd de usuario
+
+[Unidades](../deployments/systemd/) para una instalación dedicada en
+`~/.local/share/journalist-mcp` con dependencias en `.venv`. Preparar antes
+el estado 0700 y la configuración del ejemplo. Reservar ficheros privados
+0600 en `~/.config/journalist-mcp/` con variables de la fuente en
+`control.worker.env` y únicamente el canal y destino en `control.notify.env`.
+Por defecto los avisos van al diario local. Para envío remoto establecer
+`MAINTENANCE_CHANNEL=webhook` y las variables anteriores en el segundo fichero.
+Proteger el diario del operador. Comprobar que el gestor de usuario está
+disponible durante todo el periodo requerido.
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp deployments/systemd/journalist-*@.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start journalist-maintenance@control.service
+systemctl --user enable --now journalist-maintenance@control.timer journalist-notify@control.timer
+systemctl --user list-timers 'journalist-*@control.timer'
+```
+
+El temporizador consulta cada cinco minutos si toca ejecutar y el supervisor
+cada minuto. Los límites de proceso son 50 minutos y 110 segundos. Para
+detener la programación conservar archivos y estado, dejar terminar cualquier
+ejecución en curso y verificar la cola antes de cambiar de configuración.
+
+```sh
+systemctl --user disable --now journalist-maintenance@control.timer journalist-notify@control.timer
+```

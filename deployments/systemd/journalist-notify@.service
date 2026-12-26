@@ -1,0 +1,15 @@
+[Unit]
+Description=Journalist MCP notify %i
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+WorkingDirectory=%h/.local/share/journalist-mcp
+Environment=PYTHONPATH=tools
+Environment=PATH=%h/.local/share/journalist-mcp/.venv/bin:/usr/bin:/bin
+Environment=MAINTENANCE_CHANNEL=stdout
+EnvironmentFile=-%h/.config/journalist-mcp/%i.notify.env
+ExecStart=/usr/bin/env python3 -m maintenance_schedule notify %h/.config/journalist-mcp/%i.json --state-dir %h/.local/state/journalist-mcp/%i --channel ${MAINTENANCE_CHANNEL}
+TimeoutStartSec=110s
+SuccessExitStatus=1

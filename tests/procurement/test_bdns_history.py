@@ -71,6 +71,23 @@ class History(unittest.TestCase):
         with conn, conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM bdns.revision WHERE code='PR1'")
             self.assertEqual(cur.fetchone(), (2,))
+        # A failed or truncated scheduled renewal must roll back without
+        # hiding the last snapshot or moving its expiry.
+        with conn, conn.cursor() as cur:
+            cur.execute("SELECT id,captured FROM bdns.latest WHERE day=%s", (DAY,))
+            before = cur.fetchone()
+        complete = dict(filter_pages_read=True, pages=[{"modified": "v1"}])
+        mixed = dict(complete, pages=[{"modified": "v1"}, {"modified": "v2"}])
+        for result in (TimeoutError(), ("partial", {"filter_pages_read": False}, {}),
+                       ("pages_read", complete, {}), ("pages_read", mixed, {})):
+            with patch.object(h, "collect", side_effect=[result]), self.assertRaises(ValueError):
+                h.update(conn, DAY, 3, refresh=True, require_complete=True)
+            with conn, conn.cursor() as cur:
+                cur.execute("SELECT id,captured FROM bdns.latest WHERE day=%s", (DAY,))
+                self.assertEqual(cur.fetchone(), before)
+            self.assertEqual(lookup()["results"][0]["metadata"]["importe"], "30")
+        with patch.object(h, "fetch", return_value=page([grant(amount=30)])):
+            self.assertTrue(h.update(conn, DAY, 3, refresh=True, require_complete=True)["filter_pages_read"])
         with patch.object(h, "fetch", side_effect=TimeoutError):
             self.assertEqual(h.update(conn, DAY, 1, True)["state"], "failed")
         self.assertEqual(lookup()["coverage"], "unavailable")

@@ -1,0 +1,10 @@
+[Unit]
+Description=Journalist MCP periodic notify %i
+
+[Timer]
+OnCalendar=*-*-* *:*:45
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
