@@ -110,6 +110,71 @@ class BidderPDF(unittest.TestCase):
             specs.append(spec)
         return specs
 
+    def single_result(self, scope="Obra ficticia EXP-1", extra=None):
+        self.anchor.update(catalog_url=pdf.ute.DATASETS["placsp_profiles"].package("2025-01"))
+        spec = deepcopy(self.spec)
+        del spec["bidders"]
+        quote = "Presentada Ejemplo SL"
+        raw = document([scope + ". " + quote] + ([extra] if extra else []))
+        pin = pdf.digest(raw)
+        (self.directory / (pin + ".pdf")).write_bytes(raw)
+        spec.update(kind="documented_participation", complete=False,
+                    mentions=[dict(label="Ejemplo SL", entity_kind="company", state="listed",
+                                   reference=dict(page=1, quote=quote))],
+                    pdf=dict(phase="award", url=spec["pdf"]["url"], sha256=pin,
+                             scope_reference=dict(page=1, quote=scope)))
+        return spec
+
+    def test_single_result_is_not_a_lot_or_fiscal_identity(self):
+        from procurement.bidders import check
+        event = self.compile(self.single_result())
+        check(event)
+        self.assertIsNone(event["lot_id"])
+        self.assertEqual(event["pdf"]["scope"], "single_result")
+        self.assertFalse(event["complete"])
+        self.assertNotIn("bidders", event)
+        for override in (dict(result_index=2), dict(lot_id="1"), dict(complete=True)):
+            with self.assertRaises(ValueError):
+                check(dict(event, **override))
+        other_page = self.single_result(extra="Presentada Ejemplo SL")
+        other_page["mentions"][0]["reference"]["page"] = 2
+        for spec in (self.single_result("Obra ficticia EXP-10"),
+                     self.single_result(extra="Lote 2: otra oferta"), other_page):
+            with self.assertRaises(ValueError):
+                self.compile(spec)
+
+    def test_single_result_project_must_match_both_sources(self):
+        title = "Reforma del patio del colegio municipal"
+        project = nodes(self.node, "ext:ContractFolderStatus/cac:ProcurementProject")[0]
+        etree.SubElement(project, "{" + NS["cbc"] + "}Name").text = title.upper()
+        spec = self.single_result("Objeto publicado: " + title)
+        spec["version_sha256"] = parse_entry(self.node)["version_sha256"]
+        ref = spec["pdf"]["scope_reference"]
+        for wrong in (None, "Reforma", "Reforma del patio de otra escuela"):
+            ref["project_excerpt"] = wrong
+            with self.assertRaises(ValueError):
+                self.compile(spec)
+        ref["project_excerpt"] = title
+        event = self.compile(spec)
+        self.assertNotIn(title, json.dumps(event))
+        project.find("cbc:Name", NS).text = "Otro objeto"
+        spec["version_sha256"] = parse_entry(self.node)["version_sha256"]
+        with self.assertRaises(ValueError):
+            self.compile(spec)
+
+    def test_single_result_rejects_ambiguous_xml(self):
+        spec = self.single_result()
+        folder = nodes(self.node, "ext:ContractFolderStatus")[0]
+        result = nodes(folder, "cac:TenderResult")[0]
+        for parent, child in ((folder, deepcopy(result)),
+                              (folder, folder.makeelement("{" + NS["cac"] + "}ProcurementProjectLot")),
+                              (result, result.makeelement("{" + NS["cbc"] + "}ProcurementProjectLotID"))):
+            parent.append(child)
+            spec["version_sha256"] = parse_entry(self.node)["version_sha256"]
+            with self.assertRaises(ValueError):
+                self.compile(spec)
+            parent.remove(child)
+
     def documentary(self, text="Lote 1: U.T.E. Uno SL / Dos SA excluida."):
         if not hasattr(self, "_first_lot"):
             self._first_lot = self.with_lots()[0]
@@ -167,6 +232,7 @@ class BidderPDF(unittest.TestCase):
         self.assertEqual(only["exclusions"]["documented_only"], 1)
         doc = only["documented_participation"]
         self.assertFalse(doc["included_in_metrics"])
+        self.assertEqual((doc["lots"], doc["single_results"]), (0, 1))
         self.assertEqual(doc["sample"][0]["evidence"], [partial])
         mixed = analyze([r], [partial, full])
         self.assertEqual(mixed["metric"], analyze([r], [full])["metric"])

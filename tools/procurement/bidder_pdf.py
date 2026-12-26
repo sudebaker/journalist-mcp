@@ -162,7 +162,15 @@ def compile_pdf(entry, spec, anchor, directory):
         from .bidder_mentions import KIND, compile_mentions
         if spec["kind"] != KIND:
             raise ValueError("unknown review kind")
-        return compile_mentions(spec, anchor, code, *extract(raw))
+        if spec["lot_id"] is None:
+            # Missing or conflicting XML lot keys can both normalize to None.
+            folders = nodes(entry, "ext:ContractFolderStatus")
+            if (len(folders) != 1 or len(nodes(folders[0], "cac:TenderResult")) != 1
+                    or nodes(folders[0], ".//cac:ProcurementProjectLot")
+                    or nodes(folders[0], ".//cbc:ProcurementProjectLotID")
+                    or len(nodes(folders[0], "cbc:ContractFolderID")) != 1):
+                raise ValueError("ambiguous single result")
+        return compile_mentions(spec, anchor, code, *extract(raw), project=record["project"].get("name"))
     count = pdf["submitted_count"]
     if (spec["complete"] is not True or type(count) is not int or not 1 <= count <= 32
             or count != result["received_tenders"] or count != len(spec["bidders"])):
