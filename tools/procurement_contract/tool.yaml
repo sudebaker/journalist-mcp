@@ -1,5 +1,5 @@
 name: procurement_contract
-description: "Registro provincial complementario local_minor por NIF A/B como source_id, máximo 5 fichas por página. Para contrastar sin vincular usa compare_dataset y compare_source_id. Comparación electoral opcional con los cuatro campos calendar_*. PLACSP solo adjudicación. PSCP también publicación y fechas de ejecución. Sin causalidad ni valoración legal. Ejecución catalana archivada: dataset pscp_execution y source_id ID numérico de publicación como texto, sin periodos. Para modificaciones PLACSP usa include_execution. No calcular pagos ni sumar eventos. Para composición de UTE usa include_ute. No inferir miembros por el nombre, repartir importes ni sumar versiones. Recupera versiones y retiradas por identificador Atom exacto en su fuente; no infiere estado vigente. En PLACSP se requiere dataset y source_id Atom exacto. period o periods son opcionales; no enviar ambos."
+description: "Versiones y retiradas por dataset y source_id. PLACSP requiere ID Atom exacto, period o periods opcionales. include_execution añade modificaciones y include_ute composición documentada sin repartir importes. Página de 1–50 (limit). Si necesitas más, copia next_offset en offset (0–10000). En local_minor usa NIF A/B (hasta 5 fichas, offset 0–100) y compara mediante compare_dataset y compare_source_id sin inferir identidad. En pscp_execution usa ID numérico de publicación como texto, solo execution_sha256 opcional sin periodos ni paginación. En PLACSP y PSCP comparación temporal opcional con los cuatro calendar_*. No deduzcas vigencia, causalidad ni pagos."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -9,9 +9,9 @@ input_schema:
     calendar_process:
       type: string
       enum: [BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002]
-      description: "En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
-    calendar_basis: {type: string, enum: [award, publication, modification, extension_decision, extension_start, extension_end, receipt, settlement], description: "Fecha administrativa exacta publicada. PLACSP solo adjudicación. PSCP también publicación y fechas de ejecución."}
-    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
+      description: "BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002. En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
+    calendar_basis: {type: string, enum: [award, publication, modification, extension_decision, extension_start, extension_end, receipt, settlement], description: "award, publication, modification, extension_decision, extension_start, extension_end, receipt, settlement. Fecha administrativa exacta publicada. PLACSP solo adjudicación. PSCP también publicación y fechas de ejecución."}
+    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication. Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
     calendar_days: {type: integer, minimum: 0, maximum: 366, description: "Ventana inclusiva en días antes y después del hito. Máximo 20 fechas de la muestra."}
     dataset:
       type: string
@@ -22,7 +22,7 @@ input_schema:
       items: {type: string}
       minItems: 1
       maxItems: 12
-      description: "Preferido: lista de paquetes. Paquetes publicados exactos; un año YYYY identifica el archivo anual, no todos sus meses. Opcional; omitir ambos para todas las publicaciones. No combinar con period."
+      description: "Lista de 1–12 paquetes. Paquetes publicados exactos; un año YYYY identifica el archivo anual, no todos sus meses. Opcional; omitir ambos para todas las publicaciones. No combinar con period."
     period:
       type: string
       description: "Alias compatible para un periodo YYYY o YYYY-MM. Opcional; omitir ambos para todas las publicaciones. No combinar con periods."
@@ -31,14 +31,15 @@ input_schema:
       minimum: 1
       maximum: 50
       default: 20
-      description: "Máximo por página, no límite total de resultados. La respuesta puede contener menos por presupuesto de bytes."
+      description: "PLACSP 1–50 por página, por defecto 20. local_minor hasta 5. Puede haber menos filas por presupuesto de bytes."
     offset:
       type: integer
       minimum: 0
       maximum: 10000
       default: 0
-      description: "Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
+      description: "PLACSP 0–10000, local_minor 0–100. Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
     include_local_unverified:
+      description: "Por defecto solo lotes oficiales. true incluye también material local sin verificar."
       type: boolean
       default: false
     include_execution:
@@ -52,5 +53,5 @@ input_schema:
     execution_sha256: {type: string, description: "Solo PSCP. Selecciona la huella exacta si hay varias versiones."}
     compare_dataset: {type: string, enum: [placsp_minor, placsp_profiles, placsp_aggregated], description: "Solo local_minor. period o periods restringen publicaciones PLACSP."}
     compare_source_id: {type: string, description: "Solo local_minor. ID Atom exacto junto con compare_dataset."}
-    source_id: {type: string}
+    source_id: {type: string, description: "ID Atom PLACSP, ID de publicación PSCP como texto o NIF A/B en local_minor."}
   required: [dataset, source_id]

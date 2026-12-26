@@ -1,5 +1,5 @@
 name: borme_search
-description: "Busca actos mercantiles en BORME por NOMBRE de empresa (el BORME abierto no publica NIF/CIF). Con archivo configurado consulta primero y exclusivamente la sección A provincial local, sin fechas usa el último año registrado. Para consultar en red indica online y ambas fechas. Coincidencias por denominación, no prueba de identidad fiscal. Devuelve identificador de publicación y URL oficial."
+description: "Actos BORME por target de empresa y target_type name. Coincidencia nominal sin acreditar NIF ni vigencia. Con archivo configurado usa borme_mode archive y provincia registral, sin fechas toma el último año registrado. online requiere ambas fechas de publicación (1–3 días). count acota la muestra sin paginación. Cita CVE, anuncio, URL y cobertura."
 command: python3
 args:
   - main.py
@@ -7,7 +7,7 @@ timeout: 300s
 input_schema:
   type: object
   properties:
-    borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige fechas de publicación de 1 a 3 días y busca a escala nacional."}
+    borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige 1–3 días de publicación sin borme_province."}
     borme_province: {type: string, pattern: '^(0[1-9]|[1-4][0-9]|5[0-2])$', description: "Código provincial registral de dos cifras para archivo. Nunca inferir de NUTS. Sin fechas consulta el último año registrado, máximo 366 días."}
     target:
       type: string

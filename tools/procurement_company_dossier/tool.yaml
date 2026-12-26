@@ -1,5 +1,5 @@
 name: procurement_company_dossier
-description: "Comparación electoral opcional con los cuatro campos calendar_*. Muestra del expediente. BORME solo nominal. Sin causalidad ni valoración legal. Si la pregunta dice NIF usa NIF. Solo usa CIF si se pide expresamente. Si falta esquema omítelo. Para comparar BORME con adjudicaciones o concesiones usa temporal_days de 0 a 366, hasta 20 pares. temporal_basis publication o registration. temporal_direction both, before o after. temporal_anchor both, award o grant. PLACSP filtra por esquema y valor exactos. Revisa scheme_review antes de interpretar ceros. Los candidatos con otra etiqueta fiscal no confirman identidad ni se suman. Publicidad opcional solo con ads_catalog, ads_card_id y ads_sha256 de institutional_ads, NIF y razón social documentados y periodo completo. Expediente de persona jurídica. limit opcional de 1 a 5 por fuente (3 por defecto). Una llamada correcta ya devuelve la muestra de todo el alcance solicitado. No repitas los mismos parámetros salvo fallo recuperable. Paquetes PLACSP de publicación independientes de las fechas de adjudicación. BDNS (muestra local posiblemente filtrada por región de impacto u online) por NIF/CIF y fecha de concesión. BORME por nombre candidato. Archivo provincial sin fechas si está configurado. Consulta nacional online de 1 a 3 días. Lee reading_guide, cita los registros originales y distingue bases de concesión. No sumes canales ni infieras pago, vigencia o irregularidad."
+description: "Expediente de persona jurídica por identifier y name. Respeta scheme explícito, omítelo si falta. Revisa scheme_review antes de interpretar ceros. Separa periods de publicación PLACSP, adjudicación y concesión BDNS de publicación BORME nominal. limit 1–5 por fuente, sin paginación. Una llamada basta salvo fallo o cambio de ámbito. Lee reading_guide, cita originales y declara fuentes parciales. Sin sumar canales ni inferir pago o vigencia. temporal_days 0–366 compara hasta 20 pares. Comparación institucional con los cuatro calendar_*. Publicidad solo con vínculo documentado, periodo completo y ads_catalog, ads_card_id y ads_sha256."
 command: python3
 args: [main.py]
 timeout: 26s
@@ -11,12 +11,12 @@ input_schema:
     calendar_process:
       type: string
       enum: [BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002]
-      description: "En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
-    calendar_basis: {type: string, enum: [award, grant, registry_publication], description: "Fecha administrativa exacta publicada. Muestra del expediente. BORME solo nominal."}
-    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
+      description: "BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002. En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
+    calendar_basis: {type: string, enum: [award, grant, registry_publication], description: "award, grant, registry_publication. Fecha administrativa exacta publicada. Muestra del expediente. BORME solo nominal."}
+    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication. Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
     calendar_days: {type: integer, minimum: 0, maximum: 366, description: "Ventana inclusiva en días antes y después del hito. Máximo 20 fechas de la muestra."}
     bdns_mode: {type: string, enum: [local, online], description: "Por defecto local si está configurado. Solo SA/SL con NIF A/B válido, hasta 366 días de concesión. Sin salto a Internet. Para BDNS remota pide online. Una muestra parcial sin resultados no descarta subvenciones."}
-    borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige fechas de publicación de 1 a 3 días y busca a escala nacional."}
+    borme_mode: {type: string, enum: [archive, online], description: "archive usa solo el índice A provincial configurado. online exige 1–3 días de publicación sin borme_province."}
     borme_province: {type: string, pattern: '^(0[1-9]|[1-4][0-9]|5[0-2])$', description: "Código provincial registral de dos cifras para archivo. Nunca inferir de NUTS. Sin fechas consulta el último año registrado, máximo 366 días."}
     identifier: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$', description: "Identificador fiscal publicado de persona jurídica"}
     scheme: {type: string, enum: [NIF, CIF], default: NIF, description: "Respeta la etiqueta solicitada. No deduzcas CIF por ser empresa. Omitido aplica NIF."}
@@ -27,24 +27,24 @@ input_schema:
       maxItems: 3
       uniqueItems: true
       items: {type: string, enum: [placsp_minor, placsp_profiles, placsp_aggregated]}
-      description: "Por defecto, los tres canales por separado"
+      description: "Lista de 1–3 canales distintos entre placsp_minor, placsp_profiles y placsp_aggregated. Sin sumar solapamientos."
     periods:
       type: array
       minItems: 1
       maxItems: 12
       uniqueItems: true
       items: {type: string, pattern: '^[0-9]{4}(-[0-9]{2})?$'}
-      description: "Paquetes de publicación importados. Para archivos mensuales usa YYYY-MM por mes. YYYY solo selecciona un paquete anual, nunca sus doce meses."
+      description: "1–12 paquetes de publicación importados sin solapar año y meses. Para archivos mensuales usa YYYY-MM por mes. YYYY solo selecciona un paquete anual, nunca sus doce meses."
     award_from: {type: string, format: date, description: "Adjudicación PLACSP y concesión BDNS desde YYYY-MM-DD, hasta 367 días inclusivos"}
-    award_to: {type: string, format: date}
+    award_to: {type: string, format: date, description: "Fin inclusivo YYYY-MM-DD."}
     borme_from: {type: string, format: date, description: "Publicación BORME conocida desde YYYY-MM-DD, requiere borme_to, máximo 3 días online o 366 en archivo"}
     borme_to: {type: string, format: date, description: "Fin de publicación inclusivo. Requiere borme_from."}
     execution_nuts: {type: string, pattern: '^[A-Z]{2}[A-Z0-9]{1,3}$', description: "Solo contratación. Conserva el NUTS de ejecución solicitado al reintentar. Si se omite el alcance es nacional."}
     limit: {type: integer, minimum: 1, maximum: 5, default: 3, description: "Entero de 1 a 5 por canal o fuente. Omite para usar 3."}
     temporal_days: {type: integer, minimum: 0, maximum: 366, description: "Activa comparación temporal. Días naturales inclusivos. 0 solo mismo día."}
-    temporal_basis: {type: string, enum: [publication, registration], description: "Fecha BORME. Por defecto publication. Sin sustitución si falta inscripción."}
-    temporal_direction: {type: string, enum: [both, before, after], description: "BORME respecto de la adjudicación o concesión. both incluye mismo día y es el valor por defecto."}
-    temporal_anchor: {type: string, enum: [both, award, grant], description: "Comparar con adjudicación, concesión o ambas por defecto."}
+    temporal_basis: {type: string, enum: [publication, registration], description: "Fecha BORME publication (por defecto) o registration. Sin sustitución si falta inscripción."}
+    temporal_direction: {type: string, enum: [both, before, after], description: "before o after respecto de adjudicación o concesión. both incluye mismo día y es el valor por defecto."}
+    temporal_anchor: {type: string, enum: [both, award, grant], description: "award (adjudicación), grant (concesión) o both por defecto."}
     ads_catalog: {type: string, maxLength: 60, description: "Catálogo de la fila de publicidad"}
     ads_card_id: {type: string, maxLength: 85, description: "ID de la fila exacta, sin ampliar por nombre"}
     ads_sha256: {type: string, pattern: '^[0-9a-f]{64}$', description: "Huella de la captura de publicidad"}

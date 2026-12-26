@@ -32,6 +32,16 @@ class Catalan(unittest.TestCase):
             with self.assertRaises(ValueError):
                 catalan.reconcile(stats, [dict(control[0], **change), control[1]])
 
+    def test_unknown_fields_recover_without_echo(self):
+        with patch.dict(os.environ, ADS_READ_DSN="fixture"), patch("psycopg2.connect"):
+            for field in ("limit", "invented"):
+                result = main.respond({"arguments": {"catalog": "catalunya-2025", field: "private-value"}})
+                self.assertFalse(result["success"])
+                self.assertEqual(result["error"]["code"], "INVALID_ARGUMENTS")
+                self.assertIn("No admite limit", result["error"]["message"])
+                self.assertIn("next_offset", result["error"]["message"])
+                self.assertNotIn("private-value", str(result))
+
     def test_invalid_input_and_limits(self):
         for other in (media(1), dict(media(2), per_ode_d_execuci="2024"),
                       dict(media(2), import_net="1.20"), dict(media(2), import_net="1,234"),
@@ -69,7 +79,13 @@ class Catalan(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ingest.ingest(db, key, root, refresh=True)
         args = dict(catalog=key, campaign_exact="Ejemplo", support="Soporte B", awardee="Agencia A")
-        page = main.query(db, dict(args, offset=10))
+        initial = main.query(db, args)
+        self.assertEqual(len(initial["results"]), 10)
+        self.assertEqual(initial["next_offset"], 10)
+        page = main.query(db, dict(args, offset=initial["next_offset"]))
+        self.assertIsNone(page["next_offset"])
+        self.assertEqual(initial["filter_totals"], page["filter_totals"])
+        self.assertEqual(len({r["id"] for r in initial["results"] + page["results"]}), 11)
         self.assertEqual(page["source"]["sha256"], first["sha256"])
         self.assertEqual(page["filter_totals"]["media"], dict(rows=11, net_cents=13530))
         self.assertEqual(len(page["results"]), 1)

@@ -1,5 +1,5 @@
 name: bdns_search
-description: "Busca concesiones/subvenciones en BDNS (Base de Datos Nacional de Subvenciones / SNPSAP) por beneficiario NIF/CIF o nombre, en un rango de fechas. Usa la API REST pública del Ministerio de Hacienda. Prioriza NIF/CIF exactos; la consulta por nombre es texto libre y no prueba identidad del beneficiario. Resultados limitados, no un total exhaustivo."
+description: "Concesiones BDNS por target y target_type nif, cif o name. mode online por defecto. Para local usa NIF de SA o SL y ambas fechas de concesión (hasta 366 días). count limita la muestra sin paginación. Revisa cobertura antes de interpretar ausencias. Cita código y fecha de concesión. Ni nombre acredita identidad ni bases reguladoras prueban concesión individual o pago."
 command: python3
 args:
   - main.py
@@ -23,7 +23,7 @@ input_schema:
       description: "Fin del rango de fecha de concesión (YYYY-MM-DD). Default: hoy."
     count:
       type: integer
-      description: "Número máximo de resultados a devolver. Default: 10."
+      description: "Máximo de resultados, por defecto 10. En local 1–50."
       default: 10
     mode:
       type: string
