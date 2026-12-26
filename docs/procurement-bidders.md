@@ -16,6 +16,67 @@ La revisión XML verifica la relación expresa de **presentados** en una única
 nombres, puntuaciones parciales, anuncios que solo dan la cifra y PDF sin vínculo oficial.
 Para documentos PDF vinculados consultar la sección de admisión documental.
 
+## Descubrir actas antes de admitirlas
+
+El operador `procurement.minutes` trabaja con un ZIP Atom conservado y una
+selección de hasta doce observaciones del mismo paquete. Reutiliza el formato
+de revisión indicado abajo. Solo requiere `dataset`, `period`, `archive_sha256`
+y `reviews`. En cada elemento de `reviews` incluir `member`, `ordinal`,
+`source_id`, `version_sha256`, `folder_id`, `result_index` y `lot_id`.
+Obtener las referencias de la observación y de su ocurrencia en el archivo,
+sin sustituir una versión por otra con igual número de expediente. Verificar
+previamente la procedencia oficial del paquete. Una huella aislada acredita
+integridad, no procedencia.
+
+Con las dependencias de deployments instaladas, desde la raíz del proyecto
+y fuera de un servicio MCP, usar rutas privadas fuera del repositorio.
+
+```sh
+umask 077
+export PYTHONPATH=tools
+mkdir -m 700 "$CASO/pdf"
+python -m procurement.minutes "$ZIP" "$CASO/seleccion.json" "$CASO/pdf" "$CASO/plan.json"
+# Tras revisar el plan, autorizar hasta dos solicitudes nuevas.
+python -m procurement.minutes "$ZIP" "$CASO/seleccion.json" "$CASO/pdf" "$CASO/revision.json" --fetch 2
+```
+
+Para perfiles anuales aplicar también `--annual-preflight`. La revisión
+de los anclajes se completa antes de acceder a la red. Una versión, resultado
+o lote incompatible invalida la selección. Se enumeran referencias CODICE
+compatibles con el compilador PDF. El código 1 de documentos generales se
+clasifica provisionalmente como `opening` y ACTA_ADJ como `award`. Verificar
+la fase en el original. `other_or_unsupported` incluye otras publicaciones.
+Una URL repetida dentro de la observación queda como `ambiguous`.
+`no_supported_reference` no descarta otras actas publicadas.
+
+Cada pasada procesa hasta doce pares distintos de versión y URL. Continuar
+con `--offset` igual a `next_offset` y la misma selección, siempre con un
+archivo de salida nuevo. El recuento por referencia puede repetir documentos
+entre lotes. Se permiten hasta cuatro solicitudes secuenciales por pasada,
+dos segundos entre solicitudes, 18 segundos y 6 MB por solicitud, sin redirecciones.
+Ante rechazo del portal detener la adquisición y revisar el acceso oficial.
+Los fallos, documentos fuera de presupuesto y referencias pendientes no
+equivalen a cero participantes.
+
+Las descargas quedan en el directorio privado como `<sha256>.pdf` junto a
+un recibo por versión y URL. Se comprueba el hash al reutilizarlo. La repetición
+local no certifica que el origen siga igual. Para PDF ya conservados, incluir
+en la selección un objeto opcional `pins` de URL exacta a SHA-256 y proporcionar
+los archivos por huella. El operador debe acreditar esa correspondencia.
+No publicar los originales, recibos ni informes. Limitar acceso y conservación
+según las condiciones de la fuente.
+
+`review_required` señala páginas para cotejo. Los desplazamientos de
+`offsets` parten de cero en el texto normalizado por el mismo lector PDF.
+Solo se extraen candidatos fiscales A/B/U que pasan los controles existentes.
+La coincidencia del número de identificadores del **documento entero** con
+`ReceivedTenderQuantity` de un resultado es orientativa. Puede haber otros
+lotes, terceros o identificadores ocultos. Ni las cabeceras ni la presencia
+literal del expediente acreditan por sí solas el alcance. No se aplica OCR.
+Para admitir evidencia, revisar el PDF y utilizar `procurement.bidder_pdf`
+con la URL, fase, huella y citas verificadas. Este informe carece de estados
+de admisión y no se debe cargar como registro de licitadores.
+
 ## Operación sin red
 
 Revisar manualmente el ZIP oficial archivado y preparar un JSON privado como en
