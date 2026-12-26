@@ -34,24 +34,46 @@ def decision(word):
     return "excluded" if word.lower().startswith("excl") else "admitted"
 
 
-RANK = re.compile(
+RANK_TITLE = (
     r"\bclasificación de las (?:proposiciones|ofertas) admitidas"
-    r"(?:, [^:]{0,200})?: Nº ", re.I)
+    r"(?:, [^:]{0,200})?: ")
+RANK = re.compile(RANK_TITLE + "Nº ", re.I)
+TABLE = re.compile(
+    RANK_TITLE + r"\| N[º°](?: DE ORDEN)? \| (?:EMPRESAS|LICITADORES) \|"
+    r"(?: [^|]{1,120} \|){1,16} \|(?: :?-{3,}:? \|){3,18}", re.I)
+TABLE_ROW = re.compile(
+    r" \| (?P<rank>[1-9]\d{0,2}) \| (?P<label>[^|]{2,200}) \|"
+    r"(?P<cells>(?: [^|]{1,160} \|){1,16})")
 RANK_ROW = re.compile(
     r"(?<!\S)[1-9]\d{0,2} (?P<label>[^0-9:;]{2,190}?\bS\.? ?[AL]\.?(?:[UP]\.?)?)"
     r"(?= [0-9][0-9.,]* (?:Euros?|Puntos?|€)(?: |$))", re.I)
 
 
-def classifications(pages, unique):
+def table_rows(text, start, end):
+    # Solo filas consecutivas de la tabla identificada. Nunca saltar a otra tabla.
+    for rank in range(1, 129):
+        row = TABLE_ROW.match(text, start, end)
+        if not row or int(row["rank"]) != rank:
+            return
+        if re.search(r" [0-9][0-9.,]* (?:Euros?|Puntos?|€) ", row["cells"], re.I):
+            yield row
+        start = row.end()
+
+
+def classifications(pages, unique, markdown=False):
     for n, text in enumerate(pages, 1):
         headers = list(RANK.finditer(text))
+        if markdown:
+            headers.extend(TABLE.finditer(text))
         if len(headers) != 1:
             continue
         header = headers[0]
         stop = re.search(r"\b(?:documento firmado|resuelve|acuerda|excluir|exclusiones|"
                          r"adjudicar|propuesta|licitadores excluidos)\b|\d+[ºª]\.?-", text[header.end():], re.I)
         end = header.end() + stop.start() if stop else len(text)
-        for row in RANK_ROW.finditer(text, header.end(), end):
+        rows = (table_rows(text, header.end(), end) if header.re is TABLE
+                else RANK_ROW.finditer(text, header.end(), end))
+        for row in rows:
             item = unique.get(label_key(row["label"]))
             if item:
                 item["decisions"].append(dict(
@@ -60,7 +82,7 @@ def classifications(pages, unique):
                     citation=cite(pages, n, row.start(), row.end())))
 
 
-def candidates(pages):
+def candidates(pages, *, markdown=False):
     headers = [(n, h) for n, text in enumerate(pages, 1) for h in HEADER.finditer(text)]
     if len(headers) != 1:
         return dict(status="no_unique_roster", entries=[])
@@ -111,7 +133,7 @@ def candidates(pages):
     if not scoped and not any(re.search(r"\b(?:propuesta de resolución|se propone excluir|se propone admitir|no se acuerda|no se resuelve)\b", t, re.I) for t in pages):
         unique = {label_key(e["label"]): e for e in entries
                   if names[label_key(e["label"])] == ids[e["identifier"]] == 1}
-        classifications(pages, unique)
+        classifications(pages, unique, markdown)
         for n, t in enumerate(pages, 1):
             for order in ORDER.finditer(t):
                 start = order.end()

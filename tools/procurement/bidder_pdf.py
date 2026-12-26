@@ -41,7 +41,7 @@ def read_file(path, limit):
         return data
 
 
-def extract(pdf):
+def extract(pdf, *, count_only=False):
     # Restricted child process. No inherited service settings or document paths.
     script = """
 import io, json, resource, sys
@@ -52,6 +52,9 @@ from pypdf import PdfReader, __version__
 doc = PdfReader(io.BytesIO(sys.stdin.buffer.read()), strict=True)
 if doc.is_encrypted or not 1 <= len(doc.pages) <= int(sys.argv[1]):
     sys.exit(1)
+if sys.argv[3] == "count":
+    print(len(doc.pages))
+    sys.exit(0)
 pages = []
 for page in doc.pages:
     text = " ".join(page.extract_text().split())
@@ -62,7 +65,8 @@ json.dump([__version__, pages], sys.stdout, ensure_ascii=False)
 """
     with tempfile.TemporaryFile() as output:
         try:
-            subprocess.run([sys.executable, "-I", "-c", script, str(MAX_PAGES), str(MAX_TEXT)],
+            subprocess.run([sys.executable, "-I", "-c", script, str(MAX_PAGES), str(MAX_TEXT),
+                            "count" if count_only else "text"],
                            input=pdf, stdout=output, stderr=subprocess.DEVNULL, env={},
                            timeout=12, check=True)
             output.seek(0)
