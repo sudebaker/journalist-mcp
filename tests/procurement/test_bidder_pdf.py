@@ -3,6 +3,11 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
+from zipfile import ZipFile
+
+from lxml import etree
 import unittest
 
 from pypdf import PdfWriter
@@ -70,6 +75,119 @@ class BidderPDF(unittest.TestCase):
 
     def compile(self, spec):
         return pdf.compile_pdf(self.node, spec, self.anchor, self.directory)
+
+    def with_lots(self):
+        folder = nodes(self.node, "ext:ContractFolderStatus")[0]
+        party = nodes(folder, "ext:LocatedContractingParty/cac:Party")[0]
+        identifier = deepcopy(nodes(party, "cac:PartyIdentification")[0])
+        identifier[0].set("schemeName", "ID_PLATAFORMA")
+        identifier[0].text = "fixture-authority"
+        party.append(identifier)
+        first = nodes(folder, "cac:TenderResult")[0]
+        second = deepcopy(first)
+        folder.append(second)
+        for lot, result in (("1", first), ("10", second)):
+            project = folder.makeelement("{" + NS["cac"] + "}ProcurementProjectLot")
+            folder.append(project)
+            for parent, key, text in ((project, "ID", lot), (result, "ProcurementProjectLotID", lot),
+                                      (result, "AwardDate", "2025-01-03")):
+                child = parent.makeelement("{" + NS["cbc"] + "}" + key)
+                child.text = text
+                parent.append(child)
+        self.spec.update(version_sha256=parse_entry(self.node)["version_sha256"])
+        self.lines = ["Obra ficticia EXP-1"] + [
+            f"Lote {lot}: Dos ofertas. Empresa {A} y Union {U} excluida." for lot in ("1", "10")]
+        raw = document(self.lines)
+        pin = pdf.digest(raw)
+        (self.directory / (pin + ".pdf")).write_bytes(raw)
+        specs = []
+        for i, lot in enumerate(("1", "10"), 1):
+            spec = deepcopy(self.spec)
+            spec.update(result_index=i, lot_id=lot)
+            spec["pdf"].update(sha256=pin, sections=[dict(page=i+1, quote=self.lines[i])],
+                               count_reference=dict(page=i+1, quote="Dos ofertas"))
+            spec["bidders"][1]["state_reference"] = dict(page=i+1, quote=f"Union {U} excluida")
+            specs.append(spec)
+        return specs
+
+    def package(self):
+        specs = self.with_lots()
+        archive = self.directory / "fixture.zip"
+        with ZipFile(archive, "w") as package:
+            package.writestr("a.atom", etree.tostring(self.node.getparent()))
+        review = self.directory / "review.json"
+        output = self.directory / "output.json"
+        sha = pdf.digest(archive.read_bytes())
+        review.write_text(json.dumps(dict(dataset="placsp_profiles", period="2025-01",
+            archive_sha256=sha, reviews=[dict(item, member="a.atom", ordinal=1) for item in specs])))
+        root = Path(__file__).resolve().parents[2]
+        pin = subprocess.check_output(
+            [sys.executable, "-m", "procurement.bidder_pdf", archive, review, self.directory, output],
+            env={"PYTHONPATH": str(root / "tools"), "PYTHONDONTWRITEBYTECODE": "1"}, text=True,
+            timeout=35).strip()
+        self.assertEqual(pdf.digest(output.read_bytes()), pin)
+        return archive, sha, output, pin
+
+    def test_offline_package_to_competition(self):
+        from unittest.mock import patch
+        import os
+        from procurement import analytics
+        from test_analytics import row
+        _, sha, output, pin = self.package()
+        packages = [dict(period="2025-01", archive_sha256=sha)]
+        scope = dict(dataset="placsp_profiles", periods=["2025-01"], award_from="2025-01-01",
+                     award_to="2025-01-31", buyer_scheme="NIF", buyer_identifier="Q123",
+                     include_bidders=True)
+        record = parse_entry(self.node)
+        with patch.dict(os.environ, BIDDER_REVIEW_FILE=str(output), BIDDER_REVIEW_SHA256=pin), \
+                patch.object(analytics, "fetch", return_value=([row(record)], ["2025-01"], packages)):
+            result = analytics.run(None, "concentration", analytics.shape("concentration", scope))
+        competition = result["bidder_competition"]
+        self.assertEqual([r["lot_id"] for r in competition["sample"]], ["1", "10"])
+        self.assertEqual(competition["metric"]["lots"], 2)
+        pair = competition["metric"]["pairs"][0]
+        self.assertEqual(pair["joint_lots"], 2)
+        self.assertEqual(pair["distinct_buyer_folders"], 1)
+        self.assertEqual(competition["metric"]["distinct_buyer_folders"], 1)
+        self.assertEqual(pair["comparable_transitions"], 0)
+        self.assertIsNone(pair["winner_changes"])
+
+    def test_isolated_lots_do_not_share_counts_or_decisions(self):
+        first, second = self.with_lots()
+        reviewed = self.compile(second)
+        self.assertEqual((reviewed["result_index"], reviewed["lot_id"]), (2, "10"))
+        self.assertEqual(reviewed["pdf"]["lot_reference"]["page"], 3)
+        self.assertNotIn("excluida", json.dumps(reviewed))
+        with self.assertRaises(ValueError):
+            pdf.check_pdf(dict(reviewed, lot_id="1"))
+        with self.assertRaises(ValueError):
+            self.compile(dict(first, pdf=second["pdf"]))
+        with self.assertRaises(ValueError):
+            self.compile(dict(first, bidders=second["bidders"]))
+        with self.assertRaises(ValueError):
+            self.compile(dict(first, pdf=dict(first["pdf"], count_reference=second["pdf"]["count_reference"])))
+        with self.assertRaises(ValueError):
+            self.compile(dict(first, pdf=dict(first["pdf"], sections=first["pdf"]["sections"]+second["pdf"]["sections"])))
+
+    def test_reject_joint_or_unknown_lot(self):
+        for text in ("Lotes 1 y 10: Dos ofertas", "Lote 10: Dos ofertas", "Lote 1: Dos ofertas Lote 2:"):
+            with self.assertRaises(ValueError):
+                pdf.lot_heading("1", [{"quote":text}], [], [])
+        section = {"quote": "lote 1: Dos ofertas", "page": 1}
+        pages = ["Sublote 1: Dos ofertas"]
+        with self.assertRaisesRegex(ValueError, "inside another token"):
+            pdf.lot_heading("1", [section], [pdf.citation(pages, section)], pages)
+        first, _ = self.with_lots()
+        nodes(self.node, "ext:ContractFolderStatus/cac:TenderResult/cbc:ProcurementProjectLotID")[1].text = "1"
+        with self.assertRaises(ValueError):
+            self.compile(dict(first, version_sha256=parse_entry(self.node)["version_sha256"]))
+
+    def test_duplicate_xml_count(self):
+        first, _ = self.with_lots()
+        count = nodes(self.node, "ext:ContractFolderStatus/cac:TenderResult/cbc:ReceivedTenderQuantity")[0]
+        count.getparent().append(deepcopy(count))
+        with self.assertRaisesRegex(ValueError, "offer count"):
+            self.compile(dict(first, version_sha256=parse_entry(self.node)["version_sha256"]))
 
     def test_scoped_pdf_and_minimization(self):
         result = self.compile(self.spec)

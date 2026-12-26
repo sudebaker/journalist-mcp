@@ -34,10 +34,21 @@ class Competition(unittest.TestCase):
         result = analyze([two, one, one], [x, x, y])
         m = result["metric"]
         self.assertEqual((m["lots"], m["hhi_10000"], m["wins_by_nif"]), (2, 5000, {A: 1, U: 1}))
-        self.assertEqual(m["pairs"][0], dict(pair=[A, U], joint_lots=2, sample_indices=[0, 1],
+        self.assertEqual(m["pairs"][0], dict(pair=[A, U], joint_lots=2, distinct_buyer_folders=2, sample_indices=[0, 1],
                                            winner_changes=1, comparable_transitions=1))
         two["results"][0]["award_date"] = "2024-06-01"
         self.assertIsNone(analyze([one, two], [x, y])["metric"]["pairs"][0]["winner_changes"])
+
+    def test_same_folder_number_different_authorities_and_missing_id(self):
+        one, x = example("first", A, "2024-06-01")
+        two, y = example("second", U, "2024-06-02")
+        two["folder_id"] = y["folder_id"] = one["folder_id"]
+        two["buyer"]["identifiers"][0]["value"] = "buyer2"
+        self.assertEqual(analyze([one, two], [x, y])["metric"]["distinct_buyer_folders"], 2)
+        two["buyer"]["identifiers"] = []
+        metric = analyze([one, two], [x, y])["metric"]
+        self.assertIsNone(metric["distinct_buyer_folders"])
+        self.assertIsNone(metric["pairs"][0]["distinct_buyer_folders"])
 
     def test_absent_conflict_partial_wrong_version(self):
         r, x = example("first", A, "2024-06-01")

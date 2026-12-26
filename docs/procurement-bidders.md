@@ -62,7 +62,8 @@ PDF, no recibe rutas o documentos del cliente y no realiza descargas.
 
 Partir del JSON de revisión anterior con los mismos campos de anclaje al ZIP,
 miembro, ordinal, expediente y versión exacta. Para PDF se exige un único
-resultado, sin lotes, con un único adjudicatario NIF/CIF entre los presentados.
+adjudicatario NIF/CIF entre los presentados del resultado revisado. Si el
+expediente carece de lotes, debe haber un único resultado y lot_id nulo.
 Este ejemplo ficticio sustituye los campos complete y bidders y añade pdf.
 
 ```json
@@ -132,6 +133,47 @@ corroborating_reviews y se cuenta una vez. Cualquier discrepancia entre
 fases o identificadores deja el resultado en conflicting_reviews hasta
 revisión, sin elegir una fase automáticamente.
 
+### Actas con varios lotes
+
+Revisar cada lote por separado. El mismo PDF puede documentar varios
+resultados. Anclar cada revisión a su propio `result_index` y `lot_id`
+literal del XML. La posición del resultado no indica el número del lote.
+Cada resultado debe corresponder a un lote declarado inequívocamente y
+el lote seleccionado debe tener un solo resultado. Una revisión no cubre
+automáticamente los demás lotes.
+
+Para este formato se exige una sección completa en una página física, con
+encabezado explícito `Lote 10:` o `Lot 10:` seguido de espacio. Usar el ID
+literal de 1 a 40 letras ASCII, dígitos, guiones o guiones bajos. No equiparar
+1, 01 y 10. Ejemplo ficticio de campos de la revisión del segundo resultado,
+manteniendo los demás anclajes y referencias del ejemplo anterior.
+
+```json
+{
+  "lot_id": "10",
+  "result_index": 2,
+  "pdf": {
+    "sections": [{"page": 3, "quote": "Lote 10: Dos ofertas. Empresa A12345674 y Union U12345674 excluida."}],
+    "count_reference": {"page": 3, "quote": "Lote 10: Dos ofertas"}
+  },
+  "bidders": [
+    {"nif": "A12345674", "state": "submitted"},
+    {"nif": "U12345674", "state": "excluded",
+     "state_reference": {"page": 3, "quote": "Union U12345674 excluida"}}
+  ]
+}
+```
+
+La cita del recuento debe estar en esa sección. Cada decisión citada debe
+incluir el NIF afectado dentro de la sección. Verificar visualmente el
+significado del encabezado, el recuento, las decisiones y la integridad de
+la lista. Abstenerse ante cuadros comunes, referencias cruzadas, listas
+entre páginas o identificaciones dudosas. El compilador conserva en
+`pdf.lot_reference` la etiqueta, página, posición, longitud y huellas.
+El texto de la lista queda fuera del resultado. La validación inicial
+utiliza documentos sintéticos. Falta contrastar este formato con un acta
+oficial de varios lotes antes de utilizarlo en una investigación.
+
 ## Lectura de bidder_competition
 
 - La métrica principal sigue siendo concentración de importes. La sección opcional
@@ -154,3 +196,9 @@ revisión, sin elegir una fase automáticamente.
   ganador interrumpen la secuencia. winner_changes cuenta cambios entre los dos
   sobre comparable_transitions transiciones observables, o null si no las hay.
   Pueden faltar lotes intermedios. No acredita coordinación ni irregularidades.
+
+- `distinct_buyer_folders` en la métrica y en cada pareja cuenta las claves
+  distintas de órgano (`ID_PLATAFORMA`) y expediente dentro de los lotes
+  observados. Si falta un identificador inequívoco en ese conjunto vale
+  `null`. Dos lotes compartidos del mismo expediente no son dos expedientes
+  independientes. Las cuotas y transiciones conservan el denominador por lote.
