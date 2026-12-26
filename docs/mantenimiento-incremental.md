@@ -18,7 +18,7 @@ python -m maintenance check "$JOB" --state-dir "$STATE" --deadline-hours 26
 ```
 
 * `plan` examina el inventario sin consultas a los portales ni escrituras. Requiere las conexiones locales de lectura de la fuente cuando proceda.
-* `run` registra una auditoría. Solo `run --apply` permite actuar sobre BORME o el registro catalán. La reserva mínima en MiB se comprueba en el sistema de archivos del archivo de origen. Si falta espacio se bloquea la actuación. Dimensionar aparte la base de datos, WAL y temporales.
+* `run` registra una auditoría. Solo `run --apply` permite actuar sobre BORME A, BORME C o el registro catalán. La reserva mínima en MiB se comprueba en el sistema de archivos del archivo de origen. Si falta espacio se bloquea la actuación. Dimensionar aparte la base de datos, WAL y temporales.
 * `check` lee únicamente el estado. Ejecutarlo desde un supervisor independiente. La primera ejecución ausente o un retraso igual o superior al límite produce `missed_run`. Una ejecución puntual puede haber fallado, por lo que también se devuelven sus alertas.
 * Estado privado 0700, fichero 0600, sustitución atómica y bloqueo local por directorio. La huella del JSON vincula ámbito y política. Si cambian, conservar el estado anterior y comenzar en un directorio distinto. Usar un único escritor por trabajo. Evitar ejecuciones simultáneas desde varias máquinas.
 
@@ -54,3 +54,85 @@ Recoger el JSON de cada ejecución, incluso cuando la salida sea distinta de cer
 Los eventos informativos `indexed`, `version_added` y `version_observed` identifican novedades documentales. No indican irregularidad. `checked_at` marca el intento del operador, `last_audit` la última auditoría completada. En RPC, `accepted` identifica el manifiesto, `accepted_at` la captura de la versión y `verified_at` la última comprobación coherente. Una respuesta idéntica puede avanzar la comprobación sin crear versión.
 
 Como pauta inicial usar un control diario, supervisión independiente a las 26 horas y auditorías BDNS más frecuentes que el preaviso. Ajustar la cadencia a los límites publicados y revisar los errores antes de reintentar. Un día BORME por ejecución cubre el ritmo diario solo si no existe retraso previo. Para detener el mantenimiento basta con dejar de invocar el operador. Preservar el directorio de estado y los originales para su reanudación.
+
+## Seguimiento de relaciones societarias en BORME C
+
+El trabajo `borme_groups` lee el calendario y sumario oficiales del BOE y
+examina «Fusiones y absorciones de empresas» (sección C, apartado 003).
+El ámbito es la fecha de publicación nacional. Para localizar un NIF hay
+que leer los XML de ese apartado, pues el sumario no identifica fiscalmente
+a las sociedades. No se consultan otras secciones, personas ni provincias.
+Los originales pueden contener datos personales. Reservar un archivo privado
+0700 para el operador y aplicar las reglas de acceso, conservación y retirada
+de la fuente. No montar ese archivo en el MCP.
+
+Ejemplo ficticio de trabajo para un único día cerrado:
+
+```json
+{
+  "source": "borme_groups",
+  "archive": "/ruta/privada/grupos",
+  "min_free_mib": 512,
+  "start": "2025-01-07",
+  "end": "2025-01-07",
+  "max_age_hours": 168,
+  "nifs": ["A12345674"],
+  "watch": []
+}
+```
+
+* Usar de 1 a 31 días anteriores a hoy en Madrid. `yesterday` como final
+  permite crecer hasta 31 días desde el inicio. Rotar a un nuevo trabajo y
+  directorio de estado antes de superar el límite. Conservar los anteriores.
+* Hasta 40 NIF societarios A/B válidos. En `watch` se admiten hasta 12
+  referencias anteriores revisadas, cada una con `cve` y `sha256` y XML
+  presente como `<sha256>.xml` en el archivo. Se puede vigilar exclusivamente
+  esos anuncios dejando `nifs` vacío. Ambos filtros no pueden estar vacíos.
+* Ejecutar `plan`, `run --apply` y `check` como al inicio de esta guía.
+  Solo `run --apply` adquiere documentos, con una fecha por invocación, hasta
+  cuatro XML de 512000 bytes más calendario y sumario de 2 MiB cada uno,
+  sin redirecciones y con un segundo entre solicitudes. No instala tareas.
+  Una fecha con más de 80 anuncios requiere revisión fuera de este flujo.
+* Repetir mientras haya `pending_days` respetando los límites del BOE.
+  La misma revisión reanuda los XML pendientes previa comprobación del
+  sumario. Una nueva huella reinicia la selección. Los días verificados
+  no vuelven a descargarse hasta vencer `max_age_hours`. Entonces se vuelven
+  a comprobar los XML, incluso si el sumario coincide. Verificar los días
+  con margen suficiente para la cadencia y número de anuncios.
+* `no_issue` exige confirmación en calendario. `no_notices` indica edición
+  sin anuncios del apartado. `observed` señala la lectura de los CVE
+  enumerados. El monitor no puede detectar una omisión en el primer sumario
+  que recibe. Un fallo o la desaparición de un CVE conocido conserva la
+  versión anterior y abre `incomplete_revision`. Comprobar `verified_at_by_day`
+  por separado de `checked_at`. Ante un error persistente revisar la fecha
+  pendiente, que bloquea el avance del trabajo. Un fallo de integridad local
+  requiere recuperar el original por huella y cotejarlo.
+* El inventario `<ledger>.json` enlaza cada día con sus originales y, en
+  revisiones, con `previous_ledger`. `pending_pin` identifica un borrador
+  incompleto. Los eventos informan de candidatas de titularidad por NIF
+  (`ownership_candidate`), menciones fiscales sin relación acreditada
+  (`unresolved_identifier_match`), revisiones y cambios de versión.
+  `no_supported_identifier` y `unsupported` dejan la relación sin resolver.
+* Las sustituciones se contrastan con `watch` y candidatas de días anteriores
+  del mismo inventario, hasta 40 antecedentes. `watch_truncated` exige acotar
+  la selección. `replacement_candidate` solo propone excluir un anuncio
+  concreto tras cotejar los roles, el diario, la fecha y el párrafo expreso.
+  Una denominación nunca sirve para transferir identidad. Revisar a mano
+  `revision_review`, homónimos, sucesiones y otros formatos de rectificación.
+
+### Revisión antes de servir
+
+Cuando `run --apply` devuelve `proposal_sha256`, el archivo inmutable
+`<proposal_sha256>.review.json` es un borrador para el
+[compilador de grupos](expediente-mcp.md). `plan` puede calcular la huella
+sin escribir el archivo. `ambiguous_proposal` obliga a revisar versiones,
+duplicados o volumen. Una propuesta puede contener solo exclusiones. Nunca
+usar una selección parcial para sustituir automáticamente el catálogo.
+
+Cotejar originales y párrafos, integrar las decisiones aceptadas en una copia
+de la revisión anterior y generar un catálogo nuevo con
+`python -m procurement.company_groups "$ARCHIVO_XML" "$REVISION_JSON" "$CATALOGO_NUEVO"`.
+El lector requiere aprobación y configuración explícita de la ruta y la
+huella. Conservar la versión previa para revertir. Ninguna declaración
+acredita por sí misma la inscripción, la vigencia actual ni la transferencia
+de contratos o ayudas.

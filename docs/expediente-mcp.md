@@ -195,3 +195,7 @@ rectificaciones fuera de la estructura admitida requieren revisión manual.
 `not_configured`, `unavailable` y `not_found_in_reviewed_notices` distinguen
 configuración ausente, fallo y ausencia dentro de la selección revisada.
 Ninguno descarta otros vínculos ni acredita vigencia.
+
+Para descubrir anuncios posteriores con otro CVE, utilizar el
+[seguimiento de BORME C](mantenimiento-incremental.md#seguimiento-de-relaciones-societarias-en-borme-c).
+Su propuesta requiere revisión antes de modificar el catálogo servido.
