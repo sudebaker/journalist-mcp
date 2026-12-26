@@ -163,6 +163,70 @@ def register(job, folder, apply, previous, now):
     return info, {}
 
 
+def next_unit(units, previous):
+    cursor = previous.get("cursor", "")
+    return next((unit for unit in units if unit > cursor), units[0])
+
+
+def renew_packages(job, end, folder, previous, now):
+    from procurement import backfill, inventory
+
+    def audit():
+        return packages(job, job["start"], end, folder, now)
+
+    info, alerts = audit()
+    eligible = {"refresh_due", "freshness_unknown", "refresh_failed", "replay_due"}
+    if job["renewal"] == "extend":
+        eligible.add("absent")
+    choices = {p["period"]: p for p in info["packages"]
+               if p["issues"] and set(p["issues"]) <= eligible}
+    if not choices:
+        return info, alerts
+    unit = next_unit(sorted(choices), previous)
+    info["attempted"] = unit
+    dataset = backfill.DATASETS[job["source"]]
+    mode = "replay" if choices[unit]["replay"] == "parse" else "refresh"
+    if mode == "refresh" and dataset.package(unit) not in (inventory.catalogue(dataset) or set()):
+        return info, dict(alerts, listing_unconfirmed=1)
+    with closing(backfill.connect()) as conn:
+        result = backfill.import_month(conn, dataset, unit, folder, backfill.Limits(seconds=900), mode)
+    info, alerts = audit()
+    info.update(attempted=unit, mode=mode)
+    if result["status"] not in ("already_processed", "processed"):
+        alerts["update_failed"] = 1
+    return info, alerts
+
+
+def renew_bdns(job, result, previous):
+    import psycopg2
+    from bdns import history
+    codes = {"expiring", "expired", "failed"}
+    if job["renewal"] == "extend":
+        codes.add("missing")
+    choices = []
+    for code, alert in result["alerts"].items():
+        if code in codes:
+            for span in alert["ranges"]:
+                day = date.fromisoformat(span["start"])
+                while day <= date.fromisoformat(span["end"]):
+                    choices.append(day.isoformat())
+                    day += timedelta(days=1)
+    if not choices:
+        return None, False
+    unit = next_unit(sorted(choices), previous)
+    try:
+        with closing(psycopg2.connect(os.environ["BDNS_WRITE_DSN"], connect_timeout=5)) as db:
+            history.update(db, date.fromisoformat(unit), 3, refresh=True,
+                           region=job["impact_region"], require_complete=True)
+    except Exception:
+        return unit, True
+    return unit, False
+
+
+def can_apply(job):
+    return job["source"] in ("borme", "rpc_cat", "borme_groups") or "renewal" in job
+
+
 def validate(job):
     source = job["source"]
     fields = {
@@ -173,6 +237,9 @@ def validate(job):
         "placsp_minor": {"archive", "start", "end", "max_age_hours"},
         "placsp_profiles": {"archive", "start", "end", "max_age_hours"},
     }[source]
+    if source in ("bdns", "placsp_minor", "placsp_profiles") and "renewal" in job:
+        require(job["renewal"] in ("existing", "extend"))
+        fields.add("renewal")
     if source == "borme" and "offline" in job:
         require(type(job["offline"]) is bool)
         fields.add("offline")
@@ -193,6 +260,9 @@ def inspect(job, previous, apply, now):
         return register(job, folder, apply, previous, now)
     if source.startswith("placsp_"):
         end = today.strftime("%Y-%m") if job["end"] == "current" else job["end"]
+        if apply and "renewal" in job:
+            require(folder.stat().st_uid == os.getuid() and not folder.stat().st_mode & 0o077)
+            return renew_packages(job, end, folder, previous, now)
         return packages(job, job["start"], end, folder, now)
     first = date.fromisoformat(job["start"])
     last = today - timedelta(days=1) if job["end"] == "yesterday" else date.fromisoformat(job["end"])
@@ -206,9 +276,19 @@ def inspect(job, previous, apply, now):
         return run_borme(job, first, last, apply, previous)
     from bdns.coverage import audit
     result = audit(first, last, job["impact_region"], job["warning_hours"])
+    attempted, failed = None, False
+    if apply and "renewal" in job:
+        attempted, failed = renew_bdns(job, result, previous)
+        if attempted and not failed:
+            result = audit(first, last, job["impact_region"], job["warning_hours"])
     info = {k: result[k] for k in ("date_from", "date_to", "date_basis", "impact_region_id",
                                     "checked_at", "day_counts", "alerts")}
-    return info, {code: item["days"] for code, item in result["alerts"].items()}
+    alerts = {code: item["days"] for code, item in result["alerts"].items()}
+    if attempted:
+        info["attempted"] = attempted
+    if failed:
+        alerts["update_failed"] = 1
+    return info, alerts
 
 
 def evaluate(job, previous, apply, now):
@@ -230,6 +310,18 @@ def evaluate(job, previous, apply, now):
                 state["pending_pin"] = info.get("pending_pin")
         else:
             info, alerts = result
+        if "renewal" in job:
+            failures = dict(previous.get("renewal_failures", {}))
+            if "attempted" in info:
+                unit = info["attempted"]
+                reason = next((k for k in ("listing_unconfirmed", "update_failed") if k in alerts), None)
+                if reason:
+                    failures[unit] = reason
+                else:
+                    failures.pop(unit, None)
+            state["renewal_failures"] = failures
+            for code in set(failures.values()):
+                alerts[code] = list(failures.values()).count(code)
         if "blocked" in extra:
             alerts["low_space"] = 1
         if "attempted" in info:
@@ -278,7 +370,7 @@ def main():
     args = parser.parse_args()
     job = json.loads(read_file(args.job, 8192))
     validate(job)
-    require(not args.apply or args.action == "run" and job["source"] in ("borme", "rpc_cat", "borme_groups"))
+    require(not args.apply or args.action == "run" and can_apply(job))
     root = args.state_dir
     require(root.stat().st_uid == os.getuid() and root.is_dir() and not root.is_symlink() and not root.stat().st_mode & 0o077)
     signature = sha256(encoded(job)).hexdigest()
@@ -286,8 +378,9 @@ def main():
     fd = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         if args.action == "run":
+            require(not os.path.lexists(root / "schedule.json"))
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        prev = json.loads(read_file(path, 16384)) if os.path.lexists(path) else {}
+        prev = json.loads(read_file(path, 65536)) if os.path.lexists(path) else {}
         require(not os.path.lexists(path) or prev["job"] == signature)
         now = datetime.now(timezone.utc)
         if args.action == "check":

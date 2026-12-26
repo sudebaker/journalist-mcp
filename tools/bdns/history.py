@@ -124,7 +124,7 @@ def suppress(cur, code):
     discard_orphans(cur)
 
 
-def update(conn, day, pages, refresh=False, region=None):
+def update(conn, day, pages, refresh=False, region=None, *, require_complete=False):
     if region is not None and (type(region) is not int or not 1 <= region <= 2147483647):
         raise ValueError("invalid impact region")
     if not date(today().year-4, 1, 1) <= day <= today():
@@ -145,6 +145,20 @@ def update(conn, day, pages, refresh=False, region=None):
             state, meta, grants = collect(day, pages, region)
         except Exception as exc:
             state, meta, grants = "failed", {"error": type(exc).__name__, "impact_region_id": region}, {}
+        # Automatic renewal cannot shrink coverage to the first N pages
+        # or make a failed capture supersede the previous one.
+        if require_complete:
+            revisions = {p.get("modified") for p in meta.get("pages", [])}
+            if not meta.get("filter_pages_read") or len(revisions) != 1 or meta.get("mixed"):
+                raise ValueError("incomplete automatic refresh")
+            # A consistent page count alone cannot authorize disappearance,
+            # reassignment to another beneficiary or moving across day scopes.
+            cur.execute("""SELECT DISTINCT s.day,o.code,o.nif FROM bdns.observation o
+                JOIN bdns.snapshot s ON s.id=o.snapshot
+                WHERE s.day=%s OR o.code=ANY(%s::text[])""", (day, list(grants)))
+            for old_day, code, nif in cur.fetchall():
+                if old_day != day or code not in grants or grants[code][1]["beneficiario"] != nif:
+                    raise ValueError("review changed scope or missing grants")
         if grants:
             keys = {fingerprint(c.encode()): c for c in grants}
             cur.execute("SELECT code_hash FROM bdns.suppression WHERE code_hash=ANY(%s)", (list(keys),))

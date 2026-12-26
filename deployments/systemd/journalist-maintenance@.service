@@ -1,0 +1,14 @@
+[Unit]
+Description=Journalist MCP tick %i
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+WorkingDirectory=%h/.local/share/journalist-mcp
+Environment=PYTHONPATH=tools
+Environment=PATH=%h/.local/share/journalist-mcp/.venv/bin:/usr/bin:/bin
+EnvironmentFile=-%h/.config/journalist-mcp/%i.worker.env
+ExecStart=/usr/bin/env python3 -m maintenance_schedule tick %h/.config/journalist-mcp/%i.json --state-dir %h/.local/state/journalist-mcp/%i
+TimeoutStartSec=50min
+SuccessExitStatus=1

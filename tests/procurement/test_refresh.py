@@ -108,6 +108,23 @@ class RefreshTests(unittest.TestCase):
                         (self.dataset.package("2025-01"),))
             self.assertEqual([r[0] for r in cur], ["downloaded", "revalidated", "downloaded", "failed"])
 
+    def test_scheduled_refresh_one_validated_month(self):
+        import maintenance
+        from datetime import datetime, timezone, timedelta
+        self.run_cli()
+        job = dict(source="placsp_minor", start="2025-01", end="2025-01", max_age_hours=24,
+                   renewal="existing", archive=str(self.root), min_free_mib=1)
+        now = datetime.now(timezone.utc)
+        with patch("procurement.inventory.catalogue", return_value={self.dataset.package("2025-01")}):
+            state, report = maintenance.evaluate(job, {}, True, now)
+            self.assertEqual(report["alerts"], {})
+            self.assertEqual(len(self.origin.requests), 1)
+            _, report = maintenance.evaluate(job, state, True, now + timedelta(days=2))
+        self.assertEqual(report["details"]["attempted"], "2025-01")
+        self.assertEqual(self.origin.requests[-1][1], '"v1"')
+        self.assertEqual(len(self.origin.requests), 2)
+        self.assertEqual(self.origin.sent, len(self.origin.body))
+
     def test_ambiguous_tag_and_no_strong_validator(self):
         s = self.origin
         self.run_cli()
