@@ -253,4 +253,7 @@ transición o cuota. Sin listas válidas, `bidder_competition.metric` queda en
   distintas de órgano (`ID_PLATAFORMA`) y expediente dentro de los lotes
   observados. Si falta un identificador inequívoco en ese conjunto vale
   `null`. Dos lotes compartidos del mismo expediente no son dos expedientes
-  independientes. Las cuotas y transiciones conservan el denominador por lote.
+  independientes. Las cuotas se calculan por lote. Solo se comparan lotes
+  consecutivos del par con dos claves de órgano y expediente inequívocas y
+  distintas. Cambiar de fecha o ganador dentro del mismo expediente no añade
+  una transición.

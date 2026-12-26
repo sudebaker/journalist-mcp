@@ -171,6 +171,14 @@ class BidderPDF(unittest.TestCase):
         mixed = analyze([r], [partial, full])
         self.assertEqual(mixed["metric"], analyze([r], [full])["metric"])
         self.assertEqual(mixed["documented_participation"], doc)
+        other, event = example("other", U, "2024-06-02")
+        same_label = dict(event, kind=partial["kind"], complete=False,
+                          mentions=partial["mentions"], pdf=dict(phase="award"))
+        del same_label["bidders"]
+        separate = analyze([r, other], [partial, same_label])
+        self.assertIsNone(separate["metric"])
+        self.assertEqual([s["evidence"] for s in separate["documented_participation"]["sample"]],
+                         [[partial], [same_label]])
         stale = analyze([r], [dict(partial, version_sha256="0"*64)])
         self.assertNotIn("documented_participation", stale)
 

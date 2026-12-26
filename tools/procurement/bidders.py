@@ -106,15 +106,15 @@ def metrics(sample, limit, key_for):
     for pair, indices in sorted(pair_lots.items(), key=lambda item: (-len(item[1]), item[0]))[:limit]:
         dates = defaultdict(list)
         for i in indices:
-            dates[sample[i]["award_date"]].append(sample[i]["winner"])
+            dates[sample[i]["award_date"]].append(i)
         changes = transitions = 0
         previous = None
-        for _, winners in sorted(dates.items()):
+        for _, lots in sorted(dates.items()):
             # Same-day lots have no order. A third winner breaks this pair's sequence.
-            current = winners[0] if len(winners) == 1 and winners[0] in pair else None
-            if previous and current:
+            current = lots[0] if len(lots) == 1 and sample[lots[0]]["winner"] in pair else None
+            if previous is not None and current is not None and count_folders((previous, current)) == 2:
                 transitions += 1
-                changes += int(previous != current)
+                changes += int(sample[previous]["winner"] != sample[current]["winner"])
             previous = current
         pairs.append(dict(pair=list(pair), joint_lots=len(indices), sample_indices=indices,
                           distinct_buyer_folders=count_folders(indices),
@@ -188,7 +188,7 @@ def competition(rows, awards, packages, q):
     if sample:
         note += (" distinct_buyer_folders cuenta combinaciones de ID_PLATAFORMA y expediente, "
                  "o null si faltan identificadores inequívocos. Varios lotes pueden pertenecer "
-                 "al mismo expediente. Las transiciones se calculan por lotes.")
+                 "al mismo expediente. Solo se comparan lotes consecutivos del par en expedientes distintos e identificados.")
     if any("pdf" in e for e in events):
         note += (" PDF revisados por operador. opening = apertura, award = adjudicación. "
                  "Citar URL, SHA-256 y páginas de cada evidencia. "
