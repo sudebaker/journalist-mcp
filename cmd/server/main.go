@@ -513,7 +513,7 @@ func createToolHandler(exec *executor.Executor, toolName string) server.ToolHand
 			_, hasCompetition := resultExec.StructuredContent["bidder_competition"]
 			if toolName == "borme_search" || toolName == "bdns_search" || toolName == "procurement_company_dossier" || toolName == "procurement_company_discovery" ||
 				(toolName == "procurement_contract" && hasRegister) ||
-				((toolName == "procurement_contract" || toolName == "institutional_ads") && hasCalendar) ||
+				toolName == "institutional_ads" || (toolName == "procurement_contract" && hasCalendar) ||
 				((toolName == "procurement_contract" || toolName == "procurement_search") && hasExecution) ||
 				(toolName == "procurement_concentration" && hasCompetition) {
 				result.StructuredContent = resultExec.StructuredContent

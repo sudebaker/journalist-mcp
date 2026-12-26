@@ -17,7 +17,7 @@ func TestPublicEvidenceEnvelopesArePreserved(t *testing.T) {
 	cfg.Execution.MaxConcurrency = 1
 
 	const fixture = `{"success":true,"request_id":"fixture","content":[{"type":"text","text":"readable evidence"}],"structured_content":{"results":[{"id":"fixture-ref","url":"https://example.invalid/fixture"}]}}`
-	for _, name := range []string{"bdns_search", "borme_search"} {
+	for _, name := range []string{"bdns_search", "borme_search", "institutional_ads"} {
 		cfg.Tools = append(cfg.Tools, config.ToolConfig{
 			Name: name, Command: "/bin/sh", Args: []string{"-c", "printf '%s' '" + fixture + "'"},
 		})

@@ -391,3 +391,25 @@ Cuando linked es falso no se atribuye importe. El expediente sigue disponible
 como parcial ante conflicto, cambio de captura, falta de cobertura o error.
 El nombre en BORME sigue siendo candidato. No sumar flujos, inferir cobros,
 titularidad, relaciones personales o irregularidades.
+
+### Cómo comparar los totales de dos consultas
+
+En la respuesta textual y en `structuredContent`, `catalog` identifica el
+catálogo y `applied_filters` recoge los filtros efectivos con sus nombres
+públicos. Incluye la vista `kind` implícita de Madrid cuando procede.
+`offset` solo elige la página, y los parámetros de calendario solo comparan
+fechas. La captura se identifica por `source.sha256`.
+
+`filter_totals_scope.status=all_matching_rows_before_pagination` indica que
+cada grupo de `filter_totals` abarca todas las coincidencias en la captura,
+incluso en una página vacía. `group_by`, `amount_field`, `currency` y `basis`
+detallan agrupación, unidad y base fiscal. En Cataluña, salvo consulta por
+ID de fila, `unfiltered_dimensions` enumera las dimensiones sin filtro
+explícito. Un total por campaña puede incluir más soportes y agencias que
+el de una selección de esa misma campaña. Para responder, usa el grupo y
+los filtros pedidos. Contrasta también la versión antes de comparar cifras.
+
+Madrid y Euskadi indican `not_supported`. Si falta la captura o el ejercicio
+se indica `unavailable` o `year_not_published`. En estos casos se omite
+`filter_totals`. Ni `scope` (catálogo) ni `results` (detalle de página)
+sustituyen el total filtrado.

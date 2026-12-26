@@ -91,12 +91,18 @@ def query(db, args):
     for field in filters & {"unit", "medium", "support"}:
         if not isinstance(args[field], str) or not args[field].strip() or len(args[field]) > 500:
             raise ValueError
+    # Keep public filter names (campaign_exact is stored as name). The
+    # calendar has already been separated and offset only selects detail.
+    applied = {k: args[k] for k in sorted(args) if k not in {"catalog", "offset"}}
+    if workbook and not card:
+        applied["kind"] = kind
+    selection = dict(catalog=key, applied_filters=applied, offset=offset)
     with db, db.cursor() as cur:
         cur.execute("SET LOCAL statement_timeout='2s'")
         cur.execute("""SELECT source,stats,adapter FROM ads.published WHERE catalog=%s LIMIT 1""", (key,))
         report = cur.fetchone()
         if not report:
-            return dict(status="unavailable", catalog=key, capabilities=identity.capabilities(CATALOG[key]["layout"]))
+            return dict(status="unavailable", **selection, filter_totals_scope=dict(status="unavailable"), capabilities=identity.capabilities(CATALOG[key]["layout"]))
         source, stats, adapter = report
         clauses = ["catalog=%s"]
         params = [key]
@@ -119,7 +125,8 @@ def query(db, args):
         if annual:
             stats.pop("control_rows", None)
             if "year" in args and str(args["year"]) not in stats["rows_by_year"]:
-                return dict(status="year_not_published", catalog=key, source=source,
+                return dict(status="year_not_published", **selection, filter_totals_scope=dict(status="year_not_published"),
+                            source=source,
                             adapter=adapter, scope=stats, capabilities=identity.capabilities(adapter),
                             interpretation=cyl.NOTE, results=[])
             cur.execute("""SELECT data->>'year', data->>'medium', count(*),
@@ -136,6 +143,27 @@ def query(db, args):
         cur.execute("SELECT data FROM ads.published WHERE " + " AND ".join(clauses) +
                     " ORDER BY ordinal LIMIT 11 OFFSET %s", (*params, offset))
         rows = [r[0] for r in cur.fetchall()]
+    if "filter_totals" in summary:
+        totals_scope = dict(
+            status="all_matching_rows_before_pagination",
+            group_by=["expense"] if cat else ["year", "medium"],
+            amount_field="net_cents" if cat else "amount_eur",
+            currency="EUR",
+            basis="net_ex_vat_commission" if cat else "published_tax_basis_unspecified",
+            interpretation=("Cada grupo incluye todas las filas de esta captura que cumplen "
+                            "applied_filters, sin depender de offset. Los filtros omitidos no "
+                            "restringen el total. Si cambian los filtros, cambia el ámbito. "
+                            "scope describe el catálogo, results solo la página."),
+        )
+        if cat and not card:
+            totals_scope["unfiltered_dimensions"] = [
+                k for k in ("unit", "awardee", "medium", "support", "expense") if k not in applied
+            ]
+            if not term and "campaign_exact" not in applied:
+                totals_scope["unfiltered_dimensions"].append("campaign")
+    else:
+        totals_scope = dict(status="not_supported",
+                            interpretation="La página y el catálogo no acreditan el total filtrado.")
     entries, review_status = identity.reviews()
     out = []
     for row in rows[:10]:
@@ -151,10 +179,12 @@ def query(db, args):
         row["corporate_review"] = identity.resolve(key, source, row, entries)
         out.append(row)
     note = cyl.NOTE if annual else CAT_NOTE if cat else SHEET_NOTE if workbook else NOTE
-    return dict(status="observed" if out else "no_rows_on_page", catalog=key, source=source,
-                adapter=adapter, scope=stats, interpretation=note, capabilities=identity.capabilities(adapter),
+    return dict(status="observed" if out else "no_rows_on_page", **selection,
+                filter_totals_scope=totals_scope, **summary,
+                source=source, adapter=adapter, scope=stats, interpretation=note,
+                capabilities=identity.capabilities(adapter),
                 review_status=review_status, identity_note=identity.NOTE,
-                results=out, **summary,
+                results=out,
                 next_offset=offset+10 if len(rows)>10 else None)
 
 
