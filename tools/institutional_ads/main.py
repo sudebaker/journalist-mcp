@@ -177,7 +177,9 @@ def respond(request):
             raise RuntimeError
         return dict(success=True, structured_content=data, content=[dict(type="text", text=text)])
     except ValueError:
-        return dict(success=False, error=dict(code="INVALID_ARGUMENTS", message="Check report and filters"))
+        message = ("Revisa catalog y los filtros admitidos. Solo campos declarados. "
+                   "No admite limit. Para más detalle usa next_offset como offset.")
+        return dict(success=False, error=dict(code="INVALID_ARGUMENTS", message=message))
     except Exception:
         return dict(success=False, error=dict(code="UNAVAILABLE", message="Report unavailable"))
 

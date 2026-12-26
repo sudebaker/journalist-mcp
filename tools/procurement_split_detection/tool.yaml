@@ -1,5 +1,5 @@
 name: procurement_split_detection
-description: "Explora ventanas de posibles adjudicaciones menores repetidas para un órgano exacto, proveedor, CPV y tipo, bajo umbral elegido por investigador; no determina fraccionamiento ilegal. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
+description: "Busca adjudicaciones repetidas en placsp_minor por comprador exacto (buyer_scheme ID_OC_PLAT o ID_PLATAFORMA y buyer_identifier), proveedor, CPV y tipo. Requiere threshold_eur positivo elegido por el investigador, window_days 1–90. Sin conclusión legal. Usa period o periods de publicación y award_from/award_to de adjudicación (máximo 367 días). limit 1–50 acota el detalle, sin paginación. Cita reference_id y cobertura. analysis_available=false implica datos desconocidos."
 command: python3
 args: [main.py]
 timeout: 30s
@@ -22,13 +22,13 @@ input_schema:
     award_from: {type: string, description: "Fecha inicial de adjudicación YYYY-MM-DD"}
     award_to: {type: string, description: "Fecha final de adjudicación YYYY-MM-DD"}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
-    cpv: {type: string}
-    contract_type: {type: string}
-    buyer_scheme: {type: string}
-    buyer_identifier: {type: string}
-    limit: {type: integer, minimum: 1, maximum: 50, default: 20}
+    cpv: {type: string, description: "Código exacto de ocho cifras, opcionalmente guion y dígito de control."}
+    contract_type: {type: string, description: "Código de tipo contractual publicado."}
+    buyer_scheme: {type: string, description: "Esquema publicado junto con buyer_identifier."}
+    buyer_identifier: {type: string, description: "Valor exacto junto con buyer_scheme."}
+    limit: {type: integer, minimum: 1, maximum: 50, default: 20, description: "1–50, por defecto 20. Recorta el detalle sin paginar."}
     threshold_eur:
       type: [number, string]
       description: "Umbral decimal positivo en EUR (ej. 15000 o '15000.00') elegido por el investigador; no inferencia jurídica. Admite coma decimal sin agrupación y con 1-2 decimales (15000,00); no separadores de miles. Usar texto para conservar precisión decimal exacta."
-    window_days: {type: integer, minimum: 1, maximum: 90, default: 30}
+    window_days: {type: integer, minimum: 1, maximum: 90, default: 30, description: "De 1 a 90 días, por defecto 30."}
   required: [dataset, award_from, award_to, buyer_scheme, buyer_identifier, threshold_eur]

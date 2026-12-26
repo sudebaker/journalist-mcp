@@ -331,6 +331,25 @@ func registerTool(mcpServer *server.MCPServer, exec *executor.Executor, toolCfg 
 
 	if inputSchema != nil {
 		tool.InputSchema = *inputSchema
+		// The SDK's typed schema drops root keywords such as additionalProperties.
+		// Preserve the legacy wire format for manifests it already represents.
+		for key := range toolCfg.InputSchema {
+			if key == "type" || key == "properties" || key == "required" {
+				continue
+			}
+			full := map[string]any{"type": inputSchema.Type, "properties": inputSchema.Properties}
+			for k, v := range toolCfg.InputSchema {
+				full[k] = v
+			}
+			raw, err := json.Marshal(full)
+			if err != nil {
+				log.Error().Err(err).Str("tool", toolCfg.Name).Msg("Cannot publish input schema")
+				return
+			}
+			tool.InputSchema = mcp.ToolInputSchema{}
+			tool.RawInputSchema = raw
+			break
+		}
 	}
 
 	handler := createToolHandler(exec, toolCfg.Name)
@@ -425,9 +444,9 @@ func createToolHandler(exec *executor.Executor, toolName string) server.ToolHand
 
 		if !resultExec.Success {
 			if resultExec.Error != nil {
-				// Procurement entrypoints emit this code only for deliberately
+				// These research entrypoints emit this code only for deliberately
 				// classified, client-safe validation and scope errors.
-				if strings.HasPrefix(toolName, "procurement_") && resultExec.Error.Code == "INVALID_ARGUMENTS" {
+				if (strings.HasPrefix(toolName, "procurement_") || toolName == "institutional_ads") && resultExec.Error.Code == "INVALID_ARGUMENTS" {
 					return recoverableArgumentError(resultExec.Error.Message), nil
 				}
 				log.Error().

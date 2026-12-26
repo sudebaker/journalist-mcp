@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import test_acquisition
 from openpyxl import Workbook
@@ -42,6 +43,18 @@ class Municipal(unittest.TestCase):
         self.assertEqual(rows[0]["distribution"]["denominator_cents"], 2000)
         self.assertEqual(float(rows[0]["distribution"]["hhi_10000"]), 5000)
         self.assertEqual(float(rows[3]["distribution"]["share_pct"]), 100)
+
+    def test_scope_is_not_a_filtered_total(self):
+        stats, rows = municipal.extract(sheets(), 2025)
+        key = "madrid-national-2025"
+        source = main.CATALOG[key]
+        db = MagicMock()
+        cur = db.cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = (dict(source=source, sha256="a"*64), stats, source["layout"])
+        cur.fetchall.return_value = [(rows[0],)]
+        page = main.query(db, dict(catalog=key, kind="support", quarter=1))
+        self.assertEqual(page["scope"], stats)
+        self.assertNotIn("filter_totals", page)
 
     def test_quarter_mismatch_even_if_year_matches(self):
         data = sheets()

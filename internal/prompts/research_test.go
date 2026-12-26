@@ -27,7 +27,7 @@ func TestResearchPromptsWire(t *testing.T) {
 		"fraccionamiento": {"procurement_split_detection", "CPV", "umbral", "solapan"},
 		"concurrencia":    {"include_bidders=true", "exclusión", "transiciones", "UTE"},
 		"empresas":        {"procurement_company_discovery", "procurement_company_dossier", "BORME nominal", "BDNS"},
-		"publicidad":      {"institutional_ads", "agencia", "IVA", "subtotales"},
+		"publicidad":      {"institutional_ads", "agencia", "IVA", "subtotales", "filter_totals", "sin paginar", "next_offset", "No envíes limit"},
 		"ejecucion":       {"procurement_contract", "prórroga", "liquidación", "base original"},
 	}
 	if len(cfg.Prompts) != len(cases) {

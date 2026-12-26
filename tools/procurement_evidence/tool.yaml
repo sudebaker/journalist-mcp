@@ -1,5 +1,5 @@
 name: procurement_evidence
-description: "Localiza ocurrencias originales de una versión exacta: archivo SHA-256, miembro, ordinal y URL oficial; no descarga datos."
+description: "Localiza originales de una versión por dataset, source_id Atom y version_sha256 de 64 dígitos hexadecimales en minúscula. period o periods opcionales. Cita URL, SHA del archivo, miembro y ordinal. Varias apariciones pueden corresponder a la misma versión. Página de 1–50 (limit). Si necesitas más, copia next_offset en offset (0–10000)."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -15,7 +15,7 @@ input_schema:
       items: {type: string}
       minItems: 1
       maxItems: 12
-      description: "Preferido: lista de paquetes. Paquetes publicados exactos; un año YYYY identifica el archivo anual, no todos sus meses. Opcional; omitir ambos para todas las publicaciones. No combinar con period."
+      description: "Lista de 1–12 paquetes. Paquetes publicados exactos; un año YYYY identifica el archivo anual, no todos sus meses. Opcional; omitir ambos para todas las publicaciones. No combinar con period."
     period:
       type: string
       description: "Alias compatible para un periodo YYYY o YYYY-MM. Opcional; omitir ambos para todas las publicaciones. No combinar con periods."
@@ -24,17 +24,18 @@ input_schema:
       minimum: 1
       maximum: 50
       default: 20
-      description: "Máximo por página, no límite total de resultados. La respuesta puede contener menos por presupuesto de bytes."
+      description: "1–50 por página, por defecto 20. Puede haber menos filas por presupuesto de bytes."
     offset:
       type: integer
       minimum: 0
       maximum: 10000
       default: 0
-      description: "Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
+      description: "0–10000. Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
     include_local_unverified:
+      description: "Por defecto solo lotes oficiales. true incluye también material local sin verificar."
       type: boolean
       default: false
-    source_id: {type: string}
+    source_id: {type: string, description: "ID Atom exacto."}
     version_sha256:
       type: string
       description: "Huella SHA-256 completa de 64 caracteres hexadecimales en minúsculas, no abreviada. Recuperarla con procurement_contract usando dataset y source_id."

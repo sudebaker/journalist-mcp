@@ -1,5 +1,5 @@
 name: procurement_coverage
-description: "Resume importación y procedencia por dataset y period(s). Para todo 2025, una sola llamada con periods: ['2025']; devuelve todos los meses, el archivo anual y recommended_analysis_periods. No repitas coverage por mes; pasa a las analíticas si hay datos. Cobertura real desconocida."
+description: "Comprueba paquetes importados por dataset y period o periods. Un único YYYY incluye anual y meses disponibles. Usa recommended_analysis_periods sin repetir por mes. El resumen abarca todo el ámbito solicitado, sin garantizar cobertura de adjudicaciones. Página de 1–50 (limit). Si necesitas más, copia next_offset en offset (0–10000)."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -15,7 +15,7 @@ input_schema:
       items: {type: string}
       minItems: 1
       maxItems: 12
-      description: "Preferido: lista de paquetes. Un año YYYY en coverage incluye el paquete anual y los meses transcurridos; el resumen completo no depende de la paginación. Obligatorio uno de period o periods. No combinar con period."
+      description: "Lista de 1–12 paquetes. Un año YYYY en coverage incluye el paquete anual y los meses transcurridos; el resumen completo no depende de la paginación. Obligatorio uno de period o periods. No combinar con period."
     period:
       type: string
       description: "Alias compatible para un periodo YYYY o YYYY-MM o snapshot. Obligatorio uno de period o periods. No combinar con periods."
@@ -24,14 +24,15 @@ input_schema:
       minimum: 1
       maximum: 50
       default: 20
-      description: "Máximo por página, no límite total de resultados. La respuesta puede contener menos por presupuesto de bytes."
+      description: "1–50 por página, por defecto 20. Puede haber menos filas por presupuesto de bytes."
     offset:
       type: integer
       minimum: 0
       maximum: 10000
       default: 0
-      description: "Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
+      description: "0–10000. Paginación compatible: copiar next_offset si has_more. Si se alcanza el tope, acotar la consulta."
     include_local_unverified:
+      description: "Sin efecto en el resumen. La cobertura siempre incluye todas las procedencias."
       type: boolean
       default: false
   required: [dataset]

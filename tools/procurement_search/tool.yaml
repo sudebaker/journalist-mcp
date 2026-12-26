@@ -1,5 +1,5 @@
 name: procurement_search
-description: "Busca versiones de contratos importados por título literal, expediente o NUTS de ejecución; no descarga datos ni presume cobertura. Requiere dataset, period o periods, y al menos un filtro (title, folder_id, execution_nuts o modifications_only). Para descubrir modificaciones usar modifications_only=true en un solo paquete oficial. Para continuar una búsqueda, usa next_arguments hasta has_more=false."
+description: "Versiones PLACSP por dataset y period o periods. Exige title literal, folder_id, execution_nuts o modifications_only=true (un paquete oficial indexado). limit 1–50 por página. Si necesitas más usa next_arguments con cursor y los mismos filtros, sin offset. No extrapoles la muestra."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -15,7 +15,7 @@ input_schema:
       items: {type: string}
       minItems: 1
       maxItems: 12
-      description: "Preferido: lista de paquetes. Paquetes publicados exactos; un año YYYY identifica el archivo anual, no todos sus meses. Obligatorio uno de period o periods. No combinar con period."
+      description: "Lista de 1–12 paquetes. Paquetes publicados exactos; un año YYYY identifica el archivo anual, no todos sus meses. Obligatorio uno de period o periods. No combinar con period."
     period:
       type: string
       description: "Alias compatible para un periodo YYYY o YYYY-MM. Obligatorio uno de period o periods. No combinar con periods."
@@ -24,24 +24,25 @@ input_schema:
       minimum: 1
       maximum: 50
       default: 20
-      description: "Máximo por página, no límite total de resultados. La respuesta puede contener menos por presupuesto de bytes."
+      description: "1–50 por página, por defecto 20. Puede haber menos filas por presupuesto de bytes."
     offset:
       type: integer
       minimum: 0
       maximum: 10000
       default: 0
-      description: "Paginación compatible: copiar next_offset si has_more. Preferir next_arguments con cursor; no combinar con offset distinto de cero."
+      description: "0–10000. Paginación compatible: copiar next_offset si has_more. Preferir next_arguments con cursor; no combinar con offset distinto de cero."
     cursor:
       type: string
       description: "Continuación opaca; copiar next_arguments devuelto por la página anterior sin cambiar filtros. Omitir offset."
     include_local_unverified:
+      description: "Por defecto solo lotes oficiales. true incluye también material local sin verificar."
       type: boolean
       default: false
     modifications_only:
       type: boolean
       default: false
       description: "Solo versiones con ContractModification en un paquete oficial indexado. Pueden ser prórrogas. No implica sobrecoste."
-    title: {type: string}
-    folder_id: {type: string}
+    title: {type: string, description: "Fragmento literal, hasta 200 caracteres."}
+    folder_id: {type: string, description: "Expediente, hasta 200 caracteres."}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
   required: [dataset]

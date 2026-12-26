@@ -1,5 +1,5 @@
 name: procurement_concentration
-description: "Para concurrencia, alternancia y concentración por lotes con listas documentadas usa include_bidders=true. Concentración descriptiva de importes netos EUR en adjudicaciones atribuibles dentro de un ámbito; cuotas e HHI, no indicador de corrupción. Devuelve applied_filters y analysis_reference; conserva reference_id para citar cifras agregadas. Requiere period o periods (preferido), no ambos; usar los paquetes recomendados por coverage. Si analysis_available=false, no hay archivos importados para esos periodos: metric y recuentos nulos, nunca cero. Sigue next_step; no concluyas ausencia de contratos."
+description: "Cuotas e HHI de adjudicaciones atribuibles en EUR netos. Para concurrencia y alternancia usa include_bidders=true. Indica lotes con listas íntegras y transiciones comparables. Distingue pares totales de ejemplos y sin lista de cero ofertas. Sin inferir colusión. Acota por execution_nuts, cpv o buyer_scheme y buyer_identifier juntos. Usa period o periods de publicación y award_from/award_to de adjudicación (máximo 367 días). limit 1–50 acota el detalle, sin paginación. Cita reference_id y cobertura. analysis_available=false implica datos desconocidos."
 command: python3
 args: [main.py]
 timeout: 30s
@@ -26,9 +26,9 @@ input_schema:
     award_from: {type: string, description: "Fecha inicial de adjudicación YYYY-MM-DD"}
     award_to: {type: string, description: "Fecha final de adjudicación YYYY-MM-DD"}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
-    cpv: {type: string}
-    contract_type: {type: string}
-    buyer_scheme: {type: string}
-    buyer_identifier: {type: string}
-    limit: {type: integer, minimum: 1, maximum: 50, default: 20}
+    cpv: {type: string, description: "Código exacto de ocho cifras, opcionalmente guion y dígito de control."}
+    contract_type: {type: string, description: "Código de tipo contractual publicado."}
+    buyer_scheme: {type: string, description: "Esquema publicado junto con buyer_identifier."}
+    buyer_identifier: {type: string, description: "Valor exacto junto con buyer_scheme."}
+    limit: {type: integer, minimum: 1, maximum: 50, default: 20, description: "1–50, por defecto 20. Recorta el detalle sin paginar."}
   required: [dataset, award_from, award_to]

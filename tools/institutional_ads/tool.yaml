@@ -1,5 +1,5 @@
 name: institutional_ads
-description: "Comparación electoral opcional con los cuatro campos calendar_*. Requiere día exacto publicado. Sin causalidad ni valoración legal. Publicidad institucional. Catálogos euskadi-2024 (PDF), madrid-national-2024 y madrid-national-2025 (XLSX nacional). En Madrid consulta una vista por vez, sin vincular campañas y soportes. En catalunya-2024 y catalunya-2025 combina campaña, adjudicatario, tipo de medio y soporte. Neto sin IVA ni comisión, cita ID y año. En castilla-y-leon usa year, unit, medium (Tipo) y published_label (Medio), sin campaña ni NIF. Solo corporate_review.links con status documented permite consultar procurement_company_dossier con legal_name, nif y ads_catalog, ads_card_id, ads_sha256 de evidence. Sin acreditar pagos ni titularidad."
+description: "Publicidad institucional por catalog. No admite limit. Hasta 10 filas por página. Si filter_totals cubre el filtro completo, usa sus grupos sin paginar para totales. Solo para más detalle copia next_offset en offset con los mismos filtros. Ni scope ni la suma de página acreditan el total filtrado. Una página vacía no descarta coincidencias. No sumes páginas y subtotales. Madrid separa campañas de soportes. Cataluña separa adjudicatario y soporte, net_cents por gasto sin IVA ni comisión. Castilla y León agrupa amount_eur por año y tipo de medio sin campaña ni NIF. Solo corporate_review.links con status documented permite cruzar en el expediente (legal_name como name, nif como identifier y los tres ads_* de evidence). Sin inferir titularidad ni pago. Los cuatro calendar_* requieren día exacto."
 command: python3
 args: [main.py]
 timeout: 8s
@@ -11,22 +11,22 @@ input_schema:
     calendar_process:
       type: string
       enum: [BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002]
-      description: "En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
-    calendar_basis: {type: string, enum: [advertising_start, advertising_end], description: "Fecha administrativa exacta publicada. Requiere día exacto publicado."}
-    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
+      description: "BOE-A-2026-1260, BOE-A-2023-8458, BOE-A-2023-8493, BOE-A-2023-20503/09050002. En orden, Cortes de Castilla y León 2026, municipales 2023, pedáneos CyL mayo 2023 y parcial de Valpuesta sin candidaturas. Solo fechas. No se presupone coincidencia territorial."
+    calendar_basis: {type: string, enum: [advertising_start, advertising_end], description: "advertising_start, advertising_end. Requiere día exacto publicado."}
+    calendar_anchor: {type: string, enum: [decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication], description: "decree, publication, effective, campaign_start, campaign_end, scheduled_vote, held_vote, results_resolution, results_publication. Hito de la convocatoria seleccionada. Votación prevista y realizada por separado."}
     calendar_days: {type: integer, minimum: 0, maximum: 366, description: "Ventana inclusiva en días antes y después del hito. Máximo 20 fechas de la muestra."}
-    catalog: {type: string, description: "Clave del informe, por ejemplo euskadi-2024"}
+    catalog: {type: string, description: "euskadi-2024 (PDF), madrid-national-2024 o madrid-national-2025 (XLSX), catalunya-2024 o catalunya-2025, castilla-y-leon."}
     campaign: {type: string, minLength: 1, maxLength: 500, description: 'Fragmento literal sin distinguir mayúsculas. Máximo 120 salvo Cataluña.'}
     card_id: {type: string, pattern: '^([0-9]+:[0-9]+|row-[A-Za-z0-9._~-]+|csv-[0-9]+)$', description: "PDF página:línea o XLSX índice de hoja:fila o ID row- de Cataluña o csv-fila de Castilla y León. Usar sin otros filtros."}
-    offset: {type: integer, minimum: 0, maximum: 40000}
-    kind: {type: string, enum: [unit, campaign, support], description: "Solo XLSX. Por defecto campaign, o support al filtrar por soporte o medio."}
+    offset: {type: integer, minimum: 0, maximum: 40000, description: "0–40000. Usa next_offset solo si necesitas más filas."}
+    kind: {type: string, enum: [unit, campaign, support], description: "Solo Madrid. unit, campaign o support. Por defecto campaign, o support con soporte o medio."}
     unit: {type: string, maxLength: 500, description: "Unidad o consejería exacta"}
-    quarter: {type: integer, minimum: 1, maximum: 4, description: "Trimestre de campaña o soporte (XLSX)"}
+    quarter: {type: integer, minimum: 1, maximum: 4, description: "1–4, solo Madrid con kind campaign o support."}
     medium: {type: string, maxLength: 500, description: "Tipo de medio exacto"}
     support: {type: string, maxLength: 500, description: "Soporte exacto de Madrid o Cataluña"}
     awardee: {type: string, maxLength: 500, description: "Adjudicatario exacto de Cataluña"}
-    expense: {type: string, enum: [media, creative], description: "Solo Cataluña. Medios o creatividad"}
-    campaign_exact: {type: string, maxLength: 500, description: "Solo Cataluña. Nombre completo literal en vez del fragmento campaign."}
-    year: {type: integer, minimum: 1000, maximum: 2999, description: "Ejercicio de Castilla y León"}
+    expense: {type: string, enum: [media, creative], description: "Solo Cataluña. media o creative. creative excluye medium y support."}
+    campaign_exact: {type: string, maxLength: 500, description: "Solo Cataluña. Nombre completo literal, incompatible con campaign."}
+    year: {type: integer, minimum: 1000, maximum: 2999, description: "Solo Castilla y León. YYYY entre 1000 y 2999, sujeto a disponibilidad."}
     published_label: {type: string, maxLength: 500, description: "Campo Medio exacto de Castilla y León, incluye agencias"}
     label_contains: {type: string, maxLength: 500, description: "Fragmento literal de Medio de Castilla y León. No implica provincia ni identidad."}

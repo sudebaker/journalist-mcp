@@ -82,3 +82,40 @@ cambiar la huella de un análisis. Contrastar con la huella del turno correspond
   del texto generado. El cierre integral requiere que los cinco procedimientos
   puedan elegirse y ejecutarse desde el cliente autorizado y que las respuestas
   superen los controles. Las pruebas de servidor por sí solas no lo acreditan.
+
+## Contrato de las 15 herramientas de investigación
+
+El manifiesto de cada herramienta define los campos de entrada. El servidor
+publica también las restricciones de raíz en `tools/list`. Solo los dos
+procedimientos empresariales de esta tabla y `institutional_ads` declaran
+`additionalProperties: false`. Sus ejecutores rechazan campos extra.
+Las demás herramientas conservan su política previa. El esquema publicado
+describe los argumentos y la validación efectiva sigue en el servidor.
+Algunos clientes conservan solo tipos básicos, obligatoriedad y descripciones.
+Por eso los límites operativos también se explican en texto.
+
+| Herramienta | Alcance y continuación |
+| --- | --- |
+| `procurement_coverage` | Un año expande meses y paquete anual. El resumen de procedencias incluye lotes locales y fallidos independientemente de la página. Usar `recommended_analysis_periods`. |
+| `procurement_search`, `procurement_party` | Paquetes exactos. Para más versiones copiar `next_arguments` con cursor, sin cambiar filtros. El offset clásico llega a 10000. |
+| `procurement_contract`, `procurement_evidence` | PLACSP por ID Atom. Para evidencia añadir versión SHA-256 completa. Como en cobertura, páginas de 1–50 con `next_offset` hasta 10000. En contract, local_minor admite offset hasta 100 y devuelve hasta cinco fichas. PSCP se consulta por publicación sin paginar. |
+| `procurement_supplier_profile`, `procurement_concentration`, `procurement_split_detection`, `procurement_price_comparison`, `procurement_anomalies` | Paquetes publicados y ventana de adjudicación de hasta 367 días. `limit` 1–50 controla detalles, sin paginación. Conservar denominadores, exclusiones y referencia. Si falta cobertura, indicarlo incluso con ejemplos. |
+| `borme_search`, `bdns_search` | Muestras por `count`. Archivo BORME provincial por publicación, hasta cinco coincidencias nominales. BDNS local por NIF A/B y fechas de concesión, hasta 366 días. Indicar modo y cobertura. |
+| `procurement_company_discovery` | BDNS local cruza antes de paginar, online solo la página. De 1 a 5 candidatas, continuar con `next_cursor`. |
+| `procurement_company_dossier` | De 1 a 5 ejemplos por fuente, sin paginación. Informar estados parciales y revisar etiquetas fiscales. |
+| `institutional_ads` | Hasta diez filas. No acepta `limit`. Para detalles adicionales copiar `next_offset` en `offset` con los mismos filtros y comprobar la huella. Un valor nulo termina la consulta. |
+
+En [publicidad](institutional-ads.md), para un total por filtro basta una llamada
+si la captura aporta `filter_totals`. Cataluña devuelve céntimos netos por tipo
+de gasto y Castilla y León euros por ejercicio y tipo de medio. Mantener estos
+grupos separados. Madrid y Euskadi carecen de ese total filtrado. Una página
+aislada y el campo `scope` del catálogo no acreditan el gasto filtrado.
+Una página vacía puede conservar un total positivo para el filtro. Distinguir fuente indisponible, ejercicio
+sin publicar y página vacía. Frente a `INVALID_ARGUMENTS`, corregir los campos
+indicados antes de reintentar.
+
+La regresión `go test ./cmd/server ./internal/prompts` contrasta los manifiestos
+con la respuesta JSON-RPC y comprueba las instrucciones que sobreviven cuando
+se descartan las restricciones de esquema. Las pruebas de publicidad usan
+`python -m unittest discover -s tests/procurement -p test_catalan_ads.py`.
+La conciliación entre páginas requiere una base de pruebas desechable.
