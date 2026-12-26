@@ -16,6 +16,116 @@ La revisión XML verifica la relación expresa de **presentados** en una única
 nombres, puntuaciones parciales, anuncios que solo dan la cifra y PDF sin vínculo oficial.
 Para documentos PDF vinculados consultar la sección de admisión documental.
 
+## Descubrir actas antes de admitirlas
+
+El operador `procurement.minutes` trabaja con un ZIP Atom conservado y una
+selección de hasta doce observaciones del mismo paquete. Reutiliza el formato
+de revisión indicado abajo. Solo requiere `dataset`, `period`, `archive_sha256`
+y `reviews`. En cada elemento de `reviews` incluir `member`, `ordinal`,
+`source_id`, `version_sha256`, `folder_id`, `result_index` y `lot_id`.
+Obtener las referencias de la observación y de su ocurrencia en el archivo,
+sin sustituir una versión por otra con igual número de expediente. Verificar
+previamente la procedencia oficial del paquete. Una huella aislada acredita
+integridad, no procedencia.
+
+Con las dependencias de deployments instaladas, desde la raíz del proyecto
+y fuera de un servicio MCP, usar rutas privadas fuera del repositorio.
+
+```sh
+umask 077
+export PYTHONPATH=tools
+mkdir -m 700 "$CASO/pdf"
+python -m procurement.minutes "$ZIP" "$CASO/seleccion.json" "$CASO/pdf" "$CASO/plan.json"
+# Solo si la fuente permite adquisición automática. Omitir ante rechazo.
+python -m procurement.minutes "$ZIP" "$CASO/seleccion.json" "$CASO/pdf" "$CASO/revision.json" --fetch 2
+```
+
+Para perfiles anuales aplicar también `--annual-preflight`. La revisión
+de los anclajes se completa antes de acceder a la red. Una versión, resultado
+o lote incompatible invalida la selección. Se enumeran referencias CODICE
+compatibles con el compilador PDF. El código 1 de documentos generales se
+clasifica provisionalmente como `opening` y ACTA_ADJ como `award`. Verificar
+la fase en el original. `other_or_unsupported` incluye otras publicaciones.
+Una URL repetida dentro de la observación queda como `ambiguous`.
+`no_supported_reference` no descarta otras actas publicadas.
+
+Cada pasada procesa hasta doce pares distintos de versión y URL. Continuar
+con `--offset` igual a `next_offset` y la misma selección, siempre con un
+archivo de salida nuevo. El recuento por referencia puede repetir documentos
+entre lotes. Se permiten hasta cuatro solicitudes secuenciales por pasada,
+dos segundos entre solicitudes, 18 segundos y 6 MB por solicitud, sin redirecciones.
+Ante rechazo del portal detener la adquisición y revisar el acceso oficial.
+Los fallos, documentos fuera de presupuesto y referencias pendientes no
+equivalen a cero participantes.
+
+Las descargas quedan en el directorio privado como `<sha256>.pdf` junto a
+un recibo por versión y URL. Se comprueba el hash al reutilizarlo. La repetición
+local no certifica que el origen siga igual. Para PDF ya conservados, incluir
+en la selección un objeto opcional `pins` de URL exacta a SHA-256 y proporcionar
+los archivos por huella. El operador debe acreditar esa correspondencia.
+No publicar los originales, recibos ni informes. Limitar acceso y conservación
+según las condiciones de la fuente.
+
+`review_required` señala páginas para cotejo. Los desplazamientos de
+`offsets` parten de cero en el texto normalizado por el mismo lector PDF.
+Solo se extraen candidatos fiscales A/B/U que pasan los controles existentes.
+La coincidencia del número de identificadores del **documento entero** con
+`ReceivedTenderQuantity` de un resultado es orientativa. Puede haber otros
+lotes, terceros o identificadores ocultos. Ni las cabeceras ni la presencia
+literal del expediente acreditan por sí solas el alcance. No se aplica OCR.
+Para admitir evidencia, revisar el PDF y utilizar `procurement.bidder_pdf`
+con la URL, fase, huella y citas verificadas. Este informe carece de estados
+de admisión y no se debe cargar como registro de licitadores.
+
+### Descarga asistida y lectura de decisiones
+
+Si el portal deniega acceso automático, detener las peticiones. El 26/12/2026
+la ficha y enlaces de PLACSP devolvieron HTML de rechazo con HTTP 200 y
+[robots.txt](https://contrataciondelestado.es/robots.txt) excluía el rastreo.
+No usar `--fetch` en estas condiciones. El modo asistido no requiere red
+en el operador, sesiones ni claves.
+
+```sh
+mkdir -m 700 "$CASO/entrada"
+python -m procurement.minutes "$ZIP" "$CASO/seleccion.json" "$CASO/pdf" "$CASO/pendientes.json" --links "$CASO/enlaces.html"
+# Abrir el índice privado. Si el portal permite el acceso, guardar cada PDF
+# en entrada con el nombre indicado en el índice. Verificar fase y expediente.
+python -m procurement.minutes "$ZIP" "$CASO/seleccion.json" "$CASO/pdf" "$CASO/lectura.json" --inbox "$CASO/entrada"
+```
+
+El HTML no ejecuta scripts ni solicita recursos al abrirlo. Solo incluye
+referencias compatibles pendientes de la página elegida. El nombre asignado
+depende de versión y URL. La bandeja rechaza enlaces simbólicos, HTML,
+excesos de tamaño y discrepancias con las huellas suministradas o recibos.
+Los PDF aportados quedan por SHA-256 con origen `operator_unverified` en el
+informe. Renombrar un archivo no acredita procedencia. No se genera recibo
+de descarga. Conservar la bandeja para repetir la operación sin red.
+Un informe nuevo no sustituye al anterior.
+
+`participation_candidates` propone filas de un listado explícito de
+presentados en una página, con identificador empresarial validable y
+denominación con forma jurídica. `skipped_rows` cuenta omisiones detectadas
+en el tramo legible, no mide las páginas o formatos sin interpretar.
+`no_unique_roster` indica que no se pudo aislar un único listado.
+El extractor conserva página, desplazamiento, longitud y SHA-256 de la cita
+en el texto normalizado. Las decisiones se distinguen por su evidencia.
+
+- `same_row` exige una marca de admisión o exclusión en la propia fila.
+- `local_name_only` exige una resolución explícita y una denominación
+  coincidente tras normalizar espacios, puntos, comas y mayúsculas.
+- `ranked_local_name_only` exige una tabla de proposiciones admitidas
+  con número de orden y valor en la misma página. No se propaga la cabecera
+  a la siguiente página. Las dos últimas vías son nominales y solo se usan
+  dentro del PDF sin menciones de lote. No acreditan identidad fiscal.
+- `assessment` puede indicar admisión, exclusión, contradicción, ambigüedad
+  o estado desconocido. La falta de exclusión no acredita admisión.
+
+Los resultados son candidatos de documento, nunca hechos asignados al lote
+seleccionado. No se resuelven alias, porcentajes de UTE ni expedientes por
+similitud. El formato de salida no alimenta directamente las métricas.
+Verificar denominación, decisión firme, ámbito y versión antes de la revisión
+documental. Para los casos dudosos conservar el estado desconocido.
+
 ## Operación sin red
 
 Revisar manualmente el ZIP oficial archivado y preparar un JSON privado como en
