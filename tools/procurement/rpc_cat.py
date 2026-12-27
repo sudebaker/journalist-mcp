@@ -9,6 +9,7 @@ import sys
 import tempfile
 from urllib.parse import urlencode
 
+from common.user_agent import OPERATOR_AGENT
 from .archive import archive_local
 from .bidder_pdf import read_file
 from .pscp import number, save
@@ -132,7 +133,7 @@ def download(url):
     import requests
     with requests.Session() as session:
         session.trust_env = False
-        with session.get(url, headers={"Accept-Encoding": "identity"}, stream=True,
+        with session.get(url, headers={"User-Agent": OPERATOR_AGENT, "Accept-Encoding": "identity"}, stream=True,
                          allow_redirects=False, timeout=(5, 15)) as response:
             require(response.status_code == 200 and
                     response.headers.get("Content-Type","").split(";")[0] == "application/json")

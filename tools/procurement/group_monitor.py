@@ -11,6 +11,7 @@ import requests
 from lxml import etree
 
 from borme_search.archive import BOE, edition, many
+from common.user_agent import OPERATOR_AGENT
 from . import company_groups as groups
 from .bidder_pdf import read_file
 from .minutes import publish
@@ -43,7 +44,7 @@ def load(folder, pin, suffix):
 
 
 def download(url, limit):
-    headers = {"Accept-Encoding": "identity"}
+    headers = {"User-Agent": OPERATOR_AGENT, "Accept-Encoding": "identity"}
     if "/api/" in url:
         headers["Accept"] = "application/json"
     start = time.monotonic()

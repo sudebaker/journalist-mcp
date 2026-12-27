@@ -67,12 +67,13 @@ def extract(rows, year):
 
 def read(path, year):
     import requests
+    from common.user_agent import OPERATOR_AGENT
     stats, items = extract(json.loads(path.read_bytes()), year)
     # Independent server-side check before publishing a new snapshot.
     params = {"$select": "tipus_despesa,count(*) as n,sum(replace(import_net,',','.')::number) as net",
               "$where": f"per_ode_d_execuci='{year}'", "$group": "tipus_despesa", "$limit": 3}
     url = CAT_API + "?" + urlencode(params)
-    with requests.get(url, timeout=(5, 15), allow_redirects=False, stream=True) as response:
+    with requests.get(url, timeout=(5, 15), allow_redirects=False, headers={"User-Agent": OPERATOR_AGENT}, stream=True) as response:
         if response.status_code != 200:
             raise ValueError("official control unavailable")
         body = bytearray()

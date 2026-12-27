@@ -54,9 +54,8 @@ def fetch_dataset(name: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         return None, "requests library not available"
     url = f"{HDX_API_URL}/package_show"
     try:
-        resp = request_with_retry("GET", url, params={"id": name}, timeout=30,
-                                  headers={"Accept": "application/json",
-                                           "User-Agent": "journalist-mcp/fts_fetch"})
+        resp = request_with_retry("GET", url, params={"id": name}, timeout=30, cache=False,
+                                  headers={"Accept": "application/json"})
     except Exception as e:
         msg = str(e).lower()
         if "timeout" in msg or "timed" in msg:
@@ -105,8 +104,7 @@ def download_csv(url: str) -> Tuple[Optional[List[Dict[str, str]]], Optional[str
     if not REQUESTS_AVAILABLE:
         return None, "requests library not available"
     try:
-        resp = request_with_retry("GET", url, timeout=CSV_DOWNLOAD_TIMEOUT, stream=True,
-                                  headers={"User-Agent": "journalist-mcp/fts_fetch"})
+        resp = request_with_retry("GET", url, timeout=CSV_DOWNLOAD_TIMEOUT, stream=True)
     except Exception as e:
         msg = str(e).lower()
         if "timeout" in msg or "timed" in msg:

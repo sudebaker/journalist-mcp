@@ -101,7 +101,8 @@ def _patched_cache(monkeypatch, fake=None):
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
 def test_get_session_returns_configured_session():
     session = get_session()
-    assert session.headers["User-Agent"].startswith("journalist-mcp/")
+    from common.user_agent import USER_AGENTS
+    assert session.headers["User-Agent"] in USER_AGENTS
     assert "Accept" in session.headers
 
 
@@ -124,11 +125,18 @@ def test_request_with_retry_get_200():
 
 
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
-def test_user_agent_constant():
-    from common.http import _USER_AGENT
+def test_user_agent_rotation_per_session(monkeypatch):
+    from common import http
+    from common.user_agent import USER_AGENTS
 
-    assert "journalist-mcp" in _USER_AGENT
-    assert "github.com/sudebaker" in _USER_AGENT
+    agents = []
+    for _ in range(len(USER_AGENTS)):
+        monkeypatch.setattr(http, "_session", None)
+        with get_session() as session:
+            agents.append(session.headers["User-Agent"])
+            assert get_session().headers["User-Agent"] == agents[-1]
+    assert len(set(agents)) == len(USER_AGENTS) == 6
+    assert set(agents) == set(USER_AGENTS)
 
 
 @pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
@@ -325,3 +333,26 @@ if __name__ == "__main__":
     print(f"HTTP {response.status_code}", file=sys.stderr)
     assert response.status_code == 200, f"Expected 200, got {response.status_code}"
     print("Smoke test PASSED", file=sys.stderr)
+
+
+@pytest.mark.skipif(not REQUESTS_AVAILABLE, reason="requests not installed")
+def test_scraper_redirect_preserves_session_identity(monkeypatch, tmp_path):
+    import requests
+    from common.user_agent import USER_AGENTS
+    from web_scraper import main as scraper
+
+    seen = []
+
+    def respond(self, request, **kwargs):
+        seen.append(request.headers["User-Agent"])
+        response = requests.Response()
+        response.status_code = 302 if len(seen) == 1 else 200
+        response.headers["Location"] = "https://example.invalid/second"
+        response._content = b"fixture"
+        return response
+
+    monkeypatch.setattr(requests.Session, "send", respond)
+    monkeypatch.setattr(scraper, "_is_internal_url", lambda url: False)
+    monkeypatch.setattr(scraper, "RATE_LIMIT_FILE", str(tmp_path / "rate.json"))
+    assert scraper.fetch_url("https://example.invalid/first") == ("fixture", None)
+    assert len(seen) == 2 and seen[0] == seen[1] and seen[0] in USER_AGENTS

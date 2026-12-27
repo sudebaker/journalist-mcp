@@ -74,9 +74,10 @@ def reconcile(counts, totals, control):
 
 def read(path):
     import requests
+    from common.user_agent import OPERATOR_AGENT
     with path.open(encoding="utf-8-sig", newline="") as stream:
         items, counts, totals = extract(stream)
-    with requests.get(CONTROL, stream=True, timeout=(5, 15), allow_redirects=False) as response:
+    with requests.get(CONTROL, headers={"User-Agent": OPERATOR_AGENT}, stream=True, timeout=(5, 15), allow_redirects=False) as response:
         if response.status_code != 200:
             raise ValueError("control unavailable")
         body = bytearray()

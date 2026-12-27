@@ -153,9 +153,9 @@ def fetch_feed(feed_type: str, limit: int) -> tuple[list[dict[str, Any]], Option
         resp = request_with_retry(
             "GET", url,
             timeout=HTTP_TIMEOUT,
+            cache=False,
             headers={
                 "Accept": "application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-                "User-Agent": "journalist-mcp/pscp_fetch (+https://github.com/journalist-mcp)",
             },
         )
     except Exception as e:

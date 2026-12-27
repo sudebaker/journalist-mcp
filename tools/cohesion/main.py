@@ -191,7 +191,8 @@ def fetch_cohesion(
             "GET", COHESION_BASE_URL,
             params=params,
             timeout=REQUEST_TIMEOUT,
-            headers={"Accept": "application/json", "User-Agent": "journalist-mcp/cohesion/1.0"},
+            cache=False,
+            headers={"Accept": "application/json"},
         )
     except Exception as exc:
         msg = str(exc).lower()

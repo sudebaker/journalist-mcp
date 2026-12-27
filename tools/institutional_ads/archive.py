@@ -44,6 +44,7 @@ MAX_BYTES = 32 * 1024 * 1024
 
 def acquire(root, key, refresh=False):
     import requests
+    from common.user_agent import OPERATOR_AGENT
     source = CATALOG[key]
     suffix = "."+source.get("format", "pdf")
     mime, signature = {
@@ -66,7 +67,7 @@ def acquire(root, key, refresh=False):
             raise ValueError("archive integrity")
         return path, ref
     start = time.monotonic()
-    with requests.get(source["url"], stream=True, timeout=(5, 30), allow_redirects=False) as r:
+    with requests.get(source["url"], headers={"User-Agent": OPERATOR_AGENT}, stream=True, timeout=(5, 30), allow_redirects=False) as r:
         if r.status_code != 200 or r.headers.get("Content-Type", "").split(";")[0] != mime:
             raise ValueError("unexpected source")
         body = bytearray()

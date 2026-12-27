@@ -14,6 +14,7 @@ import time
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from zipfile import ZipFile
 
+from common.user_agent import OPERATOR_AGENT
 from .catalog import Dataset
 from .parser import NS, read_atom, parse_entry, parse_tombstone
 from .buyers import header_map, buyer_row
@@ -102,7 +103,7 @@ def download(url, path, limits, diagnostics=None, *, validation=None):
     deadline = time.monotonic() + limits.seconds
     failures = diagnostics.setdefault("attempt_failures", [])
     opener = build_opener(NoRedirect())
-    headers = {"User-Agent": "journalist-mcp-procurement/1.0", "Accept-Encoding": "identity"}
+    headers = {"User-Agent": OPERATOR_AGENT, "Accept-Encoding": "identity"}
     if validation is not None:
         headers["Cache-Control"] = "no-cache"
         if strong_etag({"ETag": validation.get("etag")}):

@@ -140,8 +140,8 @@ def _download_zip(year: int, month: int) -> bytes:
     resp = request_with_retry(
         "GET", url,
         timeout=HTTP_TIMEOUT_SECONDS,
+        cache=False,
         headers={
-            "User-Agent": "journalist-mcp/contratacion_fetch",
             "Accept": "application/zip,application/octet-stream,*/*",
         },
     )

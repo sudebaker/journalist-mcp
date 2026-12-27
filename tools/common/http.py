@@ -14,11 +14,13 @@ from __future__ import annotations
 import os
 import sys
 import time
+from threading import Lock
 from typing import Any, Dict, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from common.structured_logging import get_logger
+from common.user_agent import new_user_agent
 from common.http_cache import get_http_cache, reconstruct_response
 
 logger = get_logger(__name__, "http")
@@ -36,8 +38,6 @@ try:
 except (ImportError, AttributeError):
     _URLLIB3_RETRY_AVAILABLE = False
 
-_USER_AGENT = "journalist-mcp/1.0 (+https://github.com/sudebaker/journalist-mcp)"
-
 _DEFAULT_STATUS_FORCELIST = [429, 500, 502, 503, 504]
 _BACKOFF_FACTOR = 0.5
 _POOL_CONNECTIONS = 10
@@ -47,7 +47,8 @@ __all__ = ["get_session", "request_with_retry", "REQUESTS_AVAILABLE",
            "_URLLIB3_RETRY_AVAILABLE"]
 
 # Module-level session singleton so that connection pooling is reused across
-# calls. requests.Session is thread-safe for the request()/get()/post() path.
+# calls. Serialize first use so concurrent pages get one profile.
+_session_lock = Lock()
 _session: "requests.Session | None" = None
 
 
@@ -59,20 +60,21 @@ def get_session() -> "requests.Session":
     be reused across requests.
     """
     global _session
-    if _session is None:
-        session = requests.Session()
-        session.headers.update({
-            "User-Agent": _USER_AGENT,
-            "Accept": "application/json, text/html, text/plain, */*",
-        })
-        adapter = HTTPAdapter(
-            pool_connections=_POOL_CONNECTIONS,
-            pool_maxsize=_POOL_MAXSIZE,
-            max_retries=0,
-        )
-        session.mount("http://", adapter)
-        session.mount("https://", adapter)
-        _session = session
+    with _session_lock:
+        if _session is None:
+            session = requests.Session()
+            session.headers.update({
+                "User-Agent": new_user_agent(),
+                "Accept": "application/json, text/html, text/plain, */*",
+            })
+            adapter = HTTPAdapter(
+                pool_connections=_POOL_CONNECTIONS,
+                pool_maxsize=_POOL_MAXSIZE,
+                max_retries=0,
+            )
+            session.mount("http://", adapter)
+            session.mount("https://", adapter)
+            _session = session
     return _session
 
 

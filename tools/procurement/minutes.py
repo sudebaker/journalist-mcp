@@ -14,6 +14,7 @@ import time
 from zipfile import BadZipFile
 from urllib.parse import parse_qsl, urlsplit
 
+from common.user_agent import OPERATOR_AGENT
 from . import bidder_pdf as pdf, bidders, minute_roles, ute
 from .parser import nodes, value
 
@@ -73,7 +74,7 @@ import sys, requests
 s = requests.Session()
 s.trust_env = False
 with s.get(sys.stdin.read(), stream=True, allow_redirects=False, timeout=(5, 8),
-           headers={'Accept-Encoding':'identity'}) as r:
+           headers={'User-Agent':sys.argv[2], 'Accept-Encoding':'identity'}) as r:
     limit = int(sys.argv[1])
     length = r.headers.get('Content-Length')
     if r.status_code in (401, 403, 429, 503):
@@ -88,7 +89,7 @@ with s.get(sys.stdin.read(), stream=True, allow_redirects=False, timeout=(5, 8),
         sys.exit(1)
     sys.stdout.buffer.write(data)
 """
-    return subprocess.run([sys.executable, "-I", "-c", script, str(pdf.MAX_PDF)],
+    return subprocess.run([sys.executable, "-I", "-c", script, str(pdf.MAX_PDF), OPERATOR_AGENT],
                           input=url.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           env={}, timeout=18, check=True).stdout
 
