@@ -574,8 +574,19 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 		delete(merged, "PROCUREMENT_READ_DATABASE_URL")
 		delete(merged, "PROCUREMENT_DATABASE_URL")
 	}
+	if toolName != "public_entities" {
+		delete(merged, "INVENTE_ARCHIVE")
+	}
 	if toolName != "administrative_agreements" {
 		delete(merged, "AGREEMENTS_ARCHIVE")
+	}
+	if toolName != "audit_reports" {
+		delete(merged, "AUDIT_REPORTS_ARCHIVE")
+		delete(merged, "OCEX_ARCHIVE")
+	}
+	if toolName != "local_accounts" {
+		delete(merged, "LOCAL_ACCOUNTS_ARCHIVE")
+		delete(merged, "BDGEL_ARCHIVE")
 	}
 	if toolName != "budget_execution" {
 		delete(merged, "BUDGET_ARCHIVE")

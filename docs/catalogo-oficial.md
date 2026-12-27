@@ -1,6 +1,6 @@
 # Catálogo oficial · fase 2
 
-La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.3 registra 25 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
+La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.8 registra 28 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
 
 ## Acceso
 
@@ -59,3 +59,13 @@ go test ./cmd/server ./internal/config
 ```
 
 La última prueba Python compila el servidor Go, utiliza loopback con clave efímera y directorio temporal, y verifica autenticación, descubrimiento y llamadas. No requiere bases ni modelo. La [ejecución presupuestaria](ejecucion-presupuestaria.md) tiene un grupo de lectura independiente desde la fase 3.
+
+Para el inventario institucional, `{"id":"igae.invente"}` remite a [public_entities](invente.md). La ficha nacional describe la fuente. La herramienta opcional consulta solo las entidades archivadas por el operador.
+
+Para liquidaciones locales definitivas de 2024, `{"id":"hacienda.conprel.definitiva"}` enlaza [local_accounts](conprel.md). Los avances agregados tienen fichas distintas.
+
+Para el registro local y las participaciones, `{"id":"hacienda.bdgel"}` remite a la vista [registry de local_accounts](bdgel.md). Seleccionar Entidades locales y comprobar las provincias revisadas.
+
+Para fiscalización, `{"id":"estado.fiscalizacion"}` enlaza [audit_reports](fiscalizacion.md). El catálogo orienta hacia las fichas del Tribunal de Cuentas. La búsqueda local no sustituye al BOE ni al informe original.
+
+La entrada `cyl.fiscalizacion` remite a la vista `authority: cyl` de [audit_reports](fiscalizacion.md). Cobertura documental de tres fichas y dos boletines, sin consulta por texto íntegro.

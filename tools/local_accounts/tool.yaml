@@ -1,0 +1,33 @@
+name: local_accounts
+description: >-
+  Para BDGEL usa view registry, province "09" o "47" y solo code, cif o name,
+  sin year ni chapter. Participaciones publicadas sin vigencia histórica. Cita informe e índice.
+  La coincidencia de código con CONPREL no atribuye gasto a participadas.
+  Sin view consulta CONPREL, liquidación definitiva local de gastos en EUR. year "2024" y uno de
+  code BDGEL exacto o name parcial (candidatas). chapter opcional "1" a "9".
+  Página de tres entidades, sigue next_offset con offset solo si procede. Comprueba
+  status por entidad. Cita id, código, ejercicio y capítulo. Distingue crédito definitivo,
+  obligaciones, pagos líquidos corrientes y pagos de ejercicios cerrados. No atribuir a
+  empresas ni sumar desgloses. Sin fila no significa cero.
+command: python3
+args: [main.py]
+timeout: 10s
+input_schema:
+  type: object
+  additionalProperties: false
+  oneOf:
+    - required: [year]
+      oneOf: [{required: [code]}, {required: [name]}]
+      not: {anyOf: [{required: [view]}, {required: [province]}, {required: [cif]}]}
+    - required: [view, province]
+      oneOf: [{required: [code]}, {required: [name]}, {required: [cif]}]
+      not: {anyOf: [{required: [year]}, {required: [chapter]}]}
+  properties:
+    view: {type: string, enum: [registry]}
+    province: {type: string, enum: ['09', '47']}
+    cif: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-Z]$'}
+    year: {type: string, enum: ['2024']}
+    code: {type: string, pattern: '^[0-9]{5}[A-Z]{2}[0-9]{3}$'}
+    name: {type: string, minLength: 2, maxLength: 120}
+    chapter: {type: string, pattern: '^[1-9]$'}
+    offset: {type: integer, minimum: 0, maximum: 10000}

@@ -1,0 +1,36 @@
+'49654':
+  card: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratos-menores-ayuntamientos-10-000-habita
+  subject: Contratos menores municipales en poblaciones de más de 10.000 habitantes,
+    excluidas capitales de provincia
+  year: 2023
+  report_published: '2025-12-02'
+  report:
+    url: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratos-menores-ayuntamientos-10-000-habita.ficheros/91625-312%20-%20CE%20123_2025_%20INFORME_CONTRATOS%20MENORES%20EELL%20%2B10000%20NO%20CAP-PROV.pdf
+    sha256: 46907966b9682f897fa54e8f7128ef1c9e02b539dee6203a66e4899e048e950f
+  erratum:
+    url: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratos-menores-ayuntamientos-10-000-habita.ficheros/91966-CE_158_2025_Correcci%C3%B3n%20errores%20Informe%20Contratos%20menores%20EELL%20%2B10000%20no%20cap-prov.pdf
+    sha256: fea051dc98ad4a192f09b1d184c69f2b1cfacd7724e812f6f5198c9488a307c6
+'45900':
+  card: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratacion-menor-celebrada-ambito-administr
+  subject: Contratación menor de la Administración autonómica general e institucional
+  year: 2021
+  report_published: '2023-07-31'
+  report:
+    url: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratacion-menor-celebrada-ambito-administr.ficheros/85742-270-CE_31_2023%20Inf_%20Contrataci%C3%B3n%20menor%20CA%202021.pdf
+    sha256: a04c1d751bc08d69d3793db1c2e939a47ca1e1497a99f707973d1e992b7a7f86
+  bulletin_card: https://www.consejodecuentas.es/es/informes/resoluciones-comision-economia-hacienda/fiscalizacion-contratacion-menor-celebrada-ambito-administr
+  bulletin:
+    url: https://www.consejodecuentas.es/es/informes/resoluciones-comision-economia-hacienda/fiscalizacion-contratacion-menor-celebrada-ambito-administr.ficheros/89768-BOCYL-D-18032025-26.pdf
+    sha256: d6246ac17695e48b49d7876195e476ed47787eca08bfd2f5de179f629f46ebc0
+'47256':
+  card: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratos-prestacion-servicio-ayuda-domicilio
+  subject: Ayuda a domicilio contratada por diputaciones provinciales
+  year: 2022
+  report_published: '2024-09-27'
+  report:
+    url: https://www.consejodecuentas.es/es/informes/informes/fiscalizacion-contratos-prestacion-servicio-ayuda-domicilio.ficheros/88532-290%20-%20CE_102_2024%20Informe%20Servicio%20Ayuda%20a%20Domicilio%20Diputaciones.pdf
+    sha256: 6ce0a1ec046984c2a1d91b0e9354f3a2d3d9d613b33452292497acfcc9adfaf9
+  bulletin_card: https://www.consejodecuentas.es/es/informes/resoluciones-comision-economia-hacienda/fiscalizacion-contratos-prestacion-servicio-ayuda-domicilio
+  bulletin:
+    url: https://www.consejodecuentas.es/es/informes/resoluciones-comision-economia-hacienda/fiscalizacion-contratos-prestacion-servicio-ayuda-domicilio.ficheros/91852-BOCYL-D-23122025-26.pdf
+    sha256: 88a2028a4dc09060bd91678276410157cdb79383d3f300c2a1427295ddf191a8

@@ -1,0 +1,22 @@
+name: public_entities
+description: >-
+  INVENTE de la IGAE, muestra local del sector público institucional. Usa solo uno de
+  code (INV y 6–10 dígitos), nif de entidad, dir3 o name (3–120 caracteres, candidatas).
+  Identificadores exactos en mayúsculas. observed_by opcional AAAA-MM-DD limita capturas
+  hasta ese día UTC, no determina vigencia. Cinco fichas por página, sigue next_offset
+  con offset solo si necesitas más. Cita código, fecha de captura y fuente. No infieras
+  dependencia ni relaciones por nombre. Ausencia local no acredita baja.
+command: python3
+args: [main.py]
+timeout: 10s
+input_schema:
+  type: object
+  additionalProperties: false
+  oneOf: [{required: [code]}, {required: [nif]}, {required: [dir3]}, {required: [name]}]
+  properties:
+    code: {type: string, pattern: '^INV[0-9]{6,10}$'}
+    nif: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$'}
+    dir3: {type: string, pattern: '^[A-Z0-9]{9}$'}
+    name: {type: string, minLength: 3, maxLength: 120}
+    observed_by: {type: string, format: date}
+    offset: {type: integer, minimum: 0, maximum: 499}
