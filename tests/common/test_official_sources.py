@@ -32,8 +32,8 @@ def test_integrity():
 
 def test_exact_scope():
     result = query(topic="PRESUPUESTOS", territory="Navarra", measure="pagos", period="2026")
-    assert [r["format"] for r in result["results"]] == ["CSV"]
-    assert not query(territory="Canarias", measure="pagos")["results"]
+    assert [r["format"] for r in result["results"]] == ["CSV", "XLSX"]
+    assert not query(territory="Canarias", measure="pagos", period="2023")["results"]
     assert not query(measure="convenios colectivos")["results"]
     assert not query(territory="Ayuntamiento de Madrid", topic="convenios")["results"]
     assert query(territory="Comunitat Valenciana", topic="convenios")["excluded_count"] == 1

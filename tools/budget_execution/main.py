@@ -2,6 +2,7 @@
 from contextlib import closing
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import sys
@@ -10,17 +11,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from budget_execution.store import VERSION, key, load, releases
 
 
+def missing_markers(report):
+    """Report absent references without guessing which note applies to a cell."""
+    markers = re.compile(r"\((?:\*{1,2}|[A-Z])\)")
+    labels = " ".join(report["published_labels"].values())
+    explanations = []
+    for address, text in report.get("notes", {}).items():
+        if address.startswith("Notas Aclaratorias!"):
+            explanations.append(text)
+        else:
+            labels += " " + text
+    return sorted(set(markers.findall(labels)) - set(markers.findall(" ".join(explanations))))
+
+
 def query(db, args):
     if (set(args) - {"territory", "period", "chapter"} or
             not all(isinstance(args.get(k), str) and args[k].strip() for k in ("territory", "period"))
             or args.get("chapter", "total") not in ("total", *"123456789")):
         raise ValueError("Se requiere territory, period y opcionalmente chapter (total o 1–9).")
     available = releases()
-    options = [{"territory": r["territory"], "period": r["period"]} for r in available]
+    options = [{"territory": r["territory"], "period": r["period"]} for r in available
+               if r["territory"] == args["territory"]]
     matches = [r for r in available if r["territory"] == args["territory"] and r["period"] == args["period"]]
     result = {"scope": args, "reviewed_releases": options,
               "limits": "Cobertura parcial. Cortes acumulados. No sumar meses, capítulos y total. "
-                        "Pagos agregados sin identificar perceptores. Un guion no acredita cero."}
+                        "Pagos agregados sin identificar perceptores. Un guion no acredita cero. Conservar marcas y notas. Si falta su explicación, interpretación pendiente."}
     if not matches:
         return dict(result, status="outside_reviewed_scope")
     row, = matches
@@ -50,7 +65,8 @@ def query(db, args):
         return dict(result, status="last_good" if fallback or check[1] == "failed" else "available",
                     last_check=check[0], check_status=check[1], unit="miles de EUR", chapter=chapter,
                     label=record["label"], values=record["values"], sheet=report["sheet"], cells=cells,
-                    published_labels=report["published_labels"],
+                    published_labels=report["published_labels"], notes=report.get("notes", {}),
+                    unresolved_markers=missing_markers(report),
                     chapter_sum_minus_total=report["chapter_sum_minus_total"])
     except (sqlite3.Error, OSError, ValueError, KeyError):
         return dict(result, status="unavailable")

@@ -14,14 +14,15 @@ from official_sources.main import REGISTRY, select
 
 def fixture():
     rows = [[None] * 9 for _ in range(10)]
-    rows[2][0] = "Comunidad Autónoma de Ejemplo"
+    rows[2][0] = "Comunidad Autónoma de Andalucía"
     rows[4][0] = "Ejercicio 2025: Enero (Datos acumulados)"
     rows[6][0] = "Unidad: miles de euros y porcentajes"
     rows[9] = ["", "Créditos iniciales", "Modificaciones de crédito", "Créditos totales", "",
                "Compromisos de gasto", "Obligaciones reconocidas", "Pagos ejercicio corriente", "Cerrados"]
     rows += [[f"{i}. Categoría", 10, -1, 9, 0, 7, 6, 5, 800] for i in range(1, 10)]
     rows.append(["TOTAL GASTOS", 90, -9, 81, 0, 63, 54, 45, 7200])
-    return rows, dict(territory="Ejemplo", source="hacienda.cimca", period="2025-01")
+    return rows, dict(territory="Andalucía", source="hacienda.cimca", period="2025-01",
+                      url="https://serviciostelematicosext.hacienda.gob.es/test?comunidad=01&ejercicio=2025&periodo=Enero")
 
 
 def test_chapters():
@@ -47,7 +48,7 @@ def test_archive_recovery(tmp_path, monkeypatch):
     path = tmp_path / "cuts.db"
     db = sqlite3.connect(path)
     rows, release = fixture()
-    args = dict(territory="Ejemplo", period="2025-01")
+    args = dict(territory="Andalucía", period="2025-01")
     release["sha256"] = store.digest(b"v1")
     monkeypatch.setattr("budget_execution.main.releases", lambda: [release])
     fake = Mock(return_value=dict(sheet="Test", **extract.parse_rows(rows, release)))
@@ -111,3 +112,42 @@ def test_replay_without_network(tmp_path, monkeypatch):
     assert store.admit(db, release, lambda: pytest.fail("unexpected download")) == "replayed"
     assert db.execute("SELECT COUNT(*) FROM editions").fetchone()[0] == 2
     db.close()
+
+
+def test_region_identity_and_footnotes():
+    rows, release = fixture()
+    rows[9][5] = "Compromisos de gasto (*) (B)"
+    assert extract.parse_rows(rows, release)["published_labels"]["compromisos"].endswith("(*) (B)")
+    for url in (release["url"].replace("01", "00"), release["url"] + "&comunidad=01",
+                release["url"].replace("Enero", "Abril"), release["url"].replace("01", "02")):
+        with pytest.raises(ValueError):
+            extract.parse_rows(rows, dict(release, url=url))
+    rows[9][5] = "Compromisos de gasto (ejercicio cerrado)"
+    with pytest.raises(ValueError):
+        extract.parse_rows(rows, release)
+
+
+def test_all_communities_match_catalog_and_tool():
+    from official_sources.main import COMMUNITIES
+    from budget_execution.regions import REGIONS, region_title
+    assert {region[0] for region in REGIONS.values()} == set(COMMUNITIES)
+    tool = yaml.safe_load((Path(store.__file__).parent / "tool.yaml").read_text())
+    assert set(tool["input_schema"]["properties"]["territory"]["enum"]) == set(COMMUNITIES) | {"Estado"}
+    catalog = yaml.safe_load(REGISTRY.read_text())
+    item = next(x for x in catalog["entries"] if x["id"] == "hacienda.cimca")
+    releases = [r for r in store.releases() if r["source"] == item["id"]]
+    keys = {(r["territory"], r["period"]) for r in releases}
+    assert len(keys) == len(releases) == len({r["sha256"] for r in releases})
+    assert keys == {(c["territory"], c["period"]) for c in item["reviewed_cuts"]}
+    assert {(a, m) for a in COMMUNITIES for m in ("2026-09", "2026-10")} <= keys
+    for release in releases:
+        region_title(release, extract.MONTHS[int(release["period"][-2:]) - 1])
+
+
+def test_unresolved_notes_do_not_explain_themselves():
+    from budget_execution.main import missing_markers
+    report = {"published_labels": {"inicial": "Créditos (*) (B)"},
+              "notes": {"Ejecución Gastos!A24": "(*) Ver notas", "Notas Aclaratorias!A10": "(B) Estimación"}}
+    assert missing_markers(report) == ["(*)"]
+    report["notes"]["Notas Aclaratorias!A11"] = "(*) Prórroga"
+    assert not missing_markers(report)
