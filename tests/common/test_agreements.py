@@ -1,0 +1,80 @@
+import json
+from pathlib import Path
+import sqlite3
+import sys
+from unittest.mock import Mock
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from administrative_agreements.ingest import admit
+from administrative_agreements.main import query
+from administrative_agreements.source import NUMBER, TOTAL, parse, replay
+
+ID = "2024/12/1234"
+
+
+def fixture(number=ID, version=1, **change):
+    fields = {NUMBER: number, "codi_secci": number.split("/")[1],
+              "secci": "Sección de prueba", "t_tol_conveni": "Adenda de prueba",
+              ":id": "test", ":version": f"v{version}", ":updated_at": f"2025-01-0{version}T10:00:00Z",
+              "data_signatura": "2023-02-01T00:00:00.000", "data_vig_ncia": "2027-01-01",
+              "convenis_relacionats": "2022/5/0001; 2024/5/0002",
+              "total_aportacions_previstes": "1.25", "total_aportacions_previstes_1": "0",
+              "total_aportacions_previstes_2": "1.10", TOTAL: "2.35",
+              "descarrega_annex_1": {"url": "https://documents.dadesobertes.gencat.cat/convenis/docs/test.pdf"}}
+    return json.dumps([{**fields, **change}]).encode()
+
+
+def test_amounts():
+    item = parse(fixture(), ID)
+    assert item["signed"] == "2023-02-01"
+    assert item["planned_eur"]["sum_minus_total"] == "0.00"
+    assert item["planned_eur"]["components"]["local"] == "0"
+    assert item["documents"]["descarrega_annex_1"].endswith("test.pdf")
+    assert parse(fixture(total_aportacions_previstes_1=None), ID)["planned_eur"]["sum_minus_total"] is None
+    assert parse(fixture(**{TOTAL: "0"}), ID)["planned_eur"]["sum_minus_total"] == "2.35"
+
+
+@pytest.mark.parametrize("number", ["2025/8/0001", "2024/12/1' OR true", "a", "", 0])
+def test_id(number):
+    with pytest.raises(ValueError):
+        replay(number)
+
+
+@pytest.mark.parametrize("body", [b"[]", b"[{},{}]", b"{}", fixture(codi_secci="5"),
+                                  fixture(desc_rrega_pdf_conveni="https://invalid.example/doc"),
+                                  fixture(**{TOTAL: "NaN"}), fixture(**{":id": None})])
+def test_invalid(body):
+    with pytest.raises(ValueError):
+        parse(body, ID)
+
+
+def test_lifecycle(tmp_path):
+    path = tmp_path / "test.db"
+    db = sqlite3.connect(path)
+    fetch = Mock(return_value=fixture())
+    assert admit(db, ID, fetch=fetch) == "accepted"
+    assert admit(db, ID, fetch=fetch) == "reused"
+    fetch.assert_called_once()
+    for bad in [b"[]", fixture(version=2, total_aportacions_previstes=None), fixture(**{TOTAL: "99"})]:
+        with pytest.raises(ValueError):
+            admit(db, ID, True, lambda _: bad)
+        old = query(path, {"number": ID})["results"][0]
+        assert old["freshness"] == "last_good" and old["version"] == "v1"
+    assert admit(db, ID, True, lambda _: fixture(version=2)) == "refreshed"
+    assert query(path, {"number": ID})["results"][0]["version"] == "v2"
+    assert db.execute("SELECT COUNT(*) FROM originals").fetchone()[0] == 2
+    assert query(path, {"year": 2024})["status"] == "not_in_sample"
+    other = "2023/9/0002"
+    with pytest.raises(ValueError):
+        admit(db, other, fetch=lambda _: b"[]")
+    assert query(path, {"number": other})["status"] == "acquisition_failed"
+    admit(db, other, fetch=lambda _: fixture(other))
+    result = query(path, {"year": 2023, "limit": 1})
+    assert result["next_offset"] == 1 and result["local_matches"] == 2
+    assert query(path, {"year": 2023, "offset": 2})["status"] == "empty_page"
+    db.execute("UPDATE originals SET body=x'00'")
+    db.commit()
+    assert query(path, {"year": 2023})["status"] == "integrity_error"
+    db.close()
