@@ -1,0 +1,57 @@
+tacrc:630/2025:
+  url: https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o%202025/Recurso%200333-2025%20%28Res%20630%29%2024-04-2025.pdf
+  sha256: 550fe0fe6badd492130c700088e743fdf0423ab2bbb72d20ea621c6f7b1eb246
+  buyer: Presidencia del Administrador de Infraestructuras Ferroviarias
+  subject: Consultoría y asistencia técnica en la estación de França
+  appeal: 333/2025
+  challenged:
+  - pliegos
+  folder: null
+  lot: null
+  grounds:
+  - page: 8
+    effect: Anulación del apartado 6.3 en las titulaciones indicadas y retroacción
+      previa a la aprobación del PCAP
+    anchors:
+    - anulando el apartado 6.3
+    - retroacción de actuaciones al momento previo a la aprobación del PCAP
+tacp_md:274/2025:
+  url: https://www.comunidad.madrid/info/docs/documents/resolucion_274-2025_expediente_249-2025.pdf?VersionId=JfHjCV_e74wMtaJPuxiwjdDlwIn2FsRP
+  sha256: 5e3d5a23373758eaa00c56ce60534ff41f42bf5f2ce2bb6d6af831a7f74df2d9
+  buyer: Ayuntamiento de Zarzalejo
+  subject: Servicios de la piscina municipal
+  appeal: 249/2025
+  challenged:
+  - retirada de oferta
+  - adjudicación
+  folder: 272/2025
+  lot: null
+  grounds:
+  - page: 9
+    effect: Anulación de la retirada de oferta y de la adjudicación con retroacción
+      para subsanación
+    anchors:
+    - procede la anulación del acuerdo
+    - así como el de adjudicación, con retroacción
+    - trámite de subsanación
+tarc_an:533/2025:
+  url: https://www.juntadeandalucia.es/sites/default/files/2025-09/Resoluci%C3%B3n_533_2025_Recurso_466_2025_1.pdf
+  sha256: 1f7ac349330ae30d2b64a645c3ad12a4c00d7c52a1e9f6fb944bef89079c6221
+  buyer: Hospital Universitario de Jaén
+  subject: Suministro de reactivos y material de anatomía patológica
+  appeal: 466/2025
+  challenged:
+  - adjudicación
+  folder: CONTR 2025 0000317127
+  lot: '14'
+tarc_an:544/2025:
+  url: https://www.juntadeandalucia.es/sites/default/files/2025-10/Resoluci%C3%B3n_544_2025_Recurso_425_2025.pdf
+  sha256: d4e9b27d864e5ba34b7e20d86f304bf54c6aba06fe4d0b9f8a7a423224fa7773
+  buyer: Secretaría General Técnica de la Consejería de Empleo, Empresa y Trabajo
+    Autónomo
+  subject: Formación profesional en SAP
+  appeal: 425/2025
+  challenged:
+  - licitación desierta
+  folder: CONTR/2024/583724 – ADM-2024-02
+  lot: '3'

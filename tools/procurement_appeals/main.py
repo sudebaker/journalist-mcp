@@ -1,0 +1,47 @@
+"""Jurisdiction-scoped exact lookups of reviewed administrative decisions."""
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from audit_reports import reviewed
+from audit_reports.source import check
+from procurement_appeals.source import BODIES, NUMBER, VERSION
+
+
+def query(path, args):
+    fields = {"resolution", "appeal", "folder"}
+    check(isinstance(args, dict) and not set(args) - fields - {"tribunal", "lot", "offset"}
+          and len(fields & args.keys()) == 1, "Indica tribunal y solo resolution, appeal o folder")
+    tribunal = args.get("tribunal")
+    check(isinstance(tribunal, str) and tribunal in BODIES, "Tribunal no admitido")
+    field = next(iter(fields & args.keys()))
+    value = args[field]
+    check(isinstance(value, str) and 1 <= len(value) <= 120 and value.strip()
+          and (field == "folder" or re.fullmatch(NUMBER, value)), "Referencia inválida")
+    if "lot" in args:
+        check(isinstance(args["lot"], str) and re.fullmatch(r"[0-9]{1,6}", args["lot"]), "Lote inválido")
+
+    def selected(key, meta):
+        body, number = key.split(":")
+        return (body == tribunal and (number if field == "resolution" else meta[field]) == value
+                and ("lot" not in args or args["lot"] == meta["lot"]))
+
+    result = dict(source=tribunal + ".recursos", filters=args, parser=VERSION,
+                  scope="Muestra parcial de resoluciones administrativas. Expediente candidato hasta contrastar "
+                        "órgano, lote y versión. No equiparar con un identificador PLACSP. El fallo principal y "
+                        "la pretensión subsidiaria se informan por separado. Levantar la suspensión no implica "
+                        "estimar el recurso. Sin seguimiento judicial ni prueba de ejecución o adjudicación final.")
+    return reviewed.page(result, *reviewed.read(path, "appeals", VERSION, selected), args.get("offset", 0))
+
+
+if __name__ == "__main__":
+    req = json.load(sys.stdin)
+    try:
+        data = query(os.environ.get("APPEALS_ARCHIVE"), req.get("arguments"))
+        out = dict(success=True, content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])
+    except ValueError as exc:
+        out = dict(success=False, error=dict(code="INVALID_ARGUMENT", message=str(exc)))
+    print(json.dumps(dict(out, request_id=req.get("request_id", ""))))

@@ -1,4 +1,4 @@
-version: '1.8'
+version: '1.9'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -592,6 +592,96 @@ entries:
   limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
   dataset: me.registro.convenios
   resource: me.registro.convenios
+- id: navarra.fiscalizacion
+  territory: Navarra
+  publisher: Cámara de Comptos de Navarra
+  topic: fiscalización
+  measures:
+  - informes
+  - recomendaciones
+  period: null
+  unit: informe
+  date_basis: ejercicio fiscalizado
+  format: PDF
+  url: https://camaradecomptos.navarra.es/es/actividad/informes/procedimientos-de-contratacion-publica-en-los-ayuntamientos-entre-2001-y-3000
+  status: muestra
+  limitation: Selección documental parcial. Sin seguimiento de ejecución.
+  dataset: navarra.fiscalizacion
+  resource: navarra.fiscalizacion
+  related_tools:
+  - audit_reports
+- id: madrid.fiscalizacion
+  territory: Comunidad de Madrid
+  publisher: Cámara de Cuentas de Madrid
+  topic: fiscalización
+  measures:
+  - informes
+  - recomendaciones
+  period: null
+  unit: informe
+  date_basis: ejercicio fiscalizado
+  format: PDF
+  url: https://www.camaradecuentasmadrid.org/pag/noticias/?id=4676
+  status: muestra
+  limitation: Selección documental parcial. Sin seguimiento de ejecución.
+  dataset: madrid.fiscalizacion
+  resource: madrid.fiscalizacion
+  related_tools:
+  - audit_reports
+- id: tacrc.recursos
+  territory: España
+  publisher: Tribunal Administrativo Central de Recursos Contractuales
+  topic: recursos contractuales
+  measures:
+  - recursos
+  - resoluciones
+  period: null
+  unit: resolución administrativa
+  date_basis: fecha de resolución
+  format: PDF
+  url: https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o%202025/Recurso%200333-2025%20%28Res%20630%29%2024-04-2025.pdf
+  status: muestra
+  limitation: Selección documental parcial. Sin seguimiento de ejecución.
+  dataset: tacrc.recursos
+  resource: tacrc.recursos
+  related_tools:
+  - procurement_appeals
+- id: tacp_md.recursos
+  territory: Comunidad de Madrid
+  publisher: Tribunal Administrativo de Contratación Pública de la Comunidad de Madrid
+  topic: recursos contractuales
+  measures:
+  - recursos
+  - resoluciones
+  period: null
+  unit: resolución administrativa
+  date_basis: fecha de resolución
+  format: PDF
+  url: https://www.comunidad.madrid/info/docs/documents/resolucion_274-2025_expediente_249-2025.pdf?VersionId=JfHjCV_e74wMtaJPuxiwjdDlwIn2FsRP
+  status: muestra
+  limitation: Selección documental parcial. Sin seguimiento de ejecución.
+  dataset: tacp_md.recursos
+  resource: tacp_md.recursos
+  related_tools:
+  - procurement_appeals
+- id: tarc_an.recursos
+  territory: Andalucía
+  publisher: Tribunal Administrativo de Recursos Contractuales de la Junta de Andalucía
+  topic: recursos contractuales
+  measures:
+  - recursos
+  - resoluciones
+  period: null
+  unit: resolución administrativa
+  date_basis: fecha de resolución
+  format: PDF
+  url: https://www.juntadeandalucia.es/sites/default/files/2025-09/Resoluci%C3%B3n_533_2025_Recurso_466_2025_1.pdf
+  status: muestra
+  limitation: Selección documental parcial. Sin seguimiento de ejecución.
+  dataset: tarc_an.recursos
+  resource: tarc_an.recursos
+  related_tools:
+  - procurement_appeals
 defaults:
   currency: null
   tax: null

@@ -1,0 +1,13 @@
+navarra:2026/08:
+  url: https://camaradecomptos.navarra.es/sites/default/files/assets/files/informes/InformeComptos2608fdo_0.pdf
+  sha256: a253dc256a8f0566360cc60f6f7e716fc975f64629d6c02eb5720d43c92ef4b2
+  year: 2024
+  subject: Contratación pública en ayuntamientos de entre 2.001 y 3.000 habitantes
+  card: https://camaradecomptos.navarra.es/es/actividad/informes/procedimientos-de-contratacion-publica-en-los-ayuntamientos-entre-2001-y-3000
+  published: '2026-06-05'
+madrid:4676:
+  url: https://www.camaradecuentasmadrid.org/admin/uploads/if-sellado-contratacion-spm2023-aprobado-cjo-25092025.pdf
+  sha256: 6d634c85c458d7a347caf2bb0ebdfd7e85bcf0aae7ab2f827fef286e72751d09
+  year: 2023
+  subject: Contratación del sector público madrileño
+  card: https://www.camaradecuentasmadrid.org/pag/noticias/?id=4676
