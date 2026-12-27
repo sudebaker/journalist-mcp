@@ -1,4 +1,4 @@
-version: '1.0'
+version: '1.1'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -120,19 +120,32 @@ entries:
   topic: presupuestos
   measures:
   - ejecución presupuestaria
+  - obligaciones
+  - pagos
+  - crédito
+  - compromisos
   period: '2026'
   unit: comunidad y mes
   date_basis: corte mensual
-  format: XLS
+  format: XLSX
   url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/consulta.aspx
   status: selector
-  limitation: Octubre 2026. Selector 2010–2026. Comprobar acumulados y fichero por territorio.
+  limitation: Octubre 2026. Selector 2010–2026. Comprobar acumulados y fichero por territorio. Cortes revisados en budget_execution.
+    Consultar disponibilidad local antes de citar.
   cadence: mensual
   dataset: hacienda.cimca
   resource: hacienda.cimca
   period_range:
   - '2010'
   - '2026'
+  related_tools:
+  - budget_execution
+  cut_measures: [obligaciones, pagos, crédito, compromisos]
+  reviewed_cuts:
+  - territory: Castilla-La Mancha
+    period: 2026-09
+  - territory: Castilla-La Mancha
+    period: 2026-10
 - id: igae.estado.2025
   territory: Estado
   publisher: IGAE
@@ -140,16 +153,29 @@ entries:
   measures:
   - ejecución presupuestaria
   - modificaciones presupuestarias
+  - obligaciones
+  - pagos
+  - crédito
+  - compromisos
   period: '2025'
   unit: AGE y mes
   date_basis: corte mensual
   format: XLSX
   url: https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadPublica/CPE/EjecucionPresupuestaria/Paginas/imoperacionesejecucion2025.aspx
   status: selector
-  limitation: Cuadros mensuales de la AGE. Comprobar consolidación.
+  limitation: Cuadros mensuales de la AGE. Comprobar consolidación. Cortes revisados en budget_execution. Consultar disponibilidad
+    local antes de citar.
   cadence: mensual
   dataset: igae.estado.2025
   resource: igae.estado.2025
+  related_tools:
+  - budget_execution
+  cut_measures: [obligaciones, pagos, crédito, compromisos]
+  reviewed_cuts:
+  - territory: Estado
+    period: 2025-11
+  - territory: Estado
+    period: 2025-12
 - id: hacienda.conprel.liquidacion
   territory: Entidades locales
   publisher: Ministerio de Hacienda

@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_catalog_mcp(tmp_path):
+    run_server(tmp_path)
+
+
+def run_server(tmp_path, archive=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -32,6 +36,8 @@ def test_catalog_mcp(tmp_path):
     env = dict(PATH=os.environ["PATH"], HOME=str(tmp_path), MCP_API_KEY=key,
                MCP_UPLOAD_API_KEY=secrets.token_hex(24),
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
+    if archive:
+        env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
     proc = subprocess.Popen([str(binary), "-config", str(path)], cwd=tmp_path, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -71,7 +77,10 @@ def test_catalog_mcp(tmp_path):
             tools = {t["name"] for t in rpc("tools/list", {}, 2)["tools"]}
             sets = yaml.safe_load((tmp_path / "toolsets.yaml").read_text())["toolsets"]
             old = set(sets["procurement-research"]["tools"] + sets["advertising-research"]["tools"])
-            assert len(old) == 15 and tools == old | {"official_sources"}
+            expected = old | {"official_sources"}
+            if archive:
+                expected.add("budget_execution")
+            assert len(old) == 15 and tools == expected
 
             def query(number, **args):
                 out = rpc("tools/call", dict(name="official_sources", arguments=args), number)
@@ -86,6 +95,19 @@ def test_catalog_mcp(tmp_path):
             page = query(6, topic="convenios", limit=1)
             assert page["next_offset"] == 1
             assert query(7, topic="convenios", offset=1, limit=1)["results"] != page["results"]
+            if archive:
+                for i, cut in enumerate((("Estado", "2025-11"), ("Estado", "2025-12"),
+                                         ("Castilla-La Mancha", "2026-09"), ("Castilla-La Mancha", "2026-10"),
+                                         ("Estado", "2024-01")), 8):
+                    args = dict(territory=cut[0], period=cut[1])
+                    out = rpc("tools/call", dict(name="budget_execution", arguments=args), i)
+                    r = json.loads(out["content"][0]["text"])
+                    if i == 12:
+                        assert r["status"] == "outside_reviewed_scope"
+                    else:
+                        assert r["status"] == "available"
+                        print(cut, r["sheet"], r["cells"]["obligaciones"], r["values"]["obligaciones"],
+                              r["cells"]["pagos"], r["values"]["pagos"])
     finally:
         proc.terminate()
         proc.wait(timeout=10)

@@ -1,0 +1,20 @@
+- source: igae.estado.2025
+  territory: Estado
+  period: 2025-11
+  url: https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadPublica/CPE/EjecucionPresupuestaria/Documents/11-BOE%20NOVIEMBRE%202025%20%28EXCEL%29.xlsx
+  sha256: 7d7f6701bfbfc855ef93dc389dd570e5e8f801c0b2c9df036eaed02e23e6358d
+- source: igae.estado.2025
+  territory: Estado
+  period: 2025-12
+  url: https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadPublica/CPE/EjecucionPresupuestaria/Documents/BOE%20DICIEMBRE%202025%20%28EXCEL%29.xlsx
+  sha256: 9f07d50a1dd69a198c8346ff8c3f2751fdcc052d43b317d62bf38e4ccde9acc1
+- source: hacienda.cimca
+  territory: Castilla-La Mancha
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=08&fichero=2026%20M9%20Castilla%20-%20La%20Mancha.xlsx
+  sha256: 111ca7b69e1dd6a4d1a5f1c9316e6ee2641bc5993f2e2f4ea8ce9ad47323f652
+- source: hacienda.cimca
+  territory: Castilla-La Mancha
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=08&fichero=2026%20M10%20Castilla%20-%20La%20Mancha.xlsx
+  sha256: 5589d3e3b589cc5e872adaba4c8a23d0e4636b5b7345a2f8dc4455bfcb1773b9
