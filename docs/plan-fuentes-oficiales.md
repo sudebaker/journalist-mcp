@@ -1,6 +1,6 @@
 # Fuentes oficiales de España · plan de investigación
 
-Versión 1 · 27/12/2026 · Fase 2 · validada localmente · [Inventario y pruebas](inventario-fuentes-oficiales.md)
+Versión 1 · 27/12/2026 · Fase 3 · en curso · [Inventario y pruebas](inventario-fuentes-oficiales.md)
 
 Objetivo: responder preguntas sobre el uso de recursos públicos en España con evidencia primaria reproducible, incluso cuando la respuesta sea parcial. El MCP descubre, consulta, calcula y conserva la procedencia. Journalist-Agent decide qué pregunta falta por resolver y redacta con citas. Los casos de prueba nunca se convierten en reglas del producto.
 
@@ -47,3 +47,5 @@ Sin publicación, despliegue, cambios de piloto, cargas masivas ni reactivación
 27/12/2026 · revisión del inventario 4aced67 sobre a5b9fab. Cerrada la primera auditoría de fase 1 según sus criterios de inventario. Ver [matriz, resultados, límites y prioridades](matriz-fuentes-oficiales.md). Quedan fuentes específicas pendientes y comprobaciones de acceso. La fase 2 aún no ha comenzado.
 
 27/12/2026 · Fase 2 validada localmente sobre 9cfb0ee. [Catálogo y procedimientos](catalogo-oficial.md). MCP autenticado aislado con 15 herramientas anteriores y official_sources, consultas CSV y JSON, descarte temático y paginación. Verificación externa de metadatos CKAN y Socrata separada del MCP. Sin despliegue. La fase 3 queda pendiente.
+
+27/12/2026 · Fases 1 y 2 integradas en master mediante #61 (c20cafe). Fase 3 en curso. [Primer bloque de ejecución presupuestaria](ejecucion-presupuestaria.md) validado localmente con dos cortes por ámbito. Pendientes la ampliación de distribuciones, la admisión de partidas regionales compatibles y el resto de prioridades de la matriz. No se ha iniciado la fase 4.

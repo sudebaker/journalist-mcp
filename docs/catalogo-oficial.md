@@ -1,6 +1,6 @@
 # Catálogo oficial · fase 2
 
-La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.0 registra 25 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
+La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.1 registra 25 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
 
 ## Acceso
 
@@ -58,4 +58,4 @@ python3 -m pytest -q tests/common tests/tools/test_list_sources.py tests/tools/t
 go test ./cmd/server ./internal/config
 ```
 
-La última prueba Python compila el servidor Go, utiliza loopback con clave efímera y directorio temporal, y verifica autenticación, descubrimiento y llamadas. No requiere bases ni modelo. La ingesta, revalidación de originales, análisis de filas y ampliación territorial pertenecen a la fase 3.
+La última prueba Python compila el servidor Go, utiliza loopback con clave efímera y directorio temporal, y verifica autenticación, descubrimiento y llamadas. No requiere bases ni modelo. La [ejecución presupuestaria](ejecucion-presupuestaria.md) tiene un grupo de lectura independiente desde la fase 3.

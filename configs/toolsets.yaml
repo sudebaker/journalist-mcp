@@ -106,3 +106,8 @@ toolsets:
     description: "Descubrimiento local de fuentes oficiales, sin ingesta ni acceso a red"
     tools:
       - official_sources
+
+  budget-research:
+    description: "Consulta de cortes revisados de ejecución presupuestaria"
+    tools:
+      - budget_execution

@@ -50,7 +50,15 @@ def select(args, catalog):
         shared = row["territory"] == "CCAA" and territory in areas
         if territory and norm(row["territory"]) != territory and not shared:
             continue
-        mismatch = "period" in filters and filters["period"] != norm(row["period"] or "")
+        cuts = [c for c in row.get("reviewed_cuts", [])
+                if not territory or norm(c["territory"]) == territory or territory == "ccaa"]
+        period = filters.get("period")
+        relevant = [c for c in cuts if not period or period in (c["period"], c["period"][:4])]
+        restricted = row.get("cut_measures", [])
+        if filters.get("measure") in map(norm, restricted) and not relevant:
+            continue
+        reviewed = [c for c in relevant if c["period"] == period]
+        mismatch = bool(period and not reviewed and period != norm(row["period"] or ""))
         if mismatch and "period_range" in row:
             first, last = row["period_range"]
             if not (len(filters["period"]) == 4 and filters["period"].isascii()
@@ -66,7 +74,12 @@ def select(args, catalog):
             gaps.append("selector_autonomico")
         if mismatch:
             gaps.append("periodo_sin_verificar")
-        records.append({**catalog["defaults"], **row, "gaps": gaps})
+        item = {**catalog["defaults"], **row, "gaps": gaps}
+        if "reviewed_cuts" in row:
+            item["reviewed_cuts"] = relevant
+            if not relevant:
+                item["measures"] = [m for m in row["measures"] if m not in restricted]
+        records.append(item)
 
     records.sort(key=lambda r: (bool(r["gaps"]), r["status"] != "muestra", r["id"]))
     output = {

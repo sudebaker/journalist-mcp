@@ -1,0 +1,17 @@
+name: budget_execution
+description: >-
+  Ejecución acumulada de gastos en miles de EUR. Pide territory y period YYYY-MM exactos.
+  chapter por defecto total, o un capítulo 1–9 como texto. No sumar cortes ni atribuir
+  pagos a empresas. reviewed_releases son referencias revisadas, no garantía de ingesta.
+  last_good conserva la versión previa a un fallo. Datos ausentes no equivalen a cero.
+command: python3
+args: [main.py]
+timeout: 10s
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [territory, period]
+  properties:
+    territory: {type: string, enum: [Estado, Castilla-La Mancha]}
+    period: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+    chapter: {type: string, enum: [total, '1', '2', '3', '4', '5', '6', '7', '8', '9']}
