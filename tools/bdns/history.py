@@ -51,12 +51,13 @@ def project(row, day):
 
 def fetch(day, page, region=None):
     import requests
+    from common.user_agent import OPERATOR_AGENT
     stamp = day.strftime("%d/%m/%Y")
     params = dict(fechaDesde=stamp, fechaHasta=stamp, page=page, pageSize=SIZE)
     if region is not None:
         params["regiones"] = region
     start = time.monotonic()
-    with requests.get(URL, params=params, timeout=(4, 40), stream=True, allow_redirects=False) as r:
+    with requests.get(URL, params=params, timeout=(4, 40), headers={"User-Agent": OPERATOR_AGENT}, stream=True, allow_redirects=False) as r:
         if r.status_code != 200 or "application/json" not in r.headers.get("Content-Type", ""):
             raise ValueError("invalid response")
         raw = bytearray()

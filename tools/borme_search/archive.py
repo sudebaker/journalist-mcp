@@ -18,6 +18,7 @@ import psycopg2
 import requests
 from borme_search.main import company_name_key, parse_province_xml
 from borme_search.section_a_index import check_document, check_province, read_bounded
+from common.user_agent import new_user_agent
 from procurement.corporate_events import registration
 from psycopg2 import sql
 from psycopg2.extras import Json, execute_values
@@ -145,6 +146,7 @@ class Archive:
         self.offline = offline
         self.requests = self.parsed = self.last = 0
         self.session = requests.Session()
+        self.session.headers["User-Agent"] = new_user_agent()
 
     def download(self, url):
         require(not self.offline, "offline_cache_miss")

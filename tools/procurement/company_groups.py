@@ -10,6 +10,7 @@ import sys
 
 from lxml import etree
 
+from common.user_agent import OPERATOR_AGENT
 from .analytics import corporate_number
 from .bidder_pdf import read_file
 
@@ -339,7 +340,7 @@ def recheck(data):
             results.append(item)
             try:
                 with session.get(url, timeout=(4, 10), allow_redirects=False, stream=True,
-                                 headers={"Accept-Encoding": "identity"}) as response:
+                                 headers={"User-Agent": OPERATOR_AGENT, "Accept-Encoding": "identity"}) as response:
                     item["http"] = response.status_code
                     if response.status_code != 200:
                         continue

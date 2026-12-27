@@ -13,6 +13,9 @@ import urllib.request
 import urllib.error
 from typing import Any
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from common.user_agent import OPERATOR_AGENT
+
 try:
     import folium
     FOLIUM_AVAILABLE = True
@@ -48,7 +51,7 @@ COLOR_MAP = {
 def resolve_ip(ip: str) -> dict[str, Any]:
     try:
         url = IPINFO_URL.format(ip=ip)
-        req = urllib.request.Request(url, headers={"User-Agent": "MCP-Forensic-Tool/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": OPERATOR_AGENT})
         with urllib.request.urlopen(req, timeout=IPINFO_TIMEOUT) as resp:
             data = json.loads(resp.read().decode())
             loc = data.get("loc", "")

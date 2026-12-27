@@ -27,7 +27,6 @@ DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 100
 MAX_SCAN_PAGES = 20  # hard cap so a non-matching query can't burn the budget
 HTTP_TIMEOUT = 30
-USER_AGENT = "journalist-mcp/datosgob_fetch (1.0.0)"
 
 
 def _localized_text(field: Any) -> str:
@@ -90,14 +89,14 @@ def search_datosgob(query: str, rows: int) -> tuple[list[dict] | None, str | Non
         return None, "requests library not available"
     rows = max(1, min(rows, MAX_PAGE_SIZE))
     needle = query.strip()
-    headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
+    headers = {"Accept": "application/json"}
     matched: list[dict] = []
     scanned = 0
     try:
         if not needle:
             params = {"_pageSize": str(rows), "_page": "0"}
             url = f"{DATOSGOB_API_BASE}?{urlencode(params)}"
-            resp = request_with_retry("GET", url, headers=headers, timeout=HTTP_TIMEOUT)
+            resp = request_with_retry("GET", url, headers=headers, timeout=HTTP_TIMEOUT, cache=False)
             if resp.status_code != 200:
                 return None, f"datos.gob.es API returned HTTP {resp.status_code}"
             payload = resp.json()
@@ -107,7 +106,7 @@ def search_datosgob(query: str, rows: int) -> tuple[list[dict] | None, str | Non
         for page in range(MAX_SCAN_PAGES):
             params = {"_pageSize": str(DEFAULT_PAGE_SIZE), "_page": str(page)}
             url = f"{DATOSGOB_API_BASE}?{urlencode(params)}"
-            resp = request_with_retry("GET", url, headers=headers, timeout=HTTP_TIMEOUT)
+            resp = request_with_retry("GET", url, headers=headers, timeout=HTTP_TIMEOUT, cache=False)
             if resp.status_code != 200:
                 return None, f"datos.gob.es API returned HTTP {resp.status_code} on page {page}"
             payload = resp.json()

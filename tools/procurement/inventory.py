@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 from urllib.request import build_opener, Request
 from http.client import HTTPException
 
+from common.user_agent import OPERATOR_AGENT
 from . import PARSER_VERSION
 from .archive import Limits, NoRedirect, strong_etag
 from .catalog import DATASETS
@@ -26,7 +27,7 @@ class Links(HTMLParser):
 def catalogue(dataset):
     """Never follow links or redirects, only compare exact catalogue URLs."""
     try:
-        request = Request(dataset.documentation, headers={"Accept": "text/html", "Accept-Encoding": "identity"})
+        request = Request(dataset.documentation, headers={"User-Agent": OPERATOR_AGENT, "Accept": "text/html", "Accept-Encoding": "identity"})
         with build_opener(NoRedirect()).open(request, timeout=6) as response:
             if response.status != 200 or response.headers.get_content_type() != "text/html":
                 return None
