@@ -57,3 +57,5 @@ Sin publicación, despliegue, cambios de piloto, cargas masivas ni reactivación
 27/12/2026 · Convenios integrados en #64 (7eb6edb). [INVENTE](invente.md) en rama aislada. Fichas individuales de la IGAE y observaciones locales fechadas. Pendientes la estructura de dominio y las variaciones oficiales históricas. Siguiente fuente de la matriz tras revisión, CONPREL y registros locales.
 
 27/12/2026 · INVENTE local 22ea3d2. [CONPREL](conprel.md) en rama dependiente, sin despliegue. Liquidación definitiva 2024 por capítulo, ocho tipos de entidad y comprobación autenticada. Sin detalle municipal acreditado en los avances agregados ni enlace automático con otras claves institucionales. Pendientes los registros complementarios locales.
+
+27/12/2026 · CONPREL local 6226c79. [BDGEL](bdgel.md) añade al mismo MCP el registro de dos provincias y el informe de empresas públicas. Capturas revisadas, recuperación y contraste autenticado de código y perímetros. Pendiente ampliar provincias y verificar series históricas. Siguiente prioridad de la matriz, fiscalización, boletines y resoluciones. Sin despliegue.

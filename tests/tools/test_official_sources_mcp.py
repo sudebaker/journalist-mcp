@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -38,6 +38,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
     if archive:
         env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
+    if bdgel:
+        env.update(BDGEL_ARCHIVE=str(bdgel))
     if local:
         env.update(LOCAL_ACCOUNTS_ARCHIVE=str(local), MCP_TOOLSET=env["MCP_TOOLSET"] + ",local-accounts")
     if invente:

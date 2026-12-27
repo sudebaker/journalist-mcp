@@ -14,6 +14,9 @@ from official_sources.main import norm
 
 
 def query(path, args):
+    if isinstance(args, dict) and args.get("view") == "registry":
+        from local_accounts.registry_query import query as registry_query
+        return registry_query(os.environ.get("BDGEL_ARCHIVE"), args, lambda filters: query(path, filters))
     if (not isinstance(args, dict) or set(args) - {"year", "name", "code", "chapter", "offset"}
             or ("code" in args) == ("name" in args)):
         raise ValueError("Indica year y solo uno de code o name")

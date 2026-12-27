@@ -582,6 +582,7 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 	}
 	if toolName != "local_accounts" {
 		delete(merged, "LOCAL_ACCOUNTS_ARCHIVE")
+		delete(merged, "BDGEL_ARCHIVE")
 	}
 	if toolName != "budget_execution" {
 		delete(merged, "BUDGET_ARCHIVE")

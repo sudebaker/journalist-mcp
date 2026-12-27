@@ -1,0 +1,12 @@
+'09':
+  name: Burgos
+  selector: 19
+  observed: '2026-12-27T19:18:00Z'
+  inventory: [1102, 447e428bbaa95cb73f7ca35006fc554f34e95b11b0ff03d2ffcbc0dbad2cdcd4]
+  companies: [6, e9ac08ba2702504bee840d9185b10388140bcd1d4994cb9914914c2ca4a8f47f]
+'47':
+  name: Valladolid
+  selector: 25
+  observed: '2026-12-27T19:18:23Z'
+  inventory: [290, ad1624bdf0b8617565b63186a29716e9c304c9f2ea67775275336ee0020198f7]
+  companies: [14, c8988c2d44e9172c076d6f74a79958cff4caeb333b17d6605d294b4478bd79ea]

@@ -1,4 +1,4 @@
-version: '1.5'
+version: '1.6'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -256,6 +256,21 @@ entries:
     period: 2025-11
   - territory: Estado
     period: 2025-12
+- id: hacienda.bdgel
+  territory: Entidades locales
+  publisher: Ministerio de Hacienda
+  topic: entidades
+  measures: [CIF, participaciones, altas y bajas]
+  period: '2026-12-27'
+  unit: entidad local y componente
+  date_basis: captura de inventario y empresas públicas
+  format: JSON
+  url: https://serviciostelematicosext.hacienda.gob.es/sgcief/InventarioBDGEL/Home/ConsultaBDGEL
+  status: muestra
+  limitation: Solo Burgos y Valladolid. Informe empresarial superior al 50%. Sin vigencia histórica.
+  dataset: hacienda.bdgel
+  resource: GetInventario y GetEmpresas
+  related_tools: [local_accounts]
 - id: hacienda.conprel.definitiva
   territory: Entidades locales
   publisher: Ministerio de Hacienda
