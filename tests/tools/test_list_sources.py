@@ -64,8 +64,10 @@ def test_discover_sources_returns_expected_tools() -> None:
     assert "case_evidence" not in names
     assert "cross_reference" not in names
 
-    # Expected cardinality: 8 _search + 11 _fetch + 1 _render.
-    assert len(sources) == 20
+    assert "procurement_search" in names
+    assert "official_sources" not in names
+    # 9 search, 11 fetch, 1 render in the legacy discovery contract.
+    assert len(sources) == 21
 
 
 def test_discover_sources_includes_description() -> None:

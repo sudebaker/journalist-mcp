@@ -1,0 +1,447 @@
+version: '1.0'
+checked: '2026-12-27'
+entries:
+- id: navarra.gastos.2026
+  territory: Navarra
+  publisher: Gobierno de Navarra
+  topic: presupuestos
+  measures:
+  - crédito
+  - obligaciones
+  - pagos
+  period: '2026'
+  unit: partida
+  date_basis: ejercicio
+  format: CSV
+  url: https://datosabiertos.navarra.es/dataset/fa298df9-0300-4ab4-8389-8a699cace2be/resource/2854dc94-aa45-4ba9-91e8-95d9f27a83b1/download/g_gastos2026.csv
+  status: muestra
+  limitation: Corte y escala pendientes. No acredita pago individual.
+  license: CC-BY-4.0
+  dataset: presupuestos-generales-de-navarra
+  adapter: ckan
+  resource: 2854dc94-aa45-4ba9-91e8-95d9f27a83b1
+  metadata_version: '2026-06-10T12:15:23.117108'
+- id: canarias.consolidado.2023
+  territory: Canarias
+  publisher: Gobierno de Canarias
+  topic: presupuestos
+  measures:
+  - presupuesto consolidado
+  period: '2023'
+  unit: sección, programa, subconcepto, proyecto e isla
+  date_basis: ejercicio
+  format: CSV
+  url: https://datos.canarias.es/catalogos/general/dataset/ae28e421-2891-4f3f-9665-ac8a8aae745d/resource/76864bde-14a2-40f6-9932-9d2b2e530fd8/download/presupuesto-2023-consolidado.csv
+  status: muestra
+  limitation: Sin campo de pagos. Conservar ceros de los códigos.
+  license: gobcan-aviso-legal
+  dataset: presupuestos-de-la-comunidad-autonoma-de-canarias-2023
+  adapter: ckan
+  resource: 76864bde-14a2-40f6-9932-9d2b2e530fd8
+  metadata_version: '2024-07-17T14:03:07.019887'
+  keys:
+  - Sección
+  - Servicio
+  - Programa
+  - Capítulo
+  - Subconcepto
+  - Proyecto de Inversión
+  - CT
+  - Isla
+- id: valencia.convenios.2018
+  territory: Comunitat Valenciana
+  publisher: Generalitat Valenciana
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: '2018'
+  unit: convenio y parte
+  date_basis: firma
+  format: CSV
+  url: https://dadesobertes.gva.es/dataset/112e16c3-38cb-4709-b6e4-9db924f7ec02/resource/70bd7608-5812-4229-af77-574632ffea35/download/convenios-subscritos-por-la-gva_2018.csv
+  status: rechazada
+  limitation: Columnas desplazadas en la muestra. No extraer fechas ni importes.
+  license: cc-by
+  dataset: gob-convenios-2018
+  adapter: ckan
+  resource: 70bd7608-5812-4229-af77-574632ffea35
+  metadata_version: '2026-04-08T11:13:53.672293'
+- id: cataluna.convenios
+  multi_period: true
+  territory: Cataluña
+  publisher: Generalitat de Catalunya
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  - aportaciones previstas
+  period: '1982'
+  unit: número definitivo de convenio
+  date_basis: firma
+  format: JSON
+  url: https://analisi.transparenciacatalunya.cat/d/exh2-diuf
+  status: muestra
+  limitation: Solo muestra 1982/2/001. Revisar anexos y adendas. Aportaciones previstas no prueban pagos.
+  license: SEE_TERMS_OF_USE
+  dataset: exh2-diuf
+  adapter: socrata
+  metadata_version: '1798356361'
+  resource: exh2-diuf
+  keys:
+  - n_mero_conveni_definitiu
+- id: cataluna.publicidad
+  multi_period: true
+  territory: Cataluña
+  publisher: Generalitat de Catalunya
+  topic: publicidad
+  measures:
+  - inversión neta
+  - agencia
+  - medio
+  period: '2025'
+  unit: campaña y soporte
+  date_basis: ejecución
+  format: JSON
+  url: https://analisi.transparenciacatalunya.cat/d/8d5a-6vsk
+  status: muestra
+  limitation: Neto sin comisión ni IVA. No atribuir el importe a un perceptor por nombre.
+  license: SEE_TERMS_OF_USE
+  dataset: 8d5a-6vsk
+  adapter: socrata
+  metadata_version: '1785323983'
+  currency: EUR
+  tax: sin IVA ni comisión
+  resource: 8d5a-6vsk
+  related_tools:
+  - institutional_ads
+- id: hacienda.cimca
+  multi_period: true
+  territory: CCAA
+  publisher: Ministerio de Hacienda
+  topic: presupuestos
+  measures:
+  - ejecución presupuestaria
+  period: '2026'
+  unit: comunidad y mes
+  date_basis: corte mensual
+  format: XLS
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/consulta.aspx
+  status: selector
+  limitation: Octubre 2026. Selector 2010–2026. Comprobar acumulados y fichero por territorio.
+  cadence: mensual
+  dataset: hacienda.cimca
+  resource: hacienda.cimca
+  period_range:
+  - '2010'
+  - '2026'
+- id: igae.estado.2025
+  territory: Estado
+  publisher: IGAE
+  topic: presupuestos
+  measures:
+  - ejecución presupuestaria
+  - modificaciones presupuestarias
+  period: '2025'
+  unit: AGE y mes
+  date_basis: corte mensual
+  format: XLSX
+  url: https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadPublica/CPE/EjecucionPresupuestaria/Paginas/imoperacionesejecucion2025.aspx
+  status: selector
+  limitation: Cuadros mensuales de la AGE. Comprobar consolidación.
+  cadence: mensual
+  dataset: igae.estado.2025
+  resource: igae.estado.2025
+- id: hacienda.conprel.liquidacion
+  territory: Entidades locales
+  publisher: Ministerio de Hacienda
+  topic: presupuestos
+  measures:
+  - liquidación
+  period: '2025'
+  unit: entidad local
+  date_basis: ejercicio
+  format: Access
+  url: https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL/
+  status: selector
+  limitation: Avance. Verificar presencia de cada entidad antes de agregar.
+  dataset: hacienda.conprel.liquidacion
+  resource: hacienda.conprel.liquidacion
+- id: hacienda.conprel.presupuesto
+  territory: Entidades locales
+  publisher: Ministerio de Hacienda
+  topic: presupuestos
+  measures:
+  - presupuesto
+  period: '2026'
+  unit: entidad local
+  date_basis: ejercicio
+  format: Access
+  url: https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL/
+  status: selector
+  limitation: Avance de presupuesto, no ejecución.
+  dataset: hacienda.conprel.presupuesto
+  resource: hacienda.conprel.presupuesto
+- id: igae.invente
+  territory: España
+  publisher: IGAE
+  topic: entidades
+  measures:
+  - dependencia institucional
+  - altas y bajas
+  period: null
+  unit: entidad pública
+  date_basis: variación
+  format: HTML
+  url: https://www.pap.hacienda.gob.es/invente2/pagBuscadorEntes_SPA.aspx
+  status: selector
+  limitation: Verificar identificador, naturaleza jurídica y vigencia.
+  dataset: igae.invente
+  resource: igae.invente
+- id: estado.placsp
+  territory: España
+  publisher: Ministerio de Hacienda
+  topic: contratación
+  measures:
+  - adjudicaciones
+  - licitaciones
+  period: null
+  unit: expediente, lote y versión
+  date_basis: publicación o actualización
+  format: ATOM
+  url: https://contrataciondelsectorpublico.gob.es/datosabiertos/
+  status: selector
+  limitation: Consultar cobertura del canal. No sumar canales solapados ni confundir publicación y adjudicación.
+  dataset: estado.placsp
+  resource: estado.placsp
+  related_tools:
+  - procurement_coverage
+  - procurement_search
+- id: estado.bdns
+  territory: España
+  publisher: IGAE
+  topic: subvenciones
+  measures:
+  - concesiones
+  period: null
+  unit: concesión
+  date_basis: concesión
+  format: HTML
+  url: https://www.infosubvenciones.es/bdnstrans/GE/es/concesiones
+  status: selector
+  limitation: Ámbito de impacto distinto de domicilio. Concesión no equivale a pago.
+  dataset: estado.bdns
+  resource: estado.bdns
+  related_tools:
+  - bdns_search
+- id: estado.borme
+  territory: España
+  publisher: BOE
+  topic: sociedades
+  measures:
+  - actos mercantiles
+  period: null
+  unit: anuncio y provincia registral
+  date_basis: publicación
+  format: HTML
+  url: https://www.boe.es/diario_borme/
+  status: selector
+  limitation: Identidad nominal. Separar inscripción de publicación.
+  dataset: estado.borme
+  resource: estado.borme
+  related_tools:
+  - borme_search
+- id: clm.educacion.2022
+  territory: Castilla-La Mancha
+  publisher: Junta de Comunidades de Castilla-La Mancha
+  topic: estadística
+  measures:
+  - alumnado
+  - centros
+  period: 2022/23
+  unit: tabla, etapa o provincia según hoja
+  date_basis: curso
+  format: XLSX
+  url: https://educacion.castillalamancha.es/educacion/estadistica-educativa/estadistica-20222023
+  status: muestra
+  limitation: Servicios complementarios. Distinguir unidades y titularidad del centro de la gestión.
+  license: CC BY-SA 3.0 ES (ficha)
+  keys:
+  - hoja
+  - fila
+  - columna
+  dataset: clm.educacion.2022
+  resource: clm.educacion.2022
+- id: estado.fiscalizacion
+  territory: España
+  publisher: Tribunal de Cuentas
+  topic: fiscalización
+  measures:
+  - informes
+  period: null
+  unit: informe y órgano
+  date_basis: aprobación
+  format: HTML
+  url: https://www.tcu.es/es/fiscalizacion/actividad-fiscalizadora/resultados-de-las-fiscalizaciones/
+  status: selector
+  limitation: Comprobar periodo fiscalizado y OCEX competente.
+  dataset: estado.fiscalizacion
+  resource: estado.fiscalizacion
+- id: estado.convenios
+  territory: Estado
+  publisher: Portal de Transparencia AGE
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  - encomiendas
+  period: null
+  unit: instrumento jurídico
+  date_basis: firma
+  format: HTML
+  url: https://transparencia.gob.es/publicidad-activa/por-materias/tramites/convenios-encomiendas
+  status: selector
+  limitation: Verificar vigencia, exclusiones y partes.
+  dataset: estado.convenios
+  resource: estado.convenios
+- id: estado.ine
+  territory: España
+  publisher: INE
+  topic: estadística
+  measures:
+  - series estadísticas
+  period: null
+  unit: serie y variable
+  date_basis: observación
+  format: JSON
+  url: https://www.ine.es/dyngs/DAB/index.htm?cid=1099
+  status: selector
+  limitation: Documentación de la API. Verificar unidad y rupturas de serie.
+  dataset: estado.ine
+  resource: estado.ine
+- id: an.registro.convenios
+  territory: Andalucía
+  publisher: Junta de Andalucía
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://www.juntadeandalucia.es/organismos/transparencia/contratos-convenios.html
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: an.registro.convenios
+  resource: an.registro.convenios
+- id: as.registro.convenios
+  territory: Asturias
+  publisher: Principado de Asturias
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://transparencia.asturias.es/ast/economica/convenios
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: as.registro.convenios
+  resource: as.registro.convenios
+- id: cm.registro.convenios
+  territory: Castilla-La Mancha
+  publisher: Junta de Comunidades de Castilla-La Mancha
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://transparencia.castillalamancha.es/publicidad-activa/contratos-convenios-encomiendas-y-subvenciones
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: cm.registro.convenios
+  resource: cm.registro.convenios
+- id: ga.registro.convenios
+  territory: Galicia
+  publisher: Xunta de Galicia
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://transparencia.xunta.gal/es/tema/informacion-economica-orzamentaria-e-estatistica/convenios/rexistro
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: ga.registro.convenios
+  resource: ga.registro.convenios
+- id: md.registro.convenios
+  territory: Comunidad de Madrid
+  publisher: Comunidad de Madrid
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://www.comunidad.madrid/transparencia/convenios
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: md.registro.convenios
+  resource: md.registro.convenios
+- id: mu.registro.convenios
+  territory: Región de Murcia
+  publisher: Servicio Murciano de Salud
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://transparencia.carm.es/convenios-sms
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: mu.registro.convenios
+  resource: mu.registro.convenios
+- id: ex.registro.convenios
+  territory: Extremadura
+  publisher: Junta de Extremadura
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://www.juntaex.es/transparencia/convenios-de-colaboracion/buscador-de-convenios
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: ex.registro.convenios
+  resource: ex.registro.convenios
+- id: me.registro.convenios
+  territory: Melilla
+  publisher: Ciudad Autónoma de Melilla
+  topic: convenios
+  measures:
+  - convenios de colaboración
+  period: null
+  unit: convenio
+  date_basis: firma
+  format: HTML
+  url: https://sede.melilla.es/melillaPortal/transparencia/se_contenedor2.jsp?codMenu=306&codMenuPN=21&codResi=1&language=es&layout=se_contenedor2.jsp&seccion=se_seccion_menus.jsp
+  status: selector
+  limitation: Verificar partes y vigencia. Alcance limitado al editor indicado.
+  dataset: me.registro.convenios
+  resource: me.registro.convenios
+defaults:
+  currency: null
+  tax: null
+  license: null
+  keys: null
+  cadence: null
+  metadata_version: null
+  restriction: Solo referencia. Revisar reutilización y vigencia en origen.
+  related_tools: []

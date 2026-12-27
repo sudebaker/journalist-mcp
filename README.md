@@ -200,6 +200,8 @@ Contract rules:
 
 ### Aggregation (`journalist_investigate`)
 
+See the optional [official sources catalog](docs/catalogo-oficial.md) for offline discovery by topic, territory, period and measure.
+
 `MCP_TOOLSET` selects a comma-separated union of named toolsets from the
 `toolsets.yaml` beside the server configuration. The built-in
 `journalist_investigate` follows the same allowlist as manifest tools:

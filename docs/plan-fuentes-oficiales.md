@@ -1,0 +1,49 @@
+# Fuentes oficiales de España · plan de investigación
+
+Versión 1 · 27/12/2026 · Fase 2 · validada localmente · [Inventario y pruebas](inventario-fuentes-oficiales.md)
+
+Objetivo: responder preguntas sobre el uso de recursos públicos en España con evidencia primaria reproducible, incluso cuando la respuesta sea parcial. El MCP descubre, consulta, calcula y conserva la procedencia. Journalist-Agent decide qué pregunta falta por resolver y redacta con citas. Los casos de prueba nunca se convierten en reglas del producto.
+
+## Orden de trabajo
+
+Avanzar en orden. Al cerrar cada fase registrar fecha, revisión, comprobaciones, fallos y pendientes en este documento. Exigir evidencia para marcar cada salida como completa. Si surge un bloqueo local, documentarlo y completar las entradas independientes de la misma fase. Cualquier cambio de prioridad o alcance se registra con motivo y aprobación.
+
+### 1. Auditar antes de programar
+
+- Inventariar Estado, 17 comunidades y dos ciudades autónomas. Para el nivel local identificar primero registros compartidos y una muestra estratificada de ayuntamientos, diputaciones ordinarias y forales, cabildos y consejos insulares. Identificar también empresas públicas, consorcios y fundaciones por su propio órgano editor. Registrar qué universo queda fuera.
+- Crear una matriz por administración y materia. Primer bloque de gasto: presupuestos y ejecución, convenios y encargos, contratación y modificaciones, ayudas y fondos europeos, publicidad, cuentas y fiscalización. Segundo bloque: sociedades, nombramientos, intereses publicados, grupos de interés, urbanismo y patrimonio, sanciones y resoluciones, estadísticas sectoriales y boletines. Comprobar antes si hay fuente común estatal o europea.
+- Por entrada distinguir pendiente, buscada sin localizar, acceso bloqueado, metadatos, muestra validada o integrada y probada. Registrar consultas, fuente primaria, alcance, condiciones, formatos, duplicación y valor añadido. Un portal accesible no acredita una serie consultable.
+- Cierre: matriz sin celdas mudas, rutas y limitaciones explícitas para cada ámbito, muestras contrastadas de al menos dos materias y dos tecnologías, lista priorizada por información adicional, verificabilidad, cobertura y coste. No crear conectores antes de cerrar esta fase.
+
+### 2. Catálogo y acceso común
+
+- Revisar tools/list_sources/main.py (descubre manifiestos por sufijo), tools/datosgob, tools/ckan, tools/cohesion y herramientas sectoriales. Mantener contratos anteriores y separar capacidades autorizadas de fuentes registradas. Resolver consultas por materia, territorio, periodo y medida sin cargar el catálogo entero en contexto.
+- Ficha versionada por editor, conjunto y distribución. Incluir identificadores estables, ámbito territorial y administrativo, unidad de observación, fechas con significado, granularidad, moneda, impuestos, claves, licencia, restricciones, URL de origen, calendario, cobertura comprobada, fecha de consulta, versión aceptada y motivo de faltantes.
+- Reutilizar Go para infraestructura común y Python donde ayude a interpretar datos. Adaptadores según hallazgos de fase 1, con límites de red, dominios permitidos, paginación y caché. Los formatos documentales se procesan solo cuando la fuente lo requiere.
+- Cierre: prueba MCP aislada de descubrimiento y selección en dos territorios y dos formatos, descarte de coincidencia temática errónea y compatibilidad con clientes existentes.
+
+### 3. Incorporar datos que añadan evidencia
+
+- Implementar en el orden resultante de la auditoría. Empezar por muestras acotadas y ampliar solo con coste, licencia y alcance conocidos. Reutilizar el archivo e índice existentes y [mantenimiento incremental](mantenimiento-incremental.md).
+- Conservar originales permitidos, huellas, versiones, localizador exacto, transformaciones y correcciones. Ante páginas mezcladas o respuesta incompleta, conservar la última versión válida, marcar frescura incierta y evitar retiradas ficticias. Respetar caducidad y minimización.
+- Cierre por fuente: contraste de filas con original, reproducción sin descarga redundante, corrección, fallo y recuperación, prueba MCP autenticada de dato válido y ausencia con cobertura limitada.
+
+### 4. Contrastar entre fuentes
+
+- Separar organismo, territorio de ejecución, domicilio y registro. Vincular por identificador acreditado y periodo, dejando las homonimias como candidatas. Respetar lotes, versiones, consolidación, fases del gasto y unidades. Evitar dobles conteos y atribuciones históricas injustificadas.
+- Cierre: consulta reproducible multifuente con citas por afirmación, denominadores, discordancias, relación acreditada y caso rechazado. No inferir corrupción, afiliación ni culpabilidad.
+
+### 5. Integrar la planificación de Journalist-Agent
+
+- Consultar primero el catálogo y las herramientas especializadas. Resolver filtros, cálculos, tablas y paginación por código. Enviar al modelo únicamente evidencia pertinente y límites. Antes de buscar en web registrar la laguna concreta y el presupuesto. Priorizar el editor original y detener la búsqueda cuando se resuelva o se agote el límite.
+- Cierre: tres encargos ciegos de materias y territorios distintos, uno con información insuficiente. Auditar citas, cobertura, llamadas, tokens, tiempos y coste frente a la línea base. Exigir cero búsquedas generales si bastan las fuentes registradas, ninguna afirmación cuantitativa sin respaldo y pendientes visibles.
+
+## Límites operativos
+
+Sin publicación, despliegue, cambios de piloto, cargas masivas ni reactivación de agregados aplazados por este plan. Kubernetes y disco de copias quedan fuera. Sin perfiles personales. Separar siempre datos públicos disponibles, datos efectivamente indexados y resultados obtenidos. La cobertura universal no es un criterio de cierre.
+
+## Registro de avance
+
+27/12/2026 · revisión del inventario 4aced67 sobre a5b9fab. Cerrada la primera auditoría de fase 1 según sus criterios de inventario. Ver [matriz, resultados, límites y prioridades](matriz-fuentes-oficiales.md). Quedan fuentes específicas pendientes y comprobaciones de acceso. La fase 2 aún no ha comenzado.
+
+27/12/2026 · Fase 2 validada localmente sobre 9cfb0ee. [Catálogo y procedimientos](catalogo-oficial.md). MCP autenticado aislado con 15 herramientas anteriores y official_sources, consultas CSV y JSON, descarte temático y paginación. Verificación externa de metadatos CKAN y Socrata separada del MCP. Sin despliegue. La fase 3 queda pendiente.
