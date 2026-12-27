@@ -120,3 +120,7 @@ toolsets:
     description: "Consulta local de entidades del sector público institucional"
     tools:
       - public_entities
+  local-accounts:
+    description: "Liquidaciones definitivas de entidades locales"
+    tools:
+      - local_accounts

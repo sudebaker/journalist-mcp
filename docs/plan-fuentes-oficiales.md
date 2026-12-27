@@ -55,3 +55,5 @@ Sin publicación, despliegue, cambios de piloto, cargas masivas ni reactivación
 27/12/2026 · Ampliación presupuestaria integrada en #63 (a8d382a). Fase 3 en curso. [Convenios y encomiendas de Cataluña](convenios-administrativos.md) en rama aislada. Cinco inscripciones reales por identificador, contraste documental y consulta autenticada. Sin censo ni despliegue. Próxima prioridad de la matriz tras revisión: INVENTE.
 
 27/12/2026 · Convenios integrados en #64 (7eb6edb). [INVENTE](invente.md) en rama aislada. Fichas individuales de la IGAE y observaciones locales fechadas. Pendientes la estructura de dominio y las variaciones oficiales históricas. Siguiente fuente de la matriz tras revisión, CONPREL y registros locales.
+
+27/12/2026 · INVENTE local 22ea3d2. [CONPREL](conprel.md) en rama dependiente, sin despliegue. Liquidación definitiva 2024 por capítulo, ocho tipos de entidad y comprobación autenticada. Sin detalle municipal acreditado en los avances agregados ni enlace automático con otras claves institucionales. Pendientes los registros complementarios locales.

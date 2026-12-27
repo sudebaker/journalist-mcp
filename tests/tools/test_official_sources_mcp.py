@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -38,6 +38,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
     if archive:
         env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
+    if local:
+        env.update(LOCAL_ACCOUNTS_ARCHIVE=str(local), MCP_TOOLSET=env["MCP_TOOLSET"] + ",local-accounts")
     if invente:
         env.update(INVENTE_ARCHIVE=str(invente), MCP_TOOLSET=env["MCP_TOOLSET"] + ",entity-research")
     if agreements:
@@ -84,6 +86,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
             expected = old | {"official_sources"}
             if archive:
                 expected.add("budget_execution")
+            if local:
+                expected.add("local_accounts")
             if invente:
                 expected.add("public_entities")
             if agreements:
@@ -179,3 +183,19 @@ def test_invente_mcp(tmp_path):
             assert r["results"][0]["code"] == code and r["status"] == "partial"
             assert (r["match"] == "name_candidate") == ("name" in args)
     run_server(tmp_path, invente=archive, verify=verify)
+
+
+def test_local_accounts_mcp(tmp_path):
+    from tests.common.test_local_accounts import archive
+
+    path = tmp_path / "accounts"
+    archive(path)
+
+    def verify(rpc):
+        args = dict(year="2024", code="01001AA000", chapter="2")
+        out = rpc("tools/call", dict(name="local_accounts", arguments=args), 100)
+        assert not out.get("isError")
+        record = json.loads(out["content"][0]["text"])["results"][0]
+        assert record["chapters"]["2"]["final_appropriation"] == "300.01"
+
+    run_server(tmp_path, local=path, verify=verify)

@@ -1,4 +1,4 @@
-version: '1.4'
+version: '1.5'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -256,6 +256,21 @@ entries:
     period: 2025-11
   - territory: Estado
     period: 2025-12
+- id: hacienda.conprel.definitiva
+  territory: Entidades locales
+  publisher: Ministerio de Hacienda
+  topic: presupuestos
+  measures: [liquidación, créditos definitivos, obligaciones reconocidas, pagos]
+  period: '2024'
+  unit: EUR
+  date_basis: ejercicio de liquidación definitiva
+  format: Access
+  url: https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL/
+  status: muestra
+  limitation: Solo gastos consolidados por capítulo. No acredita pagos a proveedores concretos.
+  dataset: hacienda.conprel.definitiva
+  resource: Liquidaciones2024.zip
+  related_tools: [local_accounts]
 - id: hacienda.conprel.liquidacion
   territory: Entidades locales
   publisher: Ministerio de Hacienda
@@ -263,12 +278,12 @@ entries:
   measures:
   - liquidación
   period: '2025'
-  unit: entidad local
+  unit: agregado nacional o autonómico
   date_basis: ejercicio
-  format: Access
+  format: XLSX
   url: https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL/
   status: selector
-  limitation: Avance. Verificar presencia de cada entidad antes de agregar.
+  limitation: Avance agregado, sin detalle local acreditado.
   dataset: hacienda.conprel.liquidacion
   resource: hacienda.conprel.liquidacion
 - id: hacienda.conprel.presupuesto
@@ -278,9 +293,9 @@ entries:
   measures:
   - presupuesto
   period: '2026'
-  unit: entidad local
+  unit: agregado nacional o autonómico
   date_basis: ejercicio
-  format: Access
+  format: XLSX
   url: https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL/
   status: selector
   limitation: Avance de presupuesto, no ejecución.

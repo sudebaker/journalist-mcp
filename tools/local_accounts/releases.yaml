@@ -1,0 +1,10 @@
+'2024':
+  sha256: 302aa8462d6aabb9befaabc21233307f560bdfc4aea7ffc93d5c03ebafaff292
+  member: Liquidaciones2024.accdb
+  member_sha256: 1ffaad6d886526887881d20d42d348f44d29dc21cad326fa1b11290ea24b6027
+  tb_inventario: 8986
+  tb_economica_cons: 1142510
+  principals: 8326
+  chapters: 46023
+  methodology: https://serviciostelematicosext.hacienda.gob.es/SGFAL/CONPREL/Consulta/DescargaFicheroMetodologico?idFichero=809
+  methodology_sha256: 555b2609dda15bda99612988e73b1e4e93fe60e0d585f2fbb223a0b14eb7e1a6
