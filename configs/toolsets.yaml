@@ -101,3 +101,8 @@ toolsets:
     description: "Memorias públicas de publicidad institucional"
     tools:
       - institutional_ads
+
+  official-catalog:
+    description: "Descubrimiento local de fuentes oficiales, sin ingesta ni acceso a red"
+    tools:
+      - official_sources

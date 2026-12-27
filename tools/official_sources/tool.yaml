@@ -1,0 +1,22 @@
+name: official_sources
+description: >-
+  Selecciona fuentes oficiales registradas sin consultar datos ni habilitar herramientas.
+  Combina topic, territory, period (texto), measure o id por igualdad sin acentos.
+  Sin filtros devuelve una página de fichas. Para conocer las opciones usa facets=true.
+  Distingue rutas generales, periodos sin verificar y descartes. Sigue next_offset solo
+  si necesitas más fichas (limit 1–10). Una página vacía no prueba ausencia de hechos.
+command: python3
+args: [main.py]
+timeout: 10s
+input_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    topic: {type: string, minLength: 1, maxLength: 80, description: "Materia, p. ej. presupuestos o convenios."}
+    territory: {type: string, minLength: 1, maxLength: 80, description: "Comunidad, ciudad autónoma, España, Estado o Entidades locales."}
+    period: {type: string, minLength: 1, maxLength: 80, description: "Periodo de referencia exacto, p. ej. 2026 o 2022/23."}
+    measure: {type: string, minLength: 1, maxLength: 80, description: "Medida exacta, p. ej. pagos o convenios de colaboración."}
+    id: {type: string, minLength: 1, maxLength: 80, description: "Identificador de distribución del catálogo."}
+    facets: {type: boolean, description: "Devuelve vocabulario de la selección en lugar de fichas."}
+    offset: {type: integer, minimum: 0, maximum: 10000}
+    limit: {type: integer, minimum: 1, maximum: 10}
