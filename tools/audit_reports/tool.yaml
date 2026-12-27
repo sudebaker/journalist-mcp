@@ -1,6 +1,8 @@
 name: audit_reports
 description: >-
-  Fiscalización del Tribunal de Cuentas y resoluciones de la Comisión Mixta en BOE.
+  Para Castilla y León indica authority cyl y solo number (ID web), title (tema) o
+  cve BOCYL-D. Devuelve localizadores, sin term ni paragraph_offset. Conserva conflictos
+  de fechas y correcciones. Sin authority, fiscalización del Tribunal de Cuentas y resoluciones de la Comisión Mixta en BOE.
   Muestra local. Usa solo title parcial, number del informe en texto o cve BOE-A.
   Con number o cve puedes filtrar párrafos de la resolución por term. Dos informes
   por página (offset, next_offset), tres párrafos por informe (paragraph_offset,
@@ -18,10 +20,20 @@ input_schema:
     - required: [cve]
     - required: [title]
   not:
-    anyOf: [{required: [title, term]}, {required: [title, paragraph_offset]}]
+    anyOf:
+      - required: [title, term]
+      - required: [title, paragraph_offset]
+      - required: [authority, term]
+      - required: [authority, paragraph_offset]
+      - required: [authority, cve]
+        properties: {cve: {pattern: '^BOE-'}}
+      - required: [cve]
+        not: {required: [authority]}
+        properties: {cve: {pattern: '^BOCYL-'}}
   properties:
+    authority: {type: string, enum: [cyl]}
     number: {type: string, pattern: '^[1-9][0-9]{0,5}$'}
-    cve: {type: string, pattern: '^BOE-A-[0-9]{4}-[1-9][0-9]{0,5}$'}
+    cve: {type: string, pattern: '^(BOE-A-[0-9]{4}-[1-9][0-9]{0,5}|BOCYL-D-[0-9]{8}-[0-9]+(-[0-9]+)?)$'}
     title: {type: string, minLength: 3, maxLength: 120}
     term: {type: string, minLength: 3, maxLength: 120}
     offset: {type: integer, minimum: 0, maximum: 10000}

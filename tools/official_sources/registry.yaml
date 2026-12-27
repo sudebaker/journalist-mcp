@@ -1,4 +1,4 @@
-version: '1.7'
+version: '1.8'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -409,6 +409,21 @@ entries:
   - columna
   dataset: clm.educacion.2022
   resource: clm.educacion.2022
+- id: cyl.fiscalizacion
+  territory: Castilla y León
+  publisher: Consejo de Cuentas de Castilla y León
+  topic: fiscalización
+  measures: [informes, correcciones, resoluciones de la Comisión de Economía y Hacienda]
+  period: null
+  unit: ficha del informe y acuerdo
+  date_basis: ejercicio fiscalizado, acuerdo y publicación en BOCYL
+  format: HTML y PDF
+  url: https://www.consejodecuentas.es/es/informes/informes
+  status: muestra
+  limitation: Solo referencias revisadas. Usar authority cyl. Sin texto completo ni estado judicial.
+  dataset: cyl.fiscalizacion
+  resource: informes y resoluciones de la Comisión de Economía y Hacienda
+  related_tools: [audit_reports]
 - id: estado.fiscalizacion
   territory: España
   publisher: Tribunal de Cuentas

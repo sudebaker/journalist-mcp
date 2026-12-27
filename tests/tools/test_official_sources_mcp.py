@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None, audits=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None, audits=None, ocex=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -38,6 +38,10 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
     if archive:
         env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
+    if ocex:
+        env.update(OCEX_ARCHIVE=str(ocex))
+        if not audits:
+            env.update(MCP_TOOLSET=env["MCP_TOOLSET"] + ",audit-research")
     if audits:
         env.update(AUDIT_REPORTS_ARCHIVE=str(audits), MCP_TOOLSET=env["MCP_TOOLSET"] + ",audit-research")
     if bdgel:
@@ -90,7 +94,7 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
             expected = old | {"official_sources"}
             if archive:
                 expected.add("budget_execution")
-            if audits:
+            if audits or ocex:
                 expected.add("audit_reports")
             if local:
                 expected.add("local_accounts")

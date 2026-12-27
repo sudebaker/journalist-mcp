@@ -34,3 +34,39 @@ Montar la base en solo lectura, definir AUDIT_REPORTS_ARCHIVE y añadir audit-re
 En la prueba autenticada aislada, el [XML de la resolución sobre el informe 1669](https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-20887) permitió contrastar /documento/texto/p[9] y p[22] con sus encabezados p[2] y p[11]. Son peticiones dirigidas a destinatarios distintos. No acreditan cumplimiento, sanción, responsabilidad individual ni resolución judicial firme.
 
 Las pruebas sintéticas se ejecutan con `python3 -m pytest -q tests/common/test_audit_reports.py tests/tools/test_official_sources_mcp.py`. El adaptador solo admite el formato comprobado. No cubre órganos autonómicos, boletines provinciales ni seguimiento judicial.
+
+## Consejo de Cuentas de Castilla y León
+
+El parámetro opcional `authority: cyl` utiliza la misma herramienta audit_reports. Si se omite, la consulta permanece en el Tribunal de Cuentas. Los identificadores de fichas del [Consejo](https://www.consejodecuentas.es/es/informes/informes) pertenecen a un espacio distinto de los números estatales y de los acuerdos de aprobación. Las [resoluciones de la Comisión de Economía y Hacienda](https://www.consejodecuentas.es/es/informes/resoluciones-comision-economia-hacienda) se cotejan con los PDF del BOCYL enlazados por el propio Consejo.
+
+### Consulta y evidencia
+
+- `{"authority":"cyl","title":"contratos menores"}` busca en descripciones temáticas propias. Devuelve hasta dos referencias por página. No busca en el texto íntegro.
+- `{"authority":"cyl","number":"49654"}` recupera la ficha y las referencias de aprobación y corrección del informe. Consultar el anexo de errores antes de emplear las conclusiones. No se recompone el informe rectificado.
+- `{"authority":"cyl","cve":"BOCYL-D-23122025-26"}` localiza los puntos de la resolución corregida. Los números de página son físicos, desde uno. Usar el enlace del PDF y añadir `#page=N` para el punto indicado. No se admiten term ni paragraph_offset en esta vista.
+
+year indica el ejercicio fiscalizado. report_published es la publicación en la ficha del Consejo. approval conserva la sesión declarada y el acuerdo. Si los años discrepan, date_conflict queda activo y approved es nulo. La firma electrónica y la publicación no reemplazan a la sesión. En la resolución se distinguen sesión, orden de publicación, publicación en el boletín y, si consta, el número y la fecha del boletín corregido. not_verified indica que esta selección no acredita la resolución. No determina que no exista, ni acredita ejecución, responsabilidad, sanción o firmeza.
+
+### Admisión privada
+
+Revisar el [aviso legal](https://www.consejodecuentas.es/es/aviso-legal/). Mantener las copias autorizadas en el entorno privado de verificación. No instalar los PDF ni sus textos en el servidor. El operador necesita pdftotext y trabaja sin red. El manifiesto tools/audit_reports/cyl.yaml enumera las fichas y PDF revisados, sus SHA-256, el ejercicio y la fecha de publicación de la ficha. Es una selección documental, no un recolector general. El enlace se revisa por expediente, título íntegro, órgano y ejercicio. El código comprueba además la huella de cada documento, el objeto del certificado frente al acuerdo, fechas y CV del boletín. Rechaza anexos ausentes, revisiones diferentes y correcciones ambiguas.
+
+Usar una base SQLite exclusiva. Ejemplo con variables que apuntan a copias privadas revisadas:
+
+```sh
+export PYTHONPATH=tools
+python3 -m audit_reports.regional "$INDICE" 49654 --report "$INFORME" --erratum "$CORRECCION"
+python3 -m audit_reports.regional "$INDICE" 47256 --report "$INFORME_AYUDA" --bulletin "$BOLETIN"
+```
+
+La segunda ejecución reutiliza los metadatos. Para cotejar otra vez los mismos archivos pasar --refresh. Ante fallo, la última edición válida conserva check_status failed. Una revisión nueva exige verificar las fuentes y actualizar el manifiesto sin destruir la edición anterior. Las fechas de comprobación son locales. No hay sondeo de novedades. El lector requiere OCEX_ARCHIVE apuntando al índice de referencias en modo solo lectura con el toolset audit-research. No necesita acceso a los documentos. Las cabeceras de conclusiones y recomendaciones se localizan en las primeras 160 páginas. Los boletines admitidos tienen como máximo 50 páginas y cada PDF se limita a 32 MiB.
+
+### Validación en Matón
+
+| Ficha | Ejercicio | Resultado |
+|---|---|---|
+| 49654 | 2023 | Acuerdo 123/2025 y corrección 158/2025. Sin resolución parlamentaria verificada en esta muestra. |
+| 45900 | 2021 | Sesión declarada de 2022 y acuerdo 31/2023. Aprobación sin confirmar. BOCYL-D-18032025-26, dos puntos. |
+| 47256 | 2022 | Acuerdo 102/2024. BOCYL-D-23122025-26 rectifica el boletín 239 del 12/12/2025. Se localizaron doce puntos tras «Debe decir», excluyendo los cuatro sustituidos. |
+
+Se comprobó por MCP autenticado la selección de los tres casos, el aislamiento de identificadores y la continuidad de la consulta estatal. El índice autonómico contenía cero originales. Pruebas sintéticas en tests/common/test_regional_audits.py.

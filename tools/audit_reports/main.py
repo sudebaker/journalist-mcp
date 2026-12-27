@@ -27,6 +27,9 @@ def excerpts(record, term, offset):
 
 
 def query(path, args):
+    if isinstance(args, dict) and args.get("authority") == "cyl":
+        from audit_reports.regional import query as regional_query
+        return regional_query(os.environ.get("OCEX_ARCHIVE"), args)
     keys = {"number", "cve", "title"}
     check(isinstance(args, dict) and not set(args) - keys - {"term", "offset", "paragraph_offset"}
           and len(keys & args.keys()) == 1, "Indica solo number, cve o title")
