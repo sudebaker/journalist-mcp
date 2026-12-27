@@ -96,18 +96,21 @@ def run_server(tmp_path, archive=None):
             assert page["next_offset"] == 1
             assert query(7, topic="convenios", offset=1, limit=1)["results"] != page["results"]
             if archive:
-                for i, cut in enumerate((("Estado", "2025-11"), ("Estado", "2025-12"),
-                                         ("Castilla-La Mancha", "2026-09"), ("Castilla-La Mancha", "2026-10"),
-                                         ("Estado", "2024-01")), 8):
-                    args = dict(territory=cut[0], period=cut[1])
+                releases = yaml.safe_load((ROOT / "tools/budget_execution/releases.yaml").read_text())
+                for i, release in enumerate(releases, 8):
+                    args = {k: release[k] for k in ("territory", "period")}
                     out = rpc("tools/call", dict(name="budget_execution", arguments=args), i)
                     r = json.loads(out["content"][0]["text"])
-                    if i == 12:
-                        assert r["status"] == "outside_reviewed_scope"
-                    else:
-                        assert r["status"] == "available"
-                        print(cut, r["sheet"], r["cells"]["obligaciones"], r["values"]["obligaciones"],
-                              r["cells"]["pagos"], r["values"]["pagos"])
+                    assert r["status"] == "available" and r["scope"] == args
+                    assert r["sha256"] == release["sha256"] and r["url"] == release["url"]
+                    assert r["unit"] == "miles de EUR"
+                    if release["source"] == "hacienda.cimca":
+                        assert r["cells"]["pagos"] == "H23" and r["cells"]["obligaciones"] == "G23"
+                    print(args, r["sheet"], r["cells"]["obligaciones"], r["values"]["obligaciones"],
+                          r["cells"]["pagos"], r["values"]["pagos"])
+                args = dict(territory="Estado", period="2024-01")
+                out = rpc("tools/call", dict(name="budget_execution", arguments=args), len(releases) + 8)
+                assert json.loads(out["content"][0]["text"])["status"] == "outside_reviewed_scope"
     finally:
         proc.terminate()
         proc.wait(timeout=10)

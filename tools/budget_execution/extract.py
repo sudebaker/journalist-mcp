@@ -6,8 +6,9 @@ import re
 from zipfile import ZipFile
 
 from official_sources.main import norm
+from .regions import region_title
 
-VERSION = "2"
+VERSION = "3"
 MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 MEASURES = ("inicial", "modificaciones", "definitivo", "compromisos", "obligaciones", "pagos")
 
@@ -43,16 +44,16 @@ def parse_rows(rows, release):
         total, tolerance = "totales", Decimal("5")
     else:
         require(release["source"] == "hacienda.cimca", "Adaptador desconocido")
-        area = norm(release["territory"]).replace(" ", "")
-        require(norm(rows[2][0]).replace(" ", "") == "comunidadautonomade" + area, "Territorio CIMCA")
+        require(norm(rows[2][0]) == norm(region_title(release, month_name)), "Territorio CIMCA")
         require(norm(rows[4][0]) == f"ejercicio {year}: {month_name} (datos acumulados)", "Corte CIMCA")
         require(norm(rows[6][0]) == "unidad: miles de euros y porcentajes", "Unidad CIMCA")
         columns = "BCDFGH"
-        labels = [norm(rows[9][ord(c)-65]) for c in columns]
+        labels = [" ".join(rows[9][ord(c)-65].split()) for c in columns]
         expected = ["creditos iniciales", "modificaciones de credito", "creditos totales",
                     "compromisos de gasto", "obligaciones reconocidas", "pagos ejercicio corriente"]
         total, tolerance = "total gastos", Decimal("0.05")
-    require(labels == expected, "Columnas incompatibles")
+    unmarked = labels if state else [re.sub(r"(?:\s+\((?:\*{1,2}|[a-z])\))+$", "", norm(label)) for label in labels]
+    require(unmarked == expected, "Columnas incompatibles")
     result = {}
     for i, row in enumerate(rows, 1):
         if not isinstance(row[0], str):
@@ -92,6 +93,21 @@ def extract(data, release):
     try:
         table = book[sheet]
         require(0 < table.max_row <= 250 and 9 <= table.max_column <= 32, "Dimensiones")
-        return {"sheet": sheet, **parse_rows(list(table.values), release)}
+        rows = list(table.values)
+        report = parse_rows(rows, release)
+        notes = {}
+        if release["source"] == "hacienda.cimca":
+            for i, row in enumerate(rows[report["rows"]["total"]["row"]:], report["rows"]["total"]["row"] + 1):
+                if row[0]:
+                    notes[f"{sheet}!A{i}"] = row[0]
+            if "Notas Aclaratorias" in book.sheetnames:
+                tab = book["Notas Aclaratorias"]
+                require(tab.max_row <= 1000 and norm(tab["A3"].value) == norm(rows[2][0])
+                        and norm(tab["A5"].value) == norm(rows[4][0]), "Notas de otro ámbito")
+                for i, (text,) in enumerate(tab.iter_rows(min_row=9, max_col=1, values_only=True), 9):
+                    if text:
+                        notes[f"{tab.title}!A{i}"] = " ".join(text.split())
+            require(sum(len(x) for x in notes.values()) < 6000, "Notas demasiado largas")
+        return {"sheet": sheet, "notes": notes, **report}
     finally:
         book.close()

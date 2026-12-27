@@ -9,12 +9,172 @@
   url: https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadPublica/CPE/EjecucionPresupuestaria/Documents/BOE%20DICIEMBRE%202025%20%28EXCEL%29.xlsx
   sha256: 9f07d50a1dd69a198c8346ff8c3f2751fdcc052d43b317d62bf38e4ccde9acc1
 - source: hacienda.cimca
+  territory: Andalucía
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=01&fichero=2026%20M9%20Andaluc%C3%ADa.xlsx
+  sha256: 3d600ed8f47c5967a6ed70cde782afa701d1ab698b26df7cf1f002533d950b21
+- source: hacienda.cimca
+  territory: Aragón
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=02&fichero=2026%20M9%20Arag%C3%B3n.xlsx
+  sha256: 25b0c68878ceedd8638ba44f9cbaef3d1dc59b87cd309023303b772c19b80bd3
+- source: hacienda.cimca
+  territory: Asturias
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=03&fichero=2026%20M9%20Principado%20de%20Asturias.xlsx
+  sha256: 9a522104627c36dc440527f4fb71c065994718ff7074f305e5e194e8d08152e1
+- source: hacienda.cimca
+  territory: Illes Balears
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=04&fichero=2026%20M9%20Illes%20Balears.xlsx
+  sha256: fd6526beac3bd3335505787b91be946786684a3d30a84abf459730b5d244b633
+- source: hacienda.cimca
+  territory: Canarias
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=05&fichero=2026%20M9%20Canarias.xlsx
+  sha256: e02100c5eae739e55c8764b8ad00638d22466cdf3c5ef257523f8b6d720b0219
+- source: hacienda.cimca
+  territory: Cantabria
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=06&fichero=2026%20M9%20Cantabria.xlsx
+  sha256: ad46c6bbe8fd5d5dc56eb123a92b9c5fe60477f487298161d5bc7229db698c69
+- source: hacienda.cimca
+  territory: Castilla y León
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=07&fichero=2026%20M9%20Castilla%20y%20Le%C3%B3n.xlsx
+  sha256: 0090da96efc2b40b75c1cf4b5028559cb6a4df1513ebddf275616afdc9ec5db1
+- source: hacienda.cimca
   territory: Castilla-La Mancha
   period: 2026-09
   url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=08&fichero=2026%20M9%20Castilla%20-%20La%20Mancha.xlsx
   sha256: 111ca7b69e1dd6a4d1a5f1c9316e6ee2641bc5993f2e2f4ea8ce9ad47323f652
 - source: hacienda.cimca
+  territory: Cataluña
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=09&fichero=2026%20M9%20Catalu%C3%B1a.xlsx
+  sha256: 2e7c966129282d8b50643bc0bd9c91af403482b4832a63a98d48e387b31eb21a
+- source: hacienda.cimca
+  territory: Extremadura
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=10&fichero=2026%20M9%20Extremadura.xlsx
+  sha256: 6b1cab5082029d8c41ced10c9d351561006f687eb4be254669cce794fdb3dbe1
+- source: hacienda.cimca
+  territory: Galicia
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=11&fichero=2026%20M9%20Galicia.xlsx
+  sha256: 6e521d0d73ff512470cc5ff698553df65d34b31f443ad8e53c556b27ace32be0
+- source: hacienda.cimca
+  territory: Comunidad de Madrid
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=12&fichero=2026%20M9%20Madrid.xlsx
+  sha256: 66d3e1895a1d2950045cebe53fc0e9c19196609ab4fa185899cdc36d2ee3b2bf
+- source: hacienda.cimca
+  territory: Región de Murcia
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=13&fichero=2026%20M9%20Regi%C3%B3n%20de%20Murcia.xlsx
+  sha256: ce0bcaad19a0a6fee83c41870a262de43df4d0c5afe28ab9cae16e88c1d3cdb4
+- source: hacienda.cimca
+  territory: Navarra
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=14&fichero=2026%20M9%20Comunidad%20Foral%20de%20Navarra.xlsx
+  sha256: 063cd4f65d58f4152351e59a36554564aaee2818ca9c1fe8d16f74455a744a66
+- source: hacienda.cimca
+  territory: Euskadi
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=15&fichero=2026%20M9%20Pa%C3%ADs%20Vasco.xlsx
+  sha256: dd7f47c3d1b5f192f06755ffa7d8f239f165e76b2d354c33f84380264b6882b6
+- source: hacienda.cimca
+  territory: La Rioja
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=16&fichero=2026%20M9%20La%20Rioja.xlsx
+  sha256: 7f57f16f135094c55b49cc4ca2e68e65eb3d4feeafa74f8135c5edcaca3976c1
+- source: hacienda.cimca
+  territory: Comunitat Valenciana
+  period: 2026-09
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Septiembre&comunidad=17&fichero=2026%20M9%20Comunidad%20Valenciana.xlsx
+  sha256: 4c1143d53730ec8e894e066748d56502ffc5360b5e9042b5418276b39cdebd3f
+- source: hacienda.cimca
+  territory: Andalucía
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=01&fichero=2026%20M10%20Andaluc%C3%ADa.xlsx
+  sha256: 117866a738426088b596b52c5a2c9e84ac5c4a14f67fa4b1d57820100112ca54
+- source: hacienda.cimca
+  territory: Aragón
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=02&fichero=2026%20M10%20Arag%C3%B3n.xlsx
+  sha256: 2e669d36142d734752842f34429a64349f5e4c16e77077287015af56527fac76
+- source: hacienda.cimca
+  territory: Asturias
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=03&fichero=2026%20M10%20Principado%20de%20Asturias.xlsx
+  sha256: 86e171818f5fdca0f19a81087d182b3a45ddb8b437cd31c14bc3ee0ce60b84d1
+- source: hacienda.cimca
+  territory: Illes Balears
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=04&fichero=2026%20M10%20Illes%20Balears.xlsx
+  sha256: bbc30deb53a8b4f237102bcb3904099477163ace2cabb82d6ad4b8dd224a7989
+- source: hacienda.cimca
+  territory: Canarias
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=05&fichero=2026%20M10%20Canarias.xlsx
+  sha256: b21f13e4d00b26c5d0e40d75efeb1799fd242fa14d1eacac7f6ed1aa4abcf264
+- source: hacienda.cimca
+  territory: Cantabria
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=06&fichero=2026%20M10%20Cantabria.xlsx
+  sha256: 718ca62123c206bb721f380cddecfc3e9ad483b0916f498ae0d4446dfaaec30f
+- source: hacienda.cimca
+  territory: Castilla y León
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=07&fichero=2026%20M10%20Castilla%20y%20Le%C3%B3n.xlsx
+  sha256: 3a0670e9e46c6f798343fd196879d9e64725b5423cd42973cdb306f8876d29e8
+- source: hacienda.cimca
   territory: Castilla-La Mancha
   period: 2026-10
   url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=08&fichero=2026%20M10%20Castilla%20-%20La%20Mancha.xlsx
   sha256: 5589d3e3b589cc5e872adaba4c8a23d0e4636b5b7345a2f8dc4455bfcb1773b9
+- source: hacienda.cimca
+  territory: Cataluña
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=09&fichero=2026%20M10%20Catalu%C3%B1a.xlsx
+  sha256: 1031f0fb4dd8faacb40f4ae212a44b80e7daabbb2c7afe91f46918852b9285cc
+- source: hacienda.cimca
+  territory: Extremadura
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=10&fichero=2026%20M10%20Extremadura.xlsx
+  sha256: 66dd2ff0a90c08cfca8731d1f216500a4df20798c8c610bac42073dfa40e7a4a
+- source: hacienda.cimca
+  territory: Galicia
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=11&fichero=2026%20M10%20Galicia.xlsx
+  sha256: 085430576d4dded673adf3f60cbdb3fd692942d1dc0b069b58bed5eda896f85a
+- source: hacienda.cimca
+  territory: Comunidad de Madrid
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=12&fichero=2026%20M10%20Madrid.xlsx
+  sha256: eb601b79ad1619339751bb3d2821a4d9fa1fcceba3beb51b8b2b1d229e5ea7d1
+- source: hacienda.cimca
+  territory: Región de Murcia
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=13&fichero=2026%20M10%20Regi%C3%B3n%20de%20Murcia.xlsx
+  sha256: a8ed2f4f7a4d8abf529a5df2b718c0716c8eea56349dc569a58311b23dfbc6df
+- source: hacienda.cimca
+  territory: Navarra
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=14&fichero=2026%20M10%20Comunidad%20Foral%20de%20Navarra.xlsx
+  sha256: 5e64105e9f77ae0904eb905f69f9f1df372e0bd24f7b1b1e3508833f494c8238
+- source: hacienda.cimca
+  territory: Euskadi
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=15&fichero=2026%20M10%20Pa%C3%ADs%20Vasco.xlsx
+  sha256: 4b6bd000ce3e260ba64d4cd1893360afaa37a56c11b6e60e75a9f5be2b32ddc4
+- source: hacienda.cimca
+  territory: La Rioja
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=16&fichero=2026%20M10%20La%20Rioja.xlsx
+  sha256: 35eec6f351f092089a696c12cc705781f7270046bed292008d57539a968b0df8
+- source: hacienda.cimca
+  territory: Comunitat Valenciana
+  period: 2026-10
+  url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/descarga.aspx?ejercicio=2026&periodo=Octubre&comunidad=17&fichero=2026%20M10%20Comunidad%20Valenciana.xlsx
+  sha256: 0885891ef97fd5f888377b2fecae4581bdc8b8418c66e1f52789ecb9f9c9ccc9

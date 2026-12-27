@@ -1,4 +1,4 @@
-version: '1.1'
+version: '1.2'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -130,8 +130,8 @@ entries:
   format: XLSX
   url: https://serviciostelematicosext.hacienda.gob.es/SGCIEF/Cimcanet/aspx/consulta/consulta.aspx
   status: selector
-  limitation: Octubre 2026. Selector 2010–2026. Comprobar acumulados y fichero por territorio. Cortes revisados en budget_execution.
-    Consultar disponibilidad local antes de citar.
+  limitation: 17 comunidades, septiembre y octubre de 2026. Ejecución acumulada. Consultar notas y disponibilidad de cada
+    corte en budget_execution.
   cadence: mensual
   dataset: hacienda.cimca
   resource: hacienda.cimca
@@ -140,11 +140,79 @@ entries:
   - '2026'
   related_tools:
   - budget_execution
-  cut_measures: [obligaciones, pagos, crédito, compromisos]
+  cut_measures:
+  - obligaciones
+  - pagos
+  - crédito
+  - compromisos
   reviewed_cuts:
-  - territory: Castilla-La Mancha
+  - territory: Andalucía
+    period: 2026-09
+  - territory: Aragón
+    period: 2026-09
+  - territory: Asturias
+    period: 2026-09
+  - territory: Illes Balears
+    period: 2026-09
+  - territory: Canarias
+    period: 2026-09
+  - territory: Cantabria
+    period: 2026-09
+  - territory: Castilla y León
     period: 2026-09
   - territory: Castilla-La Mancha
+    period: 2026-09
+  - territory: Cataluña
+    period: 2026-09
+  - territory: Extremadura
+    period: 2026-09
+  - territory: Galicia
+    period: 2026-09
+  - territory: Comunidad de Madrid
+    period: 2026-09
+  - territory: Región de Murcia
+    period: 2026-09
+  - territory: Navarra
+    period: 2026-09
+  - territory: Euskadi
+    period: 2026-09
+  - territory: La Rioja
+    period: 2026-09
+  - territory: Comunitat Valenciana
+    period: 2026-09
+  - territory: Andalucía
+    period: 2026-10
+  - territory: Aragón
+    period: 2026-10
+  - territory: Asturias
+    period: 2026-10
+  - territory: Illes Balears
+    period: 2026-10
+  - territory: Canarias
+    period: 2026-10
+  - territory: Cantabria
+    period: 2026-10
+  - territory: Castilla y León
+    period: 2026-10
+  - territory: Castilla-La Mancha
+    period: 2026-10
+  - territory: Cataluña
+    period: 2026-10
+  - territory: Extremadura
+    period: 2026-10
+  - territory: Galicia
+    period: 2026-10
+  - territory: Comunidad de Madrid
+    period: 2026-10
+  - territory: Región de Murcia
+    period: 2026-10
+  - territory: Navarra
+    period: 2026-10
+  - territory: Euskadi
+    period: 2026-10
+  - territory: La Rioja
+    period: 2026-10
+  - territory: Comunitat Valenciana
     period: 2026-10
 - id: igae.estado.2025
   territory: Estado
@@ -170,7 +238,11 @@ entries:
   resource: igae.estado.2025
   related_tools:
   - budget_execution
-  cut_measures: [obligaciones, pagos, crédito, compromisos]
+  cut_measures:
+  - obligaciones
+  - pagos
+  - crédito
+  - compromisos
   reviewed_cuts:
   - territory: Estado
     period: 2025-11
