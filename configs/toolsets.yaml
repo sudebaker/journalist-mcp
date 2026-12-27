@@ -116,3 +116,7 @@ toolsets:
     description: "Consulta local de convenios y encomiendas institucionales"
     tools:
       - administrative_agreements
+  entity-research:
+    description: "Consulta local de entidades del sector público institucional"
+    tools:
+      - public_entities

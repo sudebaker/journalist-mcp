@@ -53,3 +53,5 @@ Sin publicación, despliegue, cambios de piloto, cargas masivas ni reactivación
 27/12/2026 · Primer bloque de fase 3 integrado en master (#62, a54f478). Ampliación autonómica en rama independiente, validada en aislamiento para las 17 comunidades en septiembre y octubre de 2026. Cobertura mensual parcial. Siguiente prioridad de la matriz: convenios administrativos, comenzando por el registro catalán. Sin activación en el piloto.
 
 27/12/2026 · Ampliación presupuestaria integrada en #63 (a8d382a). Fase 3 en curso. [Convenios y encomiendas de Cataluña](convenios-administrativos.md) en rama aislada. Cinco inscripciones reales por identificador, contraste documental y consulta autenticada. Sin censo ni despliegue. Próxima prioridad de la matriz tras revisión: INVENTE.
+
+27/12/2026 · Convenios integrados en #64 (7eb6edb). [INVENTE](invente.md) en rama aislada. Fichas individuales de la IGAE y observaciones locales fechadas. Pendientes la estructura de dominio y las variaciones oficiales históricas. Siguiente fuente de la matriz tras revisión, CONPREL y registros locales.

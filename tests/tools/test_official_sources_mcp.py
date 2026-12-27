@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None, agreements=None, verify=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -38,6 +38,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None):
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
     if archive:
         env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
+    if invente:
+        env.update(INVENTE_ARCHIVE=str(invente), MCP_TOOLSET=env["MCP_TOOLSET"] + ",entity-research")
     if agreements:
         env.update(AGREEMENTS_ARCHIVE=str(agreements), MCP_TOOLSET=env["MCP_TOOLSET"] + ",agreement-research")
     proc = subprocess.Popen([str(binary), "-config", str(path)], cwd=tmp_path, env=env,
@@ -82,6 +84,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None):
             expected = old | {"official_sources"}
             if archive:
                 expected.add("budget_execution")
+            if invente:
+                expected.add("public_entities")
             if agreements:
                 expected.add("administrative_agreements")
             assert len(old) == 15 and tools == expected
@@ -155,3 +159,23 @@ def test_agreement_mcp(tmp_path):
         assert ask(102, year=2023)["local_matches"] == 1
 
     run_server(tmp_path, agreements=archive, verify=verify)
+
+
+def test_invente_mcp(tmp_path):
+    import sqlite3
+    from contextlib import closing
+    from tests.common.test_invente import admit, fixture
+
+    archive = tmp_path / "inventory"
+    code = "INV00000001"
+    with closing(sqlite3.connect(archive)) as db:
+        admit(db, code, fixture(code, dir3="U00000001"))
+
+    def verify(rpc):
+        for i, args in enumerate([{"code": code}, {"dir3": "U00000001"}, {"name": "Ficticia"}], 100):
+            out = rpc("tools/call", dict(name="public_entities", arguments=args), i)
+            assert not out.get("isError")
+            r = json.loads(out["content"][0]["text"])
+            assert r["results"][0]["code"] == code and r["status"] == "partial"
+            assert (r["match"] == "name_candidate") == ("name" in args)
+    run_server(tmp_path, invente=archive, verify=verify)
