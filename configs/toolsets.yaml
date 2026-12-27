@@ -111,3 +111,8 @@ toolsets:
     description: "Consulta de cortes revisados de ejecución presupuestaria"
     tools:
       - budget_execution
+
+  agreement-research:
+    description: "Consulta local de convenios y encomiendas institucionales"
+    tools:
+      - administrative_agreements

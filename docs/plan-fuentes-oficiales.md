@@ -51,3 +51,5 @@ Sin publicación, despliegue, cambios de piloto, cargas masivas ni reactivación
 27/12/2026 · Fases 1 y 2 integradas en master mediante #61 (c20cafe). Fase 3 en curso. [Primer bloque de ejecución presupuestaria](ejecucion-presupuestaria.md) validado localmente con dos cortes por ámbito. Pendientes la ampliación de distribuciones, la admisión de partidas regionales compatibles y el resto de prioridades de la matriz. No se ha iniciado la fase 4.
 
 27/12/2026 · Primer bloque de fase 3 integrado en master (#62, a54f478). Ampliación autonómica en rama independiente, validada en aislamiento para las 17 comunidades en septiembre y octubre de 2026. Cobertura mensual parcial. Siguiente prioridad de la matriz: convenios administrativos, comenzando por el registro catalán. Sin activación en el piloto.
+
+27/12/2026 · Ampliación presupuestaria integrada en #63 (a8d382a). Fase 3 en curso. [Convenios y encomiendas de Cataluña](convenios-administrativos.md) en rama aislada. Cinco inscripciones reales por identificador, contraste documental y consulta autenticada. Sin censo ni despliegue. Próxima prioridad de la matriz tras revisión: INVENTE.

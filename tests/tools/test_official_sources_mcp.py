@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -38,6 +38,8 @@ def run_server(tmp_path, archive=None):
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
     if archive:
         env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
+    if agreements:
+        env.update(AGREEMENTS_ARCHIVE=str(agreements), MCP_TOOLSET=env["MCP_TOOLSET"] + ",agreement-research")
     proc = subprocess.Popen([str(binary), "-config", str(path)], cwd=tmp_path, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -80,6 +82,8 @@ def run_server(tmp_path, archive=None):
             expected = old | {"official_sources"}
             if archive:
                 expected.add("budget_execution")
+            if agreements:
+                expected.add("administrative_agreements")
             assert len(old) == 15 and tools == expected
 
             def query(number, **args):
@@ -95,6 +99,8 @@ def run_server(tmp_path, archive=None):
             page = query(6, topic="convenios", limit=1)
             assert page["next_offset"] == 1
             assert query(7, topic="convenios", offset=1, limit=1)["results"] != page["results"]
+            if verify:
+                verify(rpc)
             if archive:
                 releases = yaml.safe_load((ROOT / "tools/budget_execution/releases.yaml").read_text())
                 for i, release in enumerate(releases, 8):
@@ -114,3 +120,38 @@ def run_server(tmp_path, archive=None):
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+
+
+def test_agreement_mcp(tmp_path):
+    import sqlite3
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    from administrative_agreements.ingest import admit
+    from administrative_agreements.source import NUMBER, TOTAL
+
+    archive = tmp_path / "synthetic.db"
+    number = "2024/12/1234"
+    raw = json.dumps([{NUMBER: number, "codi_secci": "12", "secci": "Ejemplo institucional",
+                       "t_tol_conveni": "Prueba de documento", "data_signatura": "2023-02-01",
+                       ":id": "test", ":version": "v1", ":updated_at": "2025-02-01T10:00:00Z",
+                       TOTAL: "120.50"}]).encode()
+    db = sqlite3.connect(archive)
+    try:
+        admit(db, number, fetch=lambda _: raw)
+    finally:
+        db.close()
+
+    def verify(rpc):
+        def ask(i, **filters):
+            out = rpc("tools/call", dict(name="administrative_agreements", arguments=filters), i)
+            assert not out.get("isError")
+            return json.loads(out["content"][0]["text"])
+
+        record = ask(100, number=number)["results"][0]
+        assert record["planned_eur"]["reported_total"] == "120.50"
+        assert record["planned_eur"]["sum_minus_total"] is None
+        assert ask(101, year=2024)["status"] == "not_in_sample"
+        assert ask(102, year=2023)["local_matches"] == 1
+
+    run_server(tmp_path, agreements=archive, verify=verify)

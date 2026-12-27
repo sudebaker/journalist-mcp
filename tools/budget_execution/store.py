@@ -1,12 +1,12 @@
 """Small immutable releases. Only the operator can create or change the archive."""
 from datetime import datetime, timezone
-from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
 
 import yaml
 
+from common.release_archive import digest, initialize
 from .extract import VERSION, require
 
 MAX_BYTES = 2_000_000
@@ -18,20 +18,6 @@ def releases():
 
 def key(row):
     return json.dumps([row["source"], row["territory"], row["period"]], ensure_ascii=False)
-
-
-def digest(blob):
-    return sha256(blob).hexdigest()
-
-
-def initialize(db):
-    db.execute("CREATE TABLE IF NOT EXISTS originals (sha TEXT PRIMARY KEY, body BLOB NOT NULL)")
-    db.execute("""CREATE TABLE IF NOT EXISTS editions (
-        scope TEXT, sha TEXT, parser TEXT, payload TEXT NOT NULL, checksum TEXT NOT NULL,
-        PRIMARY KEY(scope,sha,parser))""")
-    db.execute("""CREATE TABLE IF NOT EXISTS checks (
-        seq INTEGER PRIMARY KEY, scope TEXT, checked TEXT, status TEXT, sha TEXT, parser TEXT)""")
-    db.execute("CREATE INDEX IF NOT EXISTS last_check ON checks(scope,seq)")
 
 
 def log(db, row, status):

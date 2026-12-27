@@ -39,7 +39,7 @@ def test_exact_scope():
     assert query(territory="Comunitat Valenciana", topic="convenios")["excluded_count"] == 1
     assert not query(id="valencia.convenios.2018")["results"]
     assert query(territory="Cataluña", topic="convenios", period="1982")["results"][0]["format"] == "JSON"
-    assert query(territory="Cataluña", topic="convenios", period="2025")["period_unverified_count"] == 1
+    assert query(territory="Cataluña", topic="convenios", period="2024")["period_unverified_count"] == 1
     assert not query(territory="Navarra", measure="pagos", period="2025")["results"]
     assert not query(territory="Ceuta", topic="presupuestos")["results"]
     assert query(territory="Aragon", topic="presupuestos")["results"][0]["gaps"] == ["selector_autonomico"]
