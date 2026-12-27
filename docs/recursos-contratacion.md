@@ -1,0 +1,24 @@
+# Recursos administrativos de contratación
+
+La herramienta opcional `procurement_appeals` del conjunto `procurement-appeals` lee `APPEALS_ARCHIVE` en modo de solo lectura. Selecciona `tribunal` y una única referencia exacta entre `resolution`, `appeal` y `folder`. Admite `lot` como texto y `offset` con dos resultados por página. Conserva ceros y signos del expediente. Comprueba órgano comprador, lote y versión antes de vincular con PLACSP.
+
+| Consulta | Contraste con el PDF oficial |
+|---|---|
+| `{"tribunal":"tacrc","resolution":"630/2025"}` | [Recurso 333/2025](https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o%202025/Recurso%200333-2025%20%28Res%20630%29%2024-04-2025.pdf#page=8), pp. 8–9. Estimación sobre pliegos de ADIF con retroacción. Expediente sin corroborar. |
+| `{"tribunal":"tacp_md","appeal":"249/2025"}` | [274/2025](https://www.comunidad.madrid/info/tacp/resolucion/2742025), p. 9. Estimación y retroacción para subsanación en el expediente 272/2025. |
+| `{"tribunal":"tarc_an","folder":"CONTR 2025 0000317127","lot":"14"}` | [533/2025](https://www.juntadeandalucia.es/sites/default/files/2025-09/Resoluci%C3%B3n_533_2025_Recurso_466_2025_1.pdf#page=10), p. 10. Desestimación del recurso 466/2025. El lote 3 queda fuera de esta referencia. |
+| `{"tribunal":"tarc_an","resolution":"544/2025"}` | [Recurso 425/2025](https://www.juntadeandalucia.es/sites/default/files/2025-10/Resoluci%C3%B3n_544_2025_Recurso_425_2025.pdf#page=15), p. 15. Desestimación principal e inadmisión subsidiaria. |
+
+El adaptador contrasta la cabecera y la parte dispositiva. La fecha corresponde a la resolución. Los efectos descritos en los fundamentos proceden de una revisión documental con anclajes comprobados en su página. El levantamiento de la suspensión se informa aparte. La vía administrativa puede haber terminado sin que consten actuaciones judiciales posteriores, ejecución o nueva adjudicación.
+
+## Admisión y cobertura
+
+Descargar manualmente el PDF de la URL revisada en `tools/procurement_appeals/references.yaml`. Conservarlo en privado y habilitar únicamente lectura del índice para el servidor. El operador necesita `pdftotext` y permiso de escritura en un directorio privado separado.
+
+```sh
+PYTHONPATH=tools python3 -m audit_reports.reviewed appeals "$APPEALS_ARCHIVE" tarc_an:544/2025 "$PDF_RESOLUCION"
+```
+
+La primera admisión comprueba SHA-256 y estructura. Repetir reutiliza la edición. Añadir `--refresh` reproduce la extracción local, sin consultar posibles cambios en origen. Una revisión nueva exige revisar el manifiesto y conservar el PDF previo. El índice guarda referencias, localizadores y metadatos estructurados. Un fallo de reproducción mantiene la edición aceptada con `accepted_at`, `checked_at` y `check_status` separados.
+
+Siempre se trabaja con una muestra parcial. `not_in_sample` indica que el selector no figura en ella. `not_loaded` señala una referencia pendiente y `acquisition_failed` una comprobación fallida sin edición válida. `unavailable` e `integrity_error` impiden concluir ausencia. Revisar `missing_editions` incluso con resultados. Una página vacía no agota el universo oficial. No hay rastreo automático, seguimiento judicial ni inferencia de irregularidad.

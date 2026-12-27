@@ -70,3 +70,19 @@ La segunda ejecución reutiliza los metadatos. Para cotejar otra vez los mismos 
 | 47256 | 2022 | Acuerdo 102/2024. BOCYL-D-23122025-26 rectifica el boletín 239 del 12/12/2025. Se localizaron doce puntos tras «Debe decir», excluyendo los cuatro sustituidos. |
 
 Se comprobó por MCP autenticado la selección de los tres casos, el aislamiento de identificadores y la continuidad de la consulta estatal. El índice autonómico contenía cero originales. Pruebas sintéticas en tests/common/test_regional_audits.py.
+
+## Navarra y Madrid
+
+En el conjunto opcional `audit-research`, `audit_reports` consulta dos selecciones adicionales. Usa `{"authority":"navarra","number":"2026/08"}` o `{"authority":"madrid","number":"4676"}`. En vez de `number` se admite `title` sobre el tema revisado, por ejemplo «contratación». El cursor `next_offset` indica el próximo desplazamiento, con dos fichas por página.
+
+- [Navarra](https://camaradecomptos.navarra.es/sites/default/files/assets/files/informes/InformeComptos2608fdo_0.pdf#page=6). Contratación municipal de 2024 en ayuntamientos de 2.001 a 3.000 habitantes. Firma y publicación el 05/06/2026. Opinión con salvedades en la página física 6 y recomendaciones en la 15. Sin fecha de aprobación acreditada.
+- [Madrid](https://www.camaradecuentasmadrid.org/admin/uploads/if-sellado-contratacion-spm2023-aprobado-cjo-25092025.pdf#page=43). Sector público madrileño de 2023, aprobación del 25/09/2025 en la página 2, localizadores en 43 y 47. El 4676 identifica la noticia. No consta aquí el número de informe.
+
+El operador conserva el PDF en almacenamiento privado y verifica cada edición contra `tools/audit_reports/ocex.yaml`. Se requiere `pdftotext`. Con un directorio privado existente y rutas absolutas, ejecutar desde la raíz en un entorno aislado.
+
+```sh
+PYTHONPATH=tools python3 -m audit_reports.reviewed ocex "$OCEX_ARCHIVE" navarra:2026/08 "$PDF_NAVARRA"
+PYTHONPATH=tools python3 -m audit_reports.reviewed ocex "$OCEX_ARCHIVE" madrid:4676 "$PDF_MADRID"
+```
+
+El lector usa el mismo índice OCEX que Castilla y León con claves separadas. Devuelve páginas físicas y referencias. La publicación de un informe no acredita cumplimiento de recomendaciones ni resolución parlamentaria. Las [reglas de revisión y cobertura](recursos-contratacion.md) son comunes a las dos nuevas selecciones y los recursos.

@@ -1,6 +1,6 @@
 # Catálogo oficial · fase 2
 
-La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.8 registra 28 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
+La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.9 registra 33 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
 
 ## Acceso
 

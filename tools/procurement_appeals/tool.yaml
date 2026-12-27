@@ -1,0 +1,22 @@
+name: procurement_appeals
+description: >-
+  Recursos administrativos de contratación, muestra local. Indica tribunal tacrc (central),
+  tacp_md (Madrid) o tarc_an (Andalucía) y solo resolution o appeal en número/año,
+  o folder exacto del expediente. lot opcional en texto. Dos resultados por página,
+  usa offset con next_offset. Cita URL y páginas de fallo y fundamentos. No infieras
+  resultado judicial, pago, ejecución ni ausencia de recursos por falta de registros.
+command: python3
+args: [main.py]
+timeout: 10s
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [tribunal]
+  oneOf: [{required: [resolution]}, {required: [appeal]}, {required: [folder]}]
+  properties:
+    tribunal: {type: string, enum: [tacrc, tacp_md, tarc_an]}
+    resolution: {type: string, pattern: '^[1-9][0-9]{0,5}/[0-9]{4}$'}
+    appeal: {type: string, pattern: '^[1-9][0-9]{0,5}/[0-9]{4}$'}
+    folder: {type: string, minLength: 1, maxLength: 120}
+    lot: {type: string, pattern: '^[0-9]{1,6}$'}
+    offset: {type: integer, minimum: 0, maximum: 10000}

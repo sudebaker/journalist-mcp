@@ -18,36 +18,40 @@ def revision(meta):
     return digest(json.dumps(meta, sort_keys=True).encode())
 
 
-def log(db, key, sha, status):
+def log(db, key, sha, status, version):
     db.execute("INSERT INTO checks(scope,checked,status,sha,parser) VALUES(?,?,?,?,?)",
-               (key, datetime.now(timezone.utc).isoformat(), status, sha, cyl.VERSION))
+               (key, datetime.now(timezone.utc).isoformat(), status, sha, version))
 
 
-def admit(db, key, files, refresh=False):
-    validate(key)
-    meta = cyl.catalog().get(key)
-    check(meta, "Ficha fuera de la selección revisada")
+def admit_review(db, key, meta, version, extract, refresh):
     sha = revision(meta)
     initialize(db)
     try:
         with db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT payload,checksum FROM editions WHERE scope=? AND sha=? AND parser=?",
-                             (key, sha, cyl.VERSION)).fetchone()
+                             (key, sha, version)).fetchone()
             if row:
                 check(digest(row[0].encode()) == row[1], "Índice inconsistente")
                 if not refresh:
                     return "reused"
-            payload = json.dumps(cyl.extract(key, meta, files), sort_keys=True, ensure_ascii=False)
+            payload = json.dumps(extract(), sort_keys=True, ensure_ascii=False)
             check(not row or row[0] == payload, "La reproducción no coincide")
             db.execute("INSERT OR IGNORE INTO editions VALUES(?,?,?,?,?)",
-                       (key, sha, cyl.VERSION, payload, digest(payload.encode())))
-            log(db, key, sha, "accepted")
+                       (key, sha, version, payload, digest(payload.encode())))
+            log(db, key, sha, "accepted", version)
             return "accepted"
     except Exception:
         with db:
-            log(db, key, sha, "failed")
+            log(db, key, sha, "failed", version)
         raise
+
+
+def admit(db, key, files, refresh=False):
+    validate(key)
+    meta = cyl.catalog().get(key)
+    check(meta, "Ficha fuera de la selección revisada")
+    return admit_review(db, key, meta, cyl.VERSION, lambda: cyl.extract(key, meta, files), refresh)
 
 
 def query(path, args):

@@ -128,3 +128,7 @@ toolsets:
     description: "Informes de fiscalización y resoluciones parlamentarias"
     tools:
       - audit_reports
+  procurement-appeals:
+    description: "Recursos ante tribunales administrativos de contratación"
+    tools:
+      - procurement_appeals
