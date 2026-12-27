@@ -1,4 +1,4 @@
-version: '1.6'
+version: '1.7'
 checked: '2026-12-27'
 entries:
 - id: navarra.gastos.2026
@@ -415,13 +415,15 @@ entries:
   topic: fiscalización
   measures:
   - informes
+  - resoluciones de la Comisión Mixta
   period: null
   unit: informe y órgano
-  date_basis: aprobación
-  format: HTML
+  date_basis: aprobación, resolución y publicación
+  format: HTML, PDF y XML
   url: https://www.tcu.es/es/fiscalizacion/actividad-fiscalizadora/resultados-de-las-fiscalizaciones/
-  status: selector
-  limitation: Comprobar periodo fiscalizado y OCEX competente.
+  status: muestra
+  related_tools: [audit_reports]
+  limitation: Solo fichas TCu admitidas y enlaces explícitos al BOE. Sin cobertura OCEX ni judicial.
   dataset: estado.fiscalizacion
   resource: estado.fiscalizacion
 - id: estado.convenios

@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None, audits=None):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -38,6 +38,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
                MCP_TOOLSET="procurement-research,advertising-research,official-catalog")
     if archive:
         env.update(BUDGET_ARCHIVE=str(archive), MCP_TOOLSET=env["MCP_TOOLSET"] + ",budget-research")
+    if audits:
+        env.update(AUDIT_REPORTS_ARCHIVE=str(audits), MCP_TOOLSET=env["MCP_TOOLSET"] + ",audit-research")
     if bdgel:
         env.update(BDGEL_ARCHIVE=str(bdgel))
     if local:
@@ -88,6 +90,8 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
             expected = old | {"official_sources"}
             if archive:
                 expected.add("budget_execution")
+            if audits:
+                expected.add("audit_reports")
             if local:
                 expected.add("local_accounts")
             if invente:
@@ -201,3 +205,22 @@ def test_local_accounts_mcp(tmp_path):
         assert record["chapters"]["2"]["final_appropriation"] == "300.01"
 
     run_server(tmp_path, local=path, verify=verify)
+
+
+def test_audit_reports_mcp(tmp_path):
+    from contextlib import closing
+    import sqlite3
+    from tests.common.test_audit_reports import fixture, ingest, ID
+
+    path = tmp_path / "audit"
+    with closing(sqlite3.connect(path)) as db:
+        ingest(db, fixture())
+
+    def verify(rpc):
+        args = dict(cve=ID, term="inventario")
+        out = rpc("tools/call", dict(name="audit_reports", arguments=args), 100)
+        assert not out.get("isError")
+        r = json.loads(out["content"][0]["text"])
+        assert r["results"][0]["resolution"]["matches"] == 1
+
+    run_server(tmp_path, audits=path, verify=verify)

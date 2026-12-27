@@ -1,6 +1,6 @@
 # Catálogo oficial · fase 2
 
-La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.6 registra 27 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
+La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 1.7 registra 27 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
 
 ## Acceso
 
@@ -65,3 +65,5 @@ Para el inventario institucional, `{"id":"igae.invente"}` remite a [public_entit
 Para liquidaciones locales definitivas de 2024, `{"id":"hacienda.conprel.definitiva"}` enlaza [local_accounts](conprel.md). Los avances agregados tienen fichas distintas.
 
 Para el registro local y las participaciones, `{"id":"hacienda.bdgel"}` remite a la vista [registry de local_accounts](bdgel.md). Seleccionar Entidades locales y comprobar las provincias revisadas.
+
+Para fiscalización, `{"id":"estado.fiscalizacion"}` enlaza [audit_reports](fiscalizacion.md). El catálogo orienta hacia las fichas del Tribunal de Cuentas. La búsqueda local no sustituye al BOE ni al informe original.

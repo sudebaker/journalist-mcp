@@ -580,6 +580,9 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 	if toolName != "administrative_agreements" {
 		delete(merged, "AGREEMENTS_ARCHIVE")
 	}
+	if toolName != "audit_reports" {
+		delete(merged, "AUDIT_REPORTS_ARCHIVE")
+	}
 	if toolName != "local_accounts" {
 		delete(merged, "LOCAL_ACCOUNTS_ARCHIVE")
 		delete(merged, "BDGEL_ARCHIVE")

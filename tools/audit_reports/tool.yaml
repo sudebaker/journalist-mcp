@@ -1,0 +1,28 @@
+name: audit_reports
+description: >-
+  Fiscalización del Tribunal de Cuentas y resoluciones de la Comisión Mixta en BOE.
+  Muestra local. Usa solo title parcial, number del informe en texto o cve BOE-A.
+  Con number o cve puedes filtrar párrafos de la resolución por term. Dos informes
+  por página (offset, next_offset), tres párrafos por informe (paragraph_offset,
+  next_paragraph_offset). Cita página PDF o CVE y localizador XML. Distingue ejercicio,
+  aprobación y publicación. Sin enlace no implica ausencia ni acredita cumplimiento
+  o sanción. Revisa check_status antes de citar.
+command: python3
+args: [main.py]
+timeout: 10s
+input_schema:
+  type: object
+  additionalProperties: false
+  oneOf:
+    - required: [number]
+    - required: [cve]
+    - required: [title]
+  not:
+    anyOf: [{required: [title, term]}, {required: [title, paragraph_offset]}]
+  properties:
+    number: {type: string, pattern: '^[1-9][0-9]{0,5}$'}
+    cve: {type: string, pattern: '^BOE-A-[0-9]{4}-[1-9][0-9]{0,5}$'}
+    title: {type: string, minLength: 3, maxLength: 120}
+    term: {type: string, minLength: 3, maxLength: 120}
+    offset: {type: integer, minimum: 0, maximum: 10000}
+    paragraph_offset: {type: integer, minimum: 0, maximum: 10000}

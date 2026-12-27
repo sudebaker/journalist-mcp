@@ -124,3 +124,7 @@ toolsets:
     description: "Liquidaciones definitivas de entidades locales"
     tools:
       - local_accounts
+  audit-research:
+    description: "Informes de fiscalización y resoluciones parlamentarias"
+    tools:
+      - audit_reports
