@@ -1,6 +1,7 @@
 name: audit_reports
 description: >-
   Para andalucia, aragon, canarias, valencia, asturias, balears, cataluna, clm, euskadi, galicia usa authority y solo title temático.
+  Las fichas cover_only se buscan por title y acreditan solo título y ejercicio. Cita la portada.
   Si aparece approval_conflict cita ambas fechas. Un enlace de ficha requiere abrir el PDF.
   OCEX de Navarra y Madrid, indica authority navarra o madrid y title temático o number
   (AAAA/NN de informe navarro o ID de noticia madrileña). Sin cve ni texto completo.

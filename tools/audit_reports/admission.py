@@ -13,7 +13,7 @@ import requests
 
 from common.release_archive import digest, initialize
 from procurement_appeals import bibliography as bib
-from . import cyl, ingest, reviewed
+from . import covers, cyl, ingest, reviewed
 from .listings import LISTINGS, admissible, attachment
 from .regional import log
 from .source import check, VERSION as TCU_VERSION
@@ -48,21 +48,30 @@ def original(source, row, root):
     return path, resolved or link
 
 
+def existing_header(db, key, version):
+    kind = "cover_only" if version == covers.VERSION else "header_only"
+    records = list(reviewed.verified_headers(db, version, key, kind))
+    return records[0] if records else None
+
+
 def admit_header(db, record):
+    version = record["parser"]
     key, sha = record["key"], record["sha256"]
     initialize(db)
     with db:
         db.execute("BEGIN IMMEDIATE")
-        prior = bib.read(db, key)
+        prior = existing_header(db, key, version)
         if prior:
             check(prior["sha256"] == sha and prior["url"] == record["url"], "edition_conflict")
             return "reused"
         check(not db.execute("SELECT 1 FROM editions WHERE scope=? OR (sha=? AND parser=?)",
-                             (key, sha, bib.VERSION)).fetchone(), "edition_conflict")
+                             (key, sha, version)).fetchone(), "edition_conflict")
+        check(not db.execute("SELECT 1 FROM editions WHERE parser=? AND json_extract(payload,'$.url')=?",
+                             (version, record["url"])).fetchone(), "edition_conflict")
         payload = json.dumps(record, sort_keys=True, ensure_ascii=False)
-        db.execute("INSERT INTO editions VALUES(?,?,?,?,?)", (key, sha, bib.VERSION, payload,
+        db.execute("INSERT INTO editions VALUES(?,?,?,?,?)", (key, sha, version, payload,
                                                             digest(payload.encode())))
-        log(db, key, sha, "accepted", bib.VERSION)
+        log(db, key, sha, "accepted", version)
         return "accepted"
 
 
@@ -90,35 +99,40 @@ def tcu(db, path, url, sha, get):
 
 
 def process(source, row, root, db=None, get=None):
-    if source not in bib.FILES and source != "estado":
+    report = source in covers.SOURCES
+    version = covers.VERSION if report else bib.VERSION
+    if not report and source not in bib.FILES and source != "estado":
         return dict(status="review_required", reason="unsupported_layout")
     if db is not None:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if tables:
             check({"originals", "editions", "checks"} <= tables and "sightings" not in tables, "wrong_index")
-            prefix = "tcu-" if source == "estado" else "appeals-"
-            check(not db.execute("SELECT 1 FROM checks WHERE parser NOT LIKE ? LIMIT 1",
-                                 (prefix + "%",)).fetchone(), "wrong_index")
+            prefixes = ("tcu-",) if source == "estado" else ("appeals-",)
+            if report:
+                prefixes = ("ocex-", "ccyl-")
+            check(all(v.startswith(prefixes) for v, in db.execute("SELECT DISTINCT parser FROM checks")),
+                  "wrong_index")
     path, url = original(source, row, root)
     sha = row[-1]
     if source == "estado":
         return tcu(db, path, url, sha, get)
-    manifest = reviewed.catalog("appeals")
+    manifest = reviewed.catalog("ocex" if report else "appeals")
+    check(all(v.get("sha256") != sha and v.get("url") != url for v in manifest.values()),
+          "reserved_for_reviewed_catalog")
     if db is not None:
         initialize(db)
-        existing = db.execute("SELECT scope FROM editions WHERE sha=? AND parser=?", (sha, bib.VERSION)).fetchone()
+        existing = db.execute("SELECT scope FROM editions WHERE sha=? AND parser=?", (sha, version)).fetchone()
         if existing:
-            prior = bib.read(db, existing[0])
+            prior = existing_header(db, existing[0], version)
             check(prior and prior["url"] == url and existing[0] not in manifest, "edition_conflict")
             return dict(status="reused", key=existing[0])
-    pages = cyl.pdf(path, sha, 81)
+    pages = cyl.pdf(path, sha, 6 if report else 81)
     check(1 <= len(pages) <= 80 and pages[0].strip(), "unreadable_pdf")
-    record = bib.identify(source, url, pages[0])
-    check(record["key"] not in manifest and all(v["sha256"] != sha for v in manifest.values()),
-          "reserved_for_reviewed_catalog")
+    record = covers.identify(source, url, pages) if report else bib.identify(source, url, pages[0])
+    check(record["key"] not in manifest, "reserved_for_reviewed_catalog")
     record.update(sha256=sha, listing_sha256=row[2], listing_reference=row[1], card_sha256=row[5])
     status = admit_header(db, record) if db is not None else "eligible"
-    return dict(status=status, key=record["key"], verification="header_only")
+    return dict(status=status, key=record["key"], verification=record["verification"])
 
 
 def main():

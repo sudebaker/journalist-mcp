@@ -127,4 +127,9 @@ def query(path, args):
                   scope="Muestra parcial. year o years indican ejercicios fiscalizados. Firma, aprobación y publicación son "
                         "fechas distintas. Localizadores de cabeceras en páginas físicas. Sin verificación de "
                         "tramitación parlamentaria, cumplimiento ni responsabilidades.")
-    return reviewed.page(result, *reviewed.read(path, "ocex", VERSION, selected), args.get("offset", 0))
+    rows, status, missing = reviewed.read(path, "ocex", VERSION, selected,
+                                          cover_authority=authority if "title" in args else None)
+    if any(row.get("verification") == "cover_only" for row in rows):
+        result["scope"] += " cover_only acredita solo portada y ejercicio. Comprueba el parser de cada fila."
+        result["parser"] = rows[0]["parser"] if all("parser" in r for r in rows) else "mixed"
+    return reviewed.page(result, rows, status, missing, args.get("offset", 0))
