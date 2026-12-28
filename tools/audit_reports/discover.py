@@ -15,7 +15,7 @@ from . import cyl
 from .history import FILTERS, PAGED
 from .archives import ANNUAL, acquire
 from .listings import (CAPTURES, is_card, LISTINGS, MAX_LIST, SERIES, YEARS, admissible,
-                       attachment, card_url, document, listing, references)
+                       attachment, card_url, delivery, document, listing, references)
 from .reviewed import catalog
 from .source import check
 from .sync import cached, fetcher, preserve
@@ -34,7 +34,7 @@ def reviewed_urls(source):
             if k.startswith(source + ":") for link in (v.get("card"), v["url"]) if link}
 
 
-def discover(db, source, get, limit, snapshot=None, *, year=None, page=1):
+def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listing_root=None):
     url, _ = listing(source, year, page)
     if source in SERIES:
         year = year or 2026
@@ -68,6 +68,10 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1):
             body = acquire(get, source, url, year, MAX_LIST)
         sha = digest(body)
         links = references(source, body, year=year, page=page, view=result)
+        if listing_root is not None:
+            from procurement_appeals import opaque
+            check(not snapshot and source in opaque.SOURCES, "unsupported_listing")
+            opaque.preserve(listing_root, sha, body)
         if result.get("directory_reports") == 0:
             mode = "empty_directory_view"
         if snapshot:
@@ -134,7 +138,7 @@ def pending(db, source, limit, after=0, unstaged=False, year=None):
                 sample.append(dict(candidate=candidate, url=link, first_seen=seen, first_listing_sha=first_sha,
                                    origin="local_snapshot" if origin == "local_snapshot" else "portal",
                                    staged_sha256=staged, title_year_conflict=conflict,
-                                   manual=bool(conflict) or (is_card(source, link) and source not in {"oarc", "cyl"})))
+                                   manual=bool(conflict) or (is_card(source, link) and source not in {"oarc", "cyl", "asturias"})))
     return dict(pending=count, sample=sample)
 
 
@@ -173,7 +177,10 @@ def stage(db, source, candidate, root, get, year=None):
         if prior:
             check(cached(root, prior[0]), "Original ausente")
             return dict(status="review_required", sha256=prior[0], url=url, bytes=0, **extra)
-        body, _ = get(url, None)
+        target = delivery(source, url)
+        if target != url:
+            extra["download_url"] = target
+        body, _ = get(target, None)
         pdf = document(source, body)
         sha = preserve(root, pdf)
         if pdf is not body:
@@ -204,7 +211,10 @@ def main():
     action.add_argument("--stage-next", action="store_true", help="Preparar solo el siguiente original pendiente")
     action.add_argument("--stage", type=int, help="Identificador local de un candidato PDF")
     parser.add_argument("--root", type=Path)
+    parser.add_argument("--listing-root", type=Path, help="Conservar vista TACPA/TACGal en el archivo privado")
     args = parser.parse_args()
+    if args.listing_root and (args.source not in {"tacpa", "tacgal"} or args.root or args.pending or args.snapshot):
+        parser.error("--listing-root solo en descubrimiento remoto TACPA/TACGal")
     if args.snapshot and (args.source in SERIES or args.year):
         parser.error("Captura de HTML sin año y fuera de las series OARC y TARCCYL")
     if args.year and args.source not in SERIES | FILTERS.keys():
@@ -243,7 +253,8 @@ def main():
             except (ValueError, OSError, requests.RequestException) as exc:
                 result = dict(status="failed", candidate=args.stage, reason=type(exc).__name__)
         else:
-            result = discover(db, args.source, get, args.limit, args.snapshot, year=args.year, page=args.page)
+            result = discover(db, args.source, get, args.limit, args.snapshot, year=args.year, page=args.page,
+                              listing_root=args.listing_root)
         print(json.dumps(result, ensure_ascii=False))
         return int(result["status"] == "failed")
 

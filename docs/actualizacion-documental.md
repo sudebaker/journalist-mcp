@@ -56,8 +56,8 @@ python3 -m audit_reports.discover balears "$BASE/queue.db" --snapshot "$BASE/lis
 | Modo | Claves del operador |
 | --- | --- |
 | Listado con enlaces de descarga o identificadores oficiales | estado, navarra, madrid, galicia, euskadi, canarias, aragon, andalucia, valencia, tacpc, tacpa, tacgal, tacp_md, tarc_an, tccsp, tarccyl, tacpn |
-| Listado y ficha con adjunto único compatible | cyl, oarc |
-| Listado automático y selección documental manual | asturias, cataluna, clm |
+| Listado y ficha con adjunto único compatible | cyl, oarc, asturias (apartado Informe definitivo) |
+| Listado automático y selección documental manual | cataluna, clm (salvo PDF directo) |
 | HTML renderizado aportado por el operador | balears (ficha manual), cjex, tacrc |
 
 Las capturas deben ser de resultados públicos sin datos de sesión. Se registra su huella y origen local. Una captura no acredita qué filtros aplicó el portal. Para el TACRC se ha probado la forma de enlace de un documento revisado, queda pendiente comprobar el resultado renderizado de su buscador. En Andalucía y Comunitat Valenciana se consulta el directorio ASOCEX y se restringen los documentos a los respectivos editores oficiales. OARC y TARCCYL permiten seleccionar ejercicio y conservan la vista inicial de 2026 por defecto. El inventario del Tribunal de Cuentas se contrasta por separado con su índice de admisión por número. No interpretar su cola como informes inéditos.
@@ -185,7 +185,7 @@ python3 -m audit_reports.admission cataluna "$BASE/queue.db" "$BASE/pdf" --admit
 python3 -m audit_reports.admission tacpn "$BASE/queue.db" "$BASE/pdf" --admit "$BASE/appeals.db"
 ```
 
-En `OCEX_ARCHIVE`, consultar `audit_reports` por `authority` y `title`. Las fichas `cover_only` distinguen el ejercicio explícito de la referencia del informe. Se comprueba el emisor en las primeras seis páginas físicas o la sede de verificación en Madrid. Se guarda el localizador de portada y la página de comprobación del emisor. Sin conclusiones, fechas de aprobación, secciones ni comprobación de integridad del contenido de todas las páginas. El índice puede combinar estas fichas con ediciones revisadas. Consultar la marca de cada fila.
+En `OCEX_ARCHIVE`, consultar `audit_reports` por `authority` y `title`. Las fichas `cover_only` distinguen el ejercicio explícito de la referencia del informe. Se comprueba el emisor en las primeras ocho páginas físicas o la sede de verificación en Madrid. Se guarda el localizador de portada y la página de comprobación del emisor. Sin conclusiones, fechas de aprobación, secciones ni comprobación de integridad del contenido de todas las páginas. El índice puede combinar estas fichas con ediciones revisadas. Consultar la marca de cada fila.
 
 | Adaptador | Contraste mínimo con el localizador oficial | Ejemplo comprobado por MCP aislado |
 |---|---|---|
@@ -197,3 +197,31 @@ En `OCEX_ARCHIVE`, consultar `audit_reports` por `authority` y `title`. Las fich
 Para Madrid y Valencia la clave se deriva del título normalizado y ejercicio. Una reedición con igual clave o URL y distinta huella exige revisión. Una referencia bibliográfica no acredita la continuidad de la serie ni impide variantes editoriales de título.
 
 En recursos se verificaron Madrid 645/2026 y Andalucía 106/2026 con su recurso, Castilla y León 249/2025 con doble cabecera concordante y Navarra 134/2026 con expediente de revisión. La rectificación andaluza 6/2026 de la resolución 349/2026 queda en revisión. Los enlaces opacos sin referencia independiente, redirecciones rechazadas, portadas ambiguas y formatos distintos siguen fuera de la admisión automática. La ausencia de una ficha no acredita ausencia de un acto.
+
+### Contraste de identificadores opacos y parte dispositiva
+
+Para TACPA y TACGal guardar desde el primer descubrimiento la vista pública exacta en el directorio privado de originales. No montar ese directorio en el servidor de consulta. Aplicar las condiciones de reutilización y conservación del editor. El archivo de vista puede contener texto de terceros. En el índice solo se incorporan metadatos seleccionados.
+
+```sh
+umask 077
+python3 -m audit_reports.discover tacgal "$BASE/queue.db" --listing-root "$BASE/pdf"
+python3 -m audit_reports.discover tacgal "$BASE/queue.db" --stage-next --root "$BASE/pdf"
+python3 -m audit_reports.admission tacgal "$BASE/queue.db" "$BASE/pdf" --review-orders
+python3 -m audit_reports.admission tacgal "$BASE/queue.db" "$BASE/pdf" --review-orders --admit "$BASE/appeals.db"
+```
+
+La clave opaca se vincula a una única fila o bloque del listado original por su huella. Se comprueban número, recurso y fecha frente a la cabecera. Para el fallo también se comprueba la clasificación de la ficha. Si falta la vista de la primera observación, una posterior con otra huella no basta. Mantener la cola, iniciar otra por separado con la vista guardada y contrastar el nuevo candidato. No cambiar el hash antiguo.
+
+En las fuentes compatibles, añadir `--review-orders` al comando de admisión permite revisar también cabeceras ya admitidas. La cabecera y el primer punto se guardan en la misma transacción cuando son nuevos. La ausencia de una segunda sección reconocible, el desacuerdo con la ficha y los verbos incompatibles exigen revisión. Se puede admitir solo la cabecera sin ese parámetro. El registro editorial mantiene prioridad. Para TCCSP se emplea exclusivamente la ruta canónica del mismo dominio con prefijo /web/. Se conserva el enlace del listado y se sigue rechazando cualquier redirección.
+
+Consultar `procurement_appeals` con `tribunal` y `resolution` del original, sin lote, en la primera página. `document_reviews` contiene hasta diez contrastes independientes con huella, página física y cita. `reviews_truncated` marca el recorte. El verbo del primer punto no determina las demás pretensiones. Los campos `outcome` y `local_matches` originales conservan su semántica. En una corrección andaluza se comprueba la referencia a la resolución afectada y el recurso. `original_not_loaded` permite citar la decisión separada aunque falte el original. `reference_matched` exige además recurso coincidente y orden temporal compatible. Con `conflict`, revisar ambos documentos sin consolidarlos. No se aplica ningún cambio al texto de la resolución.
+
+### Portadas complementarias
+
+Usar el mismo procedimiento de admisión OCEX con `galicia`, `canarias`, `clm`, `navarra`, `asturias`, `euskadi` o `aragon`. Se admiten solo las plantillas contrastadas. En Aragón consultar `periods` por materia, pues una misma portada contiene dos intervalos y una cabecera residual. En Asturias solo se interpreta la configuración estática del visor de Informe definitivo. No se ejecutan scripts. En Baleares se puede comprobar sin red el enlace de una captura pública y la portada del PDF descargado por separado.
+
+```sh
+python3 -m audit_reports.rendered "$URL_FICHA" "$BASE/listado.html" "$BASE/informe.pdf"
+```
+
+Este último control no escribe en el índice. Un prefijo de título coincidente no prueba la descarga ni resuelve las fechas de aprobación. Ver [evaluación y pendientes](estado-admision-documental.md).

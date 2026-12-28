@@ -5,7 +5,7 @@ import re
 from audit_reports.cyl import spanish
 from audit_reports.source import check
 from official_sources.main import norm
-from .source import BODIES, NUMBER, PADDED_NUMBER
+from .source import BODIES, NUMBER, PADDED_NUMBER, MONTHS, CAT_NUMBER
 
 VERSION = "appeals-header-1"
 REGIONAL = {
@@ -16,6 +16,7 @@ REGIONAL = {
 }
 FILES = {
     **REGIONAL,
+    "tccsp": r"/(20[0-9]{2})/resolucio_num\._([1-9][0-9]*)_([0-9]{4})\.pdf$",
     "cjex": r"/R0*([1-9][0-9]*)-([0-9]{4})\.pdf/",
     "oarc": r"/([1-9][0-9]*)_([0-9]{4})/es_def/adjuntos/Resolucion([0-9]+)_([0-9]{4})\.pdf$",
     "tacpc": r"/TACP_([0-9]{4})/RES-0*([1-9][0-9]*)-([0-9]{4})-REMC-([0-9]+-[0-9]{4})\.pdf$",
@@ -51,9 +52,23 @@ def regional(source, url, front):
     return number, hit[1], spanish(hit[2]+" de "+file[2]), len(file.groups()) == 4
 
 
-def identify(source, url, page):
+def catalan(url, front, pages):
+    import datetime
+    loc = re.search(FILES["tccsp"], url)
+    header = re.match(rf".{{0,140}}?barcelona, (\d{{1,2}}) de ([a-z]+) de (20\d\d) resolucio num\.: "
+                      rf"({NUMBER}) \(recurs ({CAT_NUMBER.lower()})\)", front)
+    check(loc and header and loc[1] == loc[3] == header[3] and header[4] == loc[2]+"/"+loc[1],
+          "locator_mismatch")
+    check(any(norm(BODIES["tccsp"]) in norm(p) for p in pages), "issuer_mismatch")
+    month = norm(MONTHS["tccsp"]).split().index(header[2]) + 1
+    return header[4], header[5].upper(), datetime.date(int(header[3]), month, int(header[1])).isoformat(), True
+
+
+def identify(source, url, page, pages=()):
     front = norm(page)
-    if source in REGIONAL:
+    if source == "tccsp":
+        number, appeal, decided, explicit = catalan(url, front, pages)
+    elif source in REGIONAL:
         number, appeal, decided, explicit = regional(source, url, front)
     else:
         number, appeal, decided, explicit = standard(source, url, front)

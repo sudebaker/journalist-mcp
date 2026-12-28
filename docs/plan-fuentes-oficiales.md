@@ -83,3 +83,5 @@ Tras #72 (d95871e), [archivos de fiscalización y recursos](actualizacion-docume
 Tras #73 (a89b539), primera [admisión automática](actualizacion-documental.md#revisión-automática-y-admisión-al-índice) desde originales preparados. Tribunal de Cuentas mediante su ficha oficial y tres formatos de cabecera de resolución. Quedan los informes autonómicos, otros formatos y la revisión de fallos y excepciones.
 
 Tras #74 (5ba4236), [admisión de portadas y cabeceras regionales](actualizacion-documental.md#portadas-autonómicas-y-cabeceras-regionales) para cuatro formatos OCEX y cuatro de recursos adicionales. Pendientes las demás plantillas, la asociación verificable de fichas con identificadores opacos y el contraste de rectificaciones y fallos.
+
+28/12/2026 · #75 integrada (ddf8015). [Contraste de documentos y pendientes](estado-admision-documental.md) en rama separada. Siete portadas automáticas adicionales, control local balear, dos listados con identificadores opacos y primer punto dispositivo de diez órganos autonómicos. Tres aclaraciones denegadas, sin original en la muestra. Fase 3 abierta.

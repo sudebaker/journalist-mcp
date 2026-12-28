@@ -9,6 +9,8 @@ description: >-
   usa offset con next_offset. Cita URL y páginas de fallo y fundamentos. No infieras
   resultado judicial, pago, ejecución ni ausencia de recursos por falta de registros.
   Con resolution sin lote también aparecen registros header_only. Cita solo cabecera y página, sin atribuir fallo.
+  En document_reviews cita solo el punto y página comprobados. Busca rectificaciones por número
+  de la resolución original. Revisa target_check aunque falte el original. No sustituyas su fallo.
   Revisa source_status si consta. Un cambio o fallo conserva la edición previa, sin confirmar vigencia.
 command: python3
 args: [main.py]

@@ -12,9 +12,9 @@ from time import monotonic
 import requests
 
 from common.release_archive import digest, initialize
-from procurement_appeals import bibliography as bib
+from procurement_appeals import bibliography as bib, opaque, orders
 from . import covers, cyl, ingest, reviewed
-from .listings import LISTINGS, admissible, attachment
+from .listings import LISTINGS, admissible, attachment, delivery
 from .regional import log
 from .source import check, VERSION as TCU_VERSION
 from .sync import cached, fetcher
@@ -33,7 +33,7 @@ def original(source, row, root):
     _, link, listing_sha, origin, resolved, card_sha, sha = row
     check(origin == "partial" and listing_sha and re.fullmatch("[0-9a-f]{64}", listing_sha), "portal_required")
     check(admissible(source, link), "invalid_reference")
-    if source == "oarc":
+    if source in {"oarc", "asturias"}:
         check(resolved and re.fullmatch(attachment(source, link), resolved)
               and card_sha and re.fullmatch("[0-9a-f]{64}", card_sha), "invalid_attachment")
     else:
@@ -50,6 +50,8 @@ def original(source, row, root):
 
 def existing_header(db, key, version):
     kind = "cover_only" if version == covers.VERSION else "header_only"
+    if version == orders.VERSION:
+        kind = "operative_point"
     records = list(reviewed.verified_headers(db, version, key, kind))
     return records[0] if records else None
 
@@ -57,22 +59,24 @@ def existing_header(db, key, version):
 def admit_header(db, record):
     version = record["parser"]
     key, sha = record["key"], record["sha256"]
-    initialize(db)
-    with db:
-        db.execute("BEGIN IMMEDIATE")
-        prior = existing_header(db, key, version)
-        if prior:
-            check(prior["sha256"] == sha and prior["url"] == record["url"], "edition_conflict")
-            return "reused"
-        check(not db.execute("SELECT 1 FROM editions WHERE scope=? OR (sha=? AND parser=?)",
-                             (key, sha, version)).fetchone(), "edition_conflict")
-        check(not db.execute("SELECT 1 FROM editions WHERE parser=? AND json_extract(payload,'$.url')=?",
-                             (version, record["url"])).fetchone(), "edition_conflict")
-        payload = json.dumps(record, sort_keys=True, ensure_ascii=False)
-        db.execute("INSERT INTO editions VALUES(?,?,?,?,?)", (key, sha, version, payload,
-                                                            digest(payload.encode())))
-        log(db, key, sha, "accepted", version)
-        return "accepted"
+    if not db.in_transaction:
+        initialize(db)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            return admit_header(db, record)
+    prior = existing_header(db, key, version)
+    if prior:
+        check(prior["sha256"] == sha and prior["url"] == record["url"], "edition_conflict")
+        return "reused"
+    check(not db.execute("SELECT 1 FROM editions WHERE scope=? OR (sha=? AND parser=?)",
+                         (key, sha, version)).fetchone(), "edition_conflict")
+    check(not db.execute("SELECT 1 FROM editions WHERE parser=? AND json_extract(payload,'$.url')=?",
+                         (version, record["url"])).fetchone(), "edition_conflict")
+    payload = json.dumps(record, sort_keys=True, ensure_ascii=False)
+    db.execute("INSERT INTO editions VALUES(?,?,?,?,?)", (key, sha, version, payload,
+                                                        digest(payload.encode())))
+    log(db, key, sha, "accepted", version)
+    return "accepted"
 
 
 def tcu(db, path, url, sha, get):
@@ -98,10 +102,10 @@ def tcu(db, path, url, sha, get):
     return dict(status=ingest.admit(db, key, fetch, expected_report=(url, sha)), key=key, parser=TCU_VERSION)
 
 
-def process(source, row, root, db=None, get=None):
+def process(source, row, root, db=None, get=None, review_orders=False):
     report = source in covers.SOURCES
     version = covers.VERSION if report else bib.VERSION
-    if not report and source not in bib.FILES and source != "estado":
+    if not report and source not in opaque.SOURCES and source not in bib.FILES and source != "estado":
         return dict(status="review_required", reason="unsupported_layout")
     if db is not None:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -119,20 +123,56 @@ def process(source, row, root, db=None, get=None):
     manifest = reviewed.catalog("ocex" if report else "appeals")
     check(all(v.get("sha256") != sha and v.get("url") != url for v in manifest.values()),
           "reserved_for_reviewed_catalog")
+    record = None
     if db is not None:
         initialize(db)
         existing = db.execute("SELECT scope FROM editions WHERE sha=? AND parser=?", (sha, version)).fetchone()
         if existing:
-            prior = existing_header(db, existing[0], version)
-            check(prior and prior["url"] == url and existing[0] not in manifest, "edition_conflict")
-            return dict(status="reused", key=existing[0])
-    pages = cyl.pdf(path, sha, 6 if report else 81)
+            record = existing_header(db, existing[0], version)
+            check(record and record["url"] == url and existing[0] not in manifest, "edition_conflict")
+            if not review_orders or report:
+                return dict(status="reused", key=existing[0])
+        if review_orders and not report:
+            found = db.execute("SELECT scope FROM editions WHERE sha=? AND parser=?", (sha, orders.VERSION)).fetchone()
+            if found:
+                prior = existing_header(db, found[0], orders.VERSION)
+                check(prior and prior["url"] == url, "edition_conflict")
+                return dict(status="reused", key=found[0], finding=prior["finding"])
+    pages = cyl.pdf(path, sha, 8 if report else 81)
     check(1 <= len(pages) <= 80 and pages[0].strip(), "unreadable_pdf")
-    record = covers.identify(source, url, pages) if report else bib.identify(source, url, pages[0])
-    check(record["key"] not in manifest, "reserved_for_reviewed_catalog")
-    record.update(sha256=sha, listing_sha256=row[2], listing_reference=row[1], card_sha256=row[5])
-    status = admit_header(db, record) if db is not None else "eligible"
-    return dict(status=status, key=record["key"], verification=record["verification"])
+    if review_orders and source == "tarc_an" and "rectific" in url.lower():
+        data = orders.correction(url, pages)
+        note = orders.note(source, data, url, sha, row[2])
+        status = admit_header(db, note) if db is not None else "eligible"
+        return dict(status=status, key=note["key"], finding=data["finding"], page=data["page"])
+    if record is None:
+        if report:
+            record = covers.identify(source, url, pages)
+        elif source in opaque.SOURCES:
+            witness = opaque.witness(source, url, root, row[2])
+            record = opaque.identify(source, pages[0], witness)
+            record.update(verification="header_only", parser=version, page=1, url=url, citation=url+"#page=1",
+                          outcome=None, buyer=None, folder=None, lot=None,
+                          limits="Ficha y cabecera. El sentido del listado no sustituye al fallo.")
+        else:
+            record = bib.identify(source, url, pages[0], pages)
+            if source == "tccsp":
+                record["canonical_url"] = delivery(source, url)
+        check(record["key"] not in manifest, "reserved_for_reviewed_catalog")
+        record.update(sha256=sha, listing_sha256=row[2], listing_reference=row[1], card_sha256=row[5])
+    result = dict(status="eligible", key=record["key"], verification=record["verification"])
+    note = None
+    if review_orders and not report:
+        data = orders.review(source, record, pages)
+        note = orders.note(source, data, url, sha, row[2])
+        result.update(finding=data["finding"], page=data["page"])
+    if db is not None:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            result["status"] = admit_header(db, record)
+            if note:
+                result["order_status"] = admit_header(db, note)
+    return result
 
 
 def main():
@@ -144,7 +184,10 @@ def main():
     parser.add_argument("--after", type=int, default=0)
     parser.add_argument("--limit", type=int, choices=range(1, 11), default=1)
     parser.add_argument("--official-card", action="store_true", help="Permite consultar ficha TCu y XML BOE")
+    parser.add_argument("--review-orders", action="store_true", help="Contrastar también el primer punto dispositivo")
     args = parser.parse_args()
+    if args.review_orders and args.source not in orders.MARKERS:
+        parser.error("Órgano sin contraste de fallo")
     if args.after < 0 or (args.official_card and (args.source != "estado" or not args.admit)):
         parser.error("Revisa el cursor y el permiso de consulta")
     if not args.root.is_dir() or args.root.is_symlink() or args.root.stat().st_mode & 0o077:
@@ -169,7 +212,7 @@ def main():
             if monotonic() - start > 60:
                 break
             try:
-                result = process(args.source, row, args.root, db if args.admit else None, get)
+                result = process(args.source, row, args.root, db if args.admit else None, get, args.review_orders)
             except requests.RequestException:
                 result = dict(status="failed", reason="official_source_error")
             except ValueError as exc:
