@@ -51,6 +51,8 @@ def review(source, record, pages):
     outcomes = OUTCOMES
     if source == "tacrc":
         hit = re.match(r"(estimar parcialmente|desestimar|estimar|inadmitir) el recurso (?:especial|interpuesto)\b", first)
+    if source == "oarc" and not hit:
+        hit = re.match(r"(estimar parcialmente|desestimar|estimar|inadmitir) el recurso presentado por\b", first)
     if source == "oarc" and first.startswith("declarar concluso"):
         hit = re.match(r"(declarar concluso) el procedimiento del recurso especial\b", first)
         outcomes = {"declarar concluso": "procedure_closed"}
