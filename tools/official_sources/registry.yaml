@@ -270,7 +270,7 @@ entries:
   limitation: Solo Burgos y Valladolid. Informe empresarial superior al 50%. Sin vigencia histórica.
   dataset: hacienda.bdgel
   resource: GetInventario y GetEmpresas
-  related_tools: [local_accounts]
+  related_tools: [local_accounts, procurement_party]
 - id: hacienda.conprel.definitiva
   territory: Entidades locales
   publisher: Ministerio de Hacienda
@@ -285,7 +285,7 @@ entries:
   limitation: Solo gastos consolidados por capítulo. No acredita pagos a proveedores concretos.
   dataset: hacienda.conprel.definitiva
   resource: Liquidaciones2024.zip
-  related_tools: [local_accounts]
+  related_tools: [local_accounts, procurement_party]
 - id: hacienda.conprel.liquidacion
   territory: Entidades locales
   publisher: Ministerio de Hacienda

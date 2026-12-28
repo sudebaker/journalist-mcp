@@ -189,6 +189,8 @@ def shape(tool,a):
         q["role"]=a.get("role","both")
         if q["role"] not in ("buyer","winner","both"):
             raise RecoverableQueryError("invalid role")
+    from . import local_contrast
+    local_contrast.validate(tool, a, q)
     if "cursor" in a:
         if tool not in CURSOR_TOOLS or offset:
             raise RecoverableQueryError("cursor is supported for search/party only; omit offset")
@@ -382,6 +384,12 @@ def query(conn,tool,q):
             note="Solo versiones con ContractModification del paquete indicado. Puede incluir prórrogas. "
                  "No sumar nodos o versiones ni inferir sobrecostes. Para comprobar cada versión usar "
                  "procurement_contract con dataset, period, source_id e include_execution=true.")
+    if tool == "party" and "accounts_year" in q:
+        from .local_contrast import compare
+        try:
+            result["local_contrast"] = compare(q, bounded)
+        except (ValueError, KeyError, TypeError, OSError, ImportError):
+            result["local_contrast"] = dict(status="unavailable", coverage="unknown")
     if summary is not None:
         result["coverage_summary"]=summary
     return result

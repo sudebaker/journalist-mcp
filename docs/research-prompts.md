@@ -97,7 +97,7 @@ Por eso los límites operativos también se explican en texto.
 | Herramienta | Alcance y continuación |
 | --- | --- |
 | `procurement_coverage` | Un año expande meses y paquete anual. El resumen de procedencias incluye lotes locales y fallidos independientemente de la página. Usar `recommended_analysis_periods`. |
-| `procurement_search`, `procurement_party` | Paquetes exactos. Para más versiones copiar `next_arguments` con cursor, sin cambiar filtros. El offset clásico llega a 10000. |
+| `procurement_search`, `procurement_party` | Paquetes exactos. Para más versiones copiar `next_arguments` con cursor, sin cambiar filtros. El offset clásico llega a 10000. En party, [contraste local](contraste-local.md) opcional para compradores de tipo P. |
 | `procurement_contract`, `procurement_evidence` | PLACSP por ID Atom. Para evidencia añadir versión SHA-256 completa. Como en cobertura, páginas de 1–50 con `next_offset` hasta 10000. En contract, local_minor admite offset hasta 100 y devuelve hasta cinco fichas. PSCP se consulta por publicación sin paginar. |
 | `procurement_supplier_profile`, `procurement_concentration`, `procurement_split_detection`, `procurement_price_comparison`, `procurement_anomalies` | Paquetes publicados y ventana de adjudicación de hasta 367 días. `limit` 1–50 controla detalles, sin paginación. Conservar denominadores, exclusiones y referencia. Si falta cobertura, indicarlo incluso con ejemplos. |
 | `borme_search`, `bdns_search` | Muestras por `count`. Archivo BORME provincial por publicación, hasta cinco coincidencias nominales. BDNS local por NIF A/B y fechas de concesión, hasta 366 días. Indicar modo y cobertura. |

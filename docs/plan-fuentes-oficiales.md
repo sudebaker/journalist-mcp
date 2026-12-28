@@ -91,3 +91,5 @@ Tras #74 (5ba4236), [admisión de portadas y cabeceras regionales](actualizacion
 Véase la [validación histórica de los 25 organismos](validacion-historica.md) con los criterios de selección, resultados por fuente y límites.
 
 La [auditoría de continuidad 2023–2026](validacion-historica.md#auditoría-de-continuidad-20232026-tras-la-pr-79) deja las limitaciones de descarga registradas. El siguiente bloque es el contraste entre fuentes de la fase 4.
+
+Fase 4. [Contraste del comprador PLACSP con BDGEL y CONPREL](contraste-local.md). Identidad fiscal y contexto de la liquidación separados de la atribución de gasto.
