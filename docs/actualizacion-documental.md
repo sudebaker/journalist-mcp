@@ -36,8 +36,32 @@ python3 -m audit_reports.discover tacpc "$BASE/queue.db" --stage "$CANDIDATE" --
 
 El primer adaptador observa las fichas visibles de la portada de la Sindicatura de Asturias. El segundo observa los PDF enlazados en la vista inicial del tribunal de Canarias. Cada ejecución de descubrimiento lee una página. `links` son URL únicas de esa respuesta, `new` son URL antes no vistas y sin referencia revisada, `pending` cuenta candidatas acumuladas que siguen fuera del manifiesto. La tabla `sightings` permite consultar la cola completa. Guardar la huella del listado no demuestra que éste sea completo. Incluso con igual número de enlaces pueden cambiar los resultados. No se infieren bajas ni se mezclan páginas para declarar cobertura.
 
-Para un PDF de Canarias, tomar el número local `candidate` de la muestra. `--stage` recupera solo esa URL previamente observada, valida el formato básico y conserva la huella en la cola privada. No publica la descarga, no ejecuta el extractor ni confirma el sentido del fallo. Una segunda ejecución reutiliza el original. En Asturias revisar la ficha y distinguir informe, anexo y nota de prensa. Tras el contraste editorial añadir una referencia al manifiesto correspondiente con anclajes y pruebas. Solo entonces ejecutar `fill`. El resto de los portales requiere localizar novedades manualmente.
+Para un PDF de Canarias, tomar el número local `candidate` de la muestra. `--stage` recupera solo esa URL previamente observada, valida el formato básico y conserva la huella en la cola privada. No publica la descarga, no ejecuta el extractor ni confirma el sentido del fallo. Una segunda ejecución reutiliza el original. En Asturias revisar la ficha y distinguir informe, anexo y nota de prensa. Tras el contraste editorial añadir una referencia al manifiesto correspondiente con anclajes y pruebas. Solo entonces ejecutar `fill`.
 
 ## Comprobación aislada
 
 Se verificaron los originales del BOPV 3372/2022 y OARC 001/2025. En ambos la segunda carga reutilizó los originales con cero peticiones. No se observó un ETag fuerte. El 304 se comprobó con datos simulados. Las dos lecturas del visor canario ofrecieron 200 enlaces cada una, la segunda con dos URL adicionales respecto a la primera. No representan 400 resoluciones distintas. Una candidata contrastada, [381/2026](https://www.gobiernodecanarias.org/cmsgob1/export/sites/hacienda/contratacion/tacp/TACP_2026/RES-381-2026-REMC-289-2026.pdf#page=18), pasó al manifiesto tras la revisión de las páginas 3, 18 y 19. El recurso especial contra la prórroga extraordinaria del lote 1 fue inadmitido. Se indica la vía ordinaria de reposición y no consta aquí el resultado de esa vía.
+
+## Descubrimiento territorial
+
+Cada consulta observa una vista parcial. Para preparar una sola novedad por orden sin seleccionar identificadores a mano, primero descubrir y después ejecutar el segundo comando. El tercero permite revisar la cola sin red y continuar con `--after N` tras un identificador local.
+
+```sh
+python3 -m audit_reports.discover navarra "$BASE/queue.db"
+python3 -m audit_reports.discover navarra "$BASE/queue.db" --stage-next --root "$BASE/pdf"
+python3 -m audit_reports.discover navarra "$BASE/queue.db" --pending --limit 10
+python3 -m audit_reports.discover balears "$BASE/queue.db" --snapshot "$BASE/listado-publico.html"
+```
+
+| Modo | Claves del operador |
+| --- | --- |
+| Listado con enlaces de descarga o identificadores oficiales | estado, navarra, madrid, galicia, euskadi, canarias, aragon, andalucia, valencia, tacpc, tacpa, tacgal, tacp_md, tarc_an, tccsp, tarccyl, tacpn |
+| Listado y ficha con adjunto único compatible | cyl, oarc |
+| Listado automático y selección documental manual | asturias, cataluna, clm |
+| HTML renderizado aportado por el operador | balears (ficha manual), cjex, tacrc |
+
+Las capturas deben ser de resultados públicos sin datos de sesión. Se registra su huella y origen local. Una captura no acredita qué filtros aplicó el portal. Para el TACRC se ha probado la forma de enlace de un documento revisado, queda pendiente comprobar el resultado renderizado de su buscador. En Andalucía y Comunitat Valenciana se consulta el directorio ASOCEX y se restringen los documentos a los respectivos editores oficiales. OARC y TARCCYL apuntan a vistas de 2026. El inventario del Tribunal de Cuentas se contrasta por separado con su índice de admisión por número. No interpretar su cola como informes inéditos.
+
+Máximo 2 MiB por listado o ficha, 500 enlaces únicos (1.000 en la vista histórica de Euskadi) y un PDF de hasta 32 MiB por preparación, sin seguir redirecciones ni ejecutar JavaScript. La descarga de TACGal admite también un único PDF en un formulario multipart cerrado y conserva ambas huellas. Se mantiene la comprobación TLS del sistema. Si falta una cadena de confianza válida, resolverla en el entorno del operador antes de repetir.
+
+`pending` incluye originales preparados pendientes de revisión. `--stage-next` salta los preparados. Ante un fallo, revisar la ficha o continuar explícitamente con `--after N` sin borrar el candidato. `no_unstaged_candidate` solo se refiere a esa cola y posición. La segunda preparación del mismo identificador comprueba el PDF local y evita consultar el portal. No revalida la ficha ni la actualidad del documento. Los cambios bajo la misma URL requieren contraste independiente. Distintas URL pueden ser traducciones o ediciones de un mismo acto. Verificar identidad, correcciones, fechas y contenido antes de admitirlas.

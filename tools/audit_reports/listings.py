@@ -1,0 +1,244 @@
+"""Fixed public entry points and per-publisher candidate boundaries."""
+import json
+import re
+from html.parser import HTMLParser
+from urllib.parse import urljoin
+
+from .source import check
+
+NAME = r"(?:[a-zA-Z0-9._+(),-]|%(?!2[fFeE]|5[cC]|25|0[0-9A-Fa-f])[0-9a-fA-F]{2})+"
+UUID = r"[a-f0-9-]{36}"
+CARDS = {"asturias", "cyl", "cataluna", "clm", "balears", "oarc"}
+CAPTURES = {"cjex", "balears", "tacrc"}
+MAX_LIST = 2 * 1024**2
+
+# Each expression is matched against the entire URL. Directory and issuer may differ.
+LISTINGS = {
+    "asturias": (
+        "https://sindicastur.es/",
+        r"https://sindicastur\.es/informe/[0-9]{4}-[0-9]{1,6}/",
+        "ocex",
+    ),
+    "tacpc": (
+        "https://www.gobiernodecanarias.org/hacienda/contratacion/tacp/visor_resoluciones/index.jsp",
+        r"https://www\.gobiernodecanarias\.org/cmsgob1/export/sites/hacienda/contratacion/tacp/"
+        r"TACP_[0-9]{4}/[a-zA-Z0-9_.-]+\.pdf",
+        "appeals",
+    ),
+    "cyl": (
+        "https://www.consejodecuentas.es/es/informes/informes",
+        r"https://www\.consejodecuentas\.es/es/informes/informes/"
+        r"[a-z0-9-]+",
+        "ocex",
+    ),
+    "estado": (
+        "https://www.tcu.es/es/fiscalizacion/actividad-fiscalizadora/resultados-de-las-fiscalizaciones/",
+        r"https://www\.tcu\.es/export/sites/portal/repositorio2/INFORME/"
+        r"[0-9]{4}/I[0-9]+\.pdf",
+        "ocex",
+    ),
+    "navarra": (
+        "https://camaradecomptos.navarra.es/es/actividad/informes",
+        r"https://camaradecomptos\.navarra\.es/sites/default/files/assets/files/informes/"
+        r"Informe" + NAME + r"\.pdf",
+        "ocex",
+    ),
+    "madrid": (
+        "https://www.camaradecuentasmadrid.org/pag/informes/",
+        r"https://www\.camaradecuentasmadrid\.org/admin/uploads/"
+        r"(?i:if-|informe)" + NAME + r"\.pdf",
+        "ocex",
+    ),
+    "cataluna": (
+        "https://www.sindicatura.cat/es/darrers-informes",
+        r"https://www\.sindicatura\.cat/es/-/"
+        r"[0-9]+/[0-9]{4}-" + NAME,
+        "ocex",
+    ),
+    "galicia": (
+        "https://www.ccontasgalicia.es/gl/menus-consello/fiscalizacion/informes",
+        r"https://www\.ccontasgalicia\.es/sites/consello_de_contas/files/contents/documents/"
+        r"[0-9]{4}/(?!(?i:.*(?:resumo|resumen|executivo)))" + NAME + r"\.pdf",
+        "ocex",
+    ),
+    "clm": (
+        "https://camaradecuentasclm.es/",
+        r"https://camaradecuentasclm\.es/informe/"
+        r"[a-z0-9-]+/",
+        "ocex",
+    ),
+    "euskadi": (
+        "https://hkee-tvcp.eus/publicaciones/informes-y-notas-de-prensa/",
+        r"https://hkee-tvcp\.eus/wp-content/uploads/"
+        r"(?!(?i:.*(?:nota|certificado|ziurtagiria|prensa)))" + NAME + r"\.pdf",
+        "ocex",
+    ),
+    "canarias": (
+        "https://acuentascanarias.org/",
+        r"https://acuentascanarias\.org/informes/"
+        r"[0-9]{4}/" + NAME + r"\.pdf",
+        "ocex",
+    ),
+    "aragon": (
+        "https://www.camaracuentasaragon.es/informes-de-fiscalizacion/",
+        r"https://www\.camaracuentasaragon\.es/wp-content/uploads/"
+        r"[0-9]{4}/[0-9]{2}/PF(?!.*_RD)" + NAME + r"\.pdf",
+        "ocex",
+    ),
+    "andalucia": (
+        "https://asocex.es/informes/",
+        r"https://www\.ccuentas\.es/sites/default/files/"
+        r"[0-9]{4}-[0-9]{2}/" + NAME + r"-DEF\.pdf",
+        "ocex",
+    ),
+    "valencia": (
+        "https://asocex.es/informes/",
+        r"https://www\.sindicom\.es/public/Attachment/"
+        r"[0-9]{4}/[0-9]{2}/" + NAME + r"_(?:cas_firmado|val_signat)\.pdf",
+        "ocex",
+    ),
+    "balears": (
+        "https://www.sindicaturaib.org/transparencia/informes",
+        r"https://www\.sindicaturaib\.org/transparencia/informes"
+        r"\?search=[0-9]+",
+        "ocex",
+    ),
+    "tacpa": (
+        "https://gd.aragon.es/cgi-bin/ACTA/BRSCGI?CMD=VERLST&BASE=ACTA&docs=1-100&SEC=ACTA_PUBL&SORT=-FEPU,-FERE,-NUME&SEPARADOR=&TEMA-C=&NUME-C=&OP1=Y&TIPO-C=&SENA-C=&@FEPU-GE=20180101&@FERE-LE=lafechaxx",
+        r"https://gd\.aragon\.es/cgi-bin/ACTA/BRSCGI\?CMD=VEROBJ\&MLKOB="
+        r"[0-9]{1,20}",
+        "appeals",
+    ),
+    "tacgal": (
+        "https://tacgal.xunta.gal/sixtacweb/resolucions/?locale=gl",
+        r"https://tacgal\.xunta\.gal/sixtacweb/resolucions/download/"
+        r"[0-9]{1,12}/",
+        "appeals",
+    ),
+    "tacp_md": (
+        "https://www.comunidad.madrid/info/tacp/resoluciones",
+        r"https://www\.comunidad\.madrid/info/docs/"
+        r"[0-9]{4}/Resoluci" + NAME + r"\.pdf(?:\?VersionId=[\w.-]+)?",
+        "appeals",
+    ),
+    "tarc_an": (
+        "https://www.juntadeandalucia.es/organismos/tarc/servicios/resoluciones.html",
+        r"https://www\.juntadeandalucia\.es/sites/default/files/"
+        r"[0-9]{4}-[0-9]{2}/(?i:resoluci)" + NAME + r"\.pdf",
+        "appeals",
+    ),
+    "tccsp": (
+        "https://contractacio.gencat.cat/ca/contacte/tccsp/cercador-resolucions/",
+        r"https://contractacio\.gencat\.cat/\.content/contacte/tccsp/resolucions/"
+        r"[0-9]{4}/resolucio" + NAME + r"\.pdf",
+        "appeals",
+    ),
+    "tarccyl": (
+        "https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026",
+        r"https://www\.cccyl\.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026/"
+        r"resolucion-[0-9-]+\.ficheros/[0-9]+-Resoluci" + NAME + r"\.pdf",
+        "appeals",
+    ),
+    "tacpn": (
+        "https://portalcontratacion.navarra.es/es/todos-acuerdos",
+        r"https://portalcontratacion\.navarra\.es/documents/880958/0/"
+        r"Acuerdo" + NAME + r"\.pdf/" + UUID + r"(?:\?t=[0-9]+)?",
+        "appeals",
+    ),
+    "oarc": (
+        "https://www.contratacion.euskadi.eus/y96aResolucionesWar/busqueda/buscarListado?anio=2026&idSubcriterio=",
+        r"https://www\.contratacion\.euskadi\.eus/w32-kpeoarc/es/contenidos/resolucion_oarc/"
+        r"[0-9]+_2026/es_def/index\.shtml",
+        "appeals",
+    ),
+    "tacrc": (
+        "https://www.hacienda.gob.es/es-ES/Areas%20Tematicas/Contratacion/TACRC/Paginas/BuscadordeResoluciones.aspx",
+        r"https://www\.hacienda\.gob\.es/TACRC/Resoluciones/A%C3%B1o%20[0-9]{4}/Recurso%20" + NAME + r"\.pdf",
+        "appeals",
+    ),
+    "cjex": (
+        "https://www.juntaex.es/cjex/resoluciones-de-recursos",
+        r"https://www\.juntaex\.es/documents/77055/33562668/"
+        r"R[0-9]+-[0-9]{4}\.pdf/" + UUID + r"\?version=[0-9.]+&t=[0-9]+&download=true",
+        "appeals",
+    ),
+}
+
+
+class Links(HTMLParser):
+    def __init__(self, source, card=None):
+        super().__init__()
+        self.source = source
+        self.base, self.pattern, _ = LISTINGS[source]
+        self.urls = {}
+        if card:
+            self.base = card
+            self.pattern = attachment(source, card)
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        fields = dict(attrs)
+        href = (fields.get("href") or "").strip()
+        if self.source == "tacgal" and "descargaDocumento" in (fields.get("class") or "").split():
+            key = fields.get("id") or ""
+            if re.fullmatch("[0-9]{1,12}", key):
+                href = f"/sixtacweb/resolucions/download/{key}/"
+        if self.source == "tacpa" and fields.get("title") == "Acuerdo completo":
+            match = re.fullmatch(r"javascript:Abrirobjeto\('MLKOB=([0-9]{1,20})'\)", href)
+            if match:
+                href = "?CMD=VEROBJ&MLKOB=" + match[1]
+        if self.source == "cataluna":
+            href = href.partition("?redirect=")[0]
+        if href and len(href) <= 1024:
+            dest = urljoin(self.base, href)
+            if re.fullmatch(self.pattern, dest):
+                self.urls[dest] = None
+                check(len(self.urls) <= (1000 if self.source == "euskadi" else 500), "Listado excesivo")
+
+
+def attachment(source, card):
+    check(re.fullmatch(LISTINGS[source][1], card), "Ficha incompatible")
+    if source == "oarc":
+        key = card.split("/")[-3]
+        return (r"https://www\.contratacion\.euskadi\.eus/webkpe00-kpeoarc/es/contenidos/"
+                + "resolucion_oarc/" + key + "/es_def/adjuntos/" + NAME + r"\.pdf")
+    if source == "cyl":
+        return re.escape(card) + r"\.ficheros/[0-9]+-" + NAME + r"\.pdf"
+    raise ValueError("Ficha de revisión manual")
+
+
+def references(source, body, card=None):
+    check(0 < len(body) <= MAX_LIST, "Listado incompatible")
+    if source == "oarc" and not card:
+        records = json.loads(body)
+        check(isinstance(records, list) and 0 < len(records) <= 500, "Listado incompatible")
+        urls = {}
+        for record in records:
+            url = record.get("urlFichaResolucion") if isinstance(record, dict) else None
+            check(isinstance(url, str) and url.lower().startswith("https://"), "Ficha inválida")
+            url = "https://" + url[8:]
+            check(re.fullmatch(LISTINGS[source][1], url), "Ficha incompatible")
+            urls[url] = None
+        return urls
+    check(b"</html>" in body.lower(), "Página incompleta")
+    links = Links(source, card)
+    links.feed(body.decode("utf-8", errors="replace"))
+    links.close()
+    check(links.urls, "Sin referencias reconocibles")
+    return links.urls
+
+
+def document(source, body):
+    """TACGal sometimes serves the original upload envelope as application/pdf."""
+    if source != "tacgal" or body.startswith(b"%PDF-"):
+        return body
+    boundary, _, rest = body.partition(b"\r\n")
+    check(re.fullmatch(rb"--[a-zA-Z0-9_-]{10,70}", boundary), "Separador incompatible")
+    headers, sep, payload = rest.partition(b"\r\n\r\n")
+    end = b"\r\n" + boundary + b"--\r\n"
+    check(sep and re.fullmatch(
+        rb'Content-Disposition: form-data; name="file"; filename="[^"\r\n]{1,512}\.pdf"\r\n'
+        rb'Content-Type: application/pdf', headers, re.I)
+        and payload.endswith(end) and payload.count(boundary) == 1, "Adjunto ambiguo o incompleto")
+    return payload[:-len(end)]

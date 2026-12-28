@@ -132,3 +132,96 @@ def test_stage_one_unreviewed_candidate_is_private(archive, tmp_path):
     assert not archive.execute("SELECT 1 FROM editions").fetchone()
     with pytest.raises(ValueError):
         discover.stage(archive, "tacpc", candidate + 1, tmp_path, never)
+
+
+def test_public_ids_and_snapshot(archive, tmp_path):
+    html = b"""<html><a href="javascript:Abrirobjeto('MLKOB=77')" title="Acuerdo completo"></a>
+        <a href="javascript:Abrirobjeto('MLKOB=99&extra')" title="Acuerdo completo"></a></html>"""
+    result = discover.discover(archive, "tacpa", lambda *_: (html, None), 2)
+    assert result["links"] == 1 and result["sample"][0]["url"].endswith("&MLKOB=77")
+    page = tmp_path / "snapshot"
+    page.write_text('<html><a href="?search=900001"></a><a href="?search=900002"></a></html>')
+    result = discover.discover(archive, "balears", never, 1, page)
+    assert result["status"] == result["sample"][0]["origin"] == "local_snapshot"
+    after = result["sample"][0]["candidate"]
+    assert discover.pending(archive, "balears", 1, after)["sample"][0]["url"].endswith("900002")
+    with pytest.raises(ValueError):
+        discover.stage(archive, "balears", after, tmp_path, never)
+
+
+def test_oarc_single_attachment_and_no_mixed_listing(archive, tmp_path):
+    import json
+    host = "https://www.contratacion.euskadi.eus"
+    path = "/es/contenidos/resolucion_oarc/999_2026/es_def/"
+    card = host + "/w32-kpeoarc" + path + "index.shtml"
+    pdf = host + "/webkpe00-kpeoarc" + path + "adjuntos/test.pdf"
+
+    def scan(*urls):
+        data = json.dumps([dict(urlFichaResolucion=u) for u in urls]).encode()
+        return discover.discover(archive, "oarc", lambda *_: (data, None), 1)
+
+    assert scan(card, "https://other.invalid/")["pending"] == 0
+    result = scan(card, card)
+    assert result["new"] == result["links"] == 1
+    key = result["sample"][0]["candidate"]
+    calls = []
+
+    def fetch(url, *_):
+        calls.append(url)
+        if url == card:
+            return ("".join(f'<a href="{u}">link</a>' for u in urls) + "</html>").encode(), None
+        assert url == pdf
+        return PDF, None
+
+    urls = [pdf, pdf.replace("test", "another")]
+    with pytest.raises(ValueError):
+        discover.stage(archive, "oarc", key, tmp_path, fetch)
+    assert calls == [card]
+    urls = [pdf, pdf.replace("999_", "888_"), pdf.replace("test", "%2e%2e%2fother")]
+    assert discover.stage(archive, "oarc", key, tmp_path, fetch)["url"] == pdf
+    assert discover.stage(archive, "oarc", key, tmp_path, never)["bytes"] == 0
+    assert discover.pending(archive, "oarc", 1)["sample"][0]["staged_sha256"] == digest(PDF)
+
+
+def test_tacgal_only_single_complete_pdf(archive, tmp_path):
+    html = b'<a id="999111" class="descargaDocumento" href="#"></a></html>'
+    key = discover.discover(archive, "tacgal", lambda *_: (html, None), 1)["sample"][0]["candidate"]
+    boundary = b"--synthetic-test"
+    body = (boundary + b'\r\nContent-Disposition: form-data; name="file"; filename="test.pdf"\r\n'
+            b'Content-Type: application/pdf\r\n\r\n' + PDF + b'\r\n' + boundary + b'--\r\n')
+    for bad in (body[:-4], body + body):
+        with pytest.raises(ValueError):
+            discover.stage(archive, "tacgal", key, tmp_path, lambda *_: (bad, None))
+    result = discover.stage(archive, "tacgal", key, tmp_path, lambda *_: (body, None))
+    assert result["wire_sha256"] == digest(body) and result["sha256"] == digest(PDF)
+    assert (tmp_path / (digest(body) + ".multipart")).read_bytes() == body
+
+
+def test_stage_next_one_per_run(archive, tmp_path, monkeypatch, capsys):
+    import json
+    html = b'<a href="/informe/demo/"></a></html>'
+    assert discover.discover(archive, "clm", lambda *_: (html, None), 1)["sample"][0]["manual"]
+    prefix = "/sites/default/files/assets/files/informes/Informe"
+    page = ("".join(f'<a href="{prefix}{n}.pdf"></a>' for n in (701, 702)) + "</html>").encode()
+    discover.discover(archive, "navarra", lambda *_: (page, None), 1)
+    monkeypatch.setattr(sys, "argv", ["discover", "navarra", str(tmp_path / "index.db"),
+                                     "--stage-next", "--root", str(tmp_path)])
+    calls = []
+
+    def fetch(url, *_):
+        calls.append(url)
+        return PDF, None
+
+    monkeypatch.setattr(discover, "fetcher", lambda _: fetch)
+    for expected in ("review_required", "review_required", "no_unstaged_candidate"):
+        assert discover.main() == 0
+        assert json.loads(capsys.readouterr().out)["status"] == expected
+    assert len(calls) == 2 and calls[0] != calls[1]
+
+
+def test_tacrc_snapshot_accepts_reviewed_url_but_not_external_links(archive, tmp_path):
+    reviewed_url = next(v["url"] for k, v in discover.catalog("appeals").items() if k.startswith("tacrc:"))
+    page = tmp_path / "public.html"
+    page.write_text(f'<a href="{reviewed_url}"></a><a href="https://other.invalid/file.pdf"></a></html>')
+    result = discover.discover(archive, "tacrc", never, 1, page)
+    assert result["links"] == 1 and result["new"] == result["pending"] == 0
