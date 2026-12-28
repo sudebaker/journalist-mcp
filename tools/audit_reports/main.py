@@ -27,7 +27,8 @@ def excerpts(record, term, offset):
 
 
 def query(path, args):
-    if isinstance(args, dict) and args.get("authority") in ("madrid", "navarra"):
+    from audit_reports.ocex import BODIES
+    if isinstance(args, dict) and isinstance(args.get("authority"), str) and args["authority"] in BODIES:
         from audit_reports.ocex import query as ocex_query
         return ocex_query(os.environ.get("OCEX_ARCHIVE"), args)
     if isinstance(args, dict) and args.get("authority") == "cyl":

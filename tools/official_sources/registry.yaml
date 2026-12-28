@@ -1,5 +1,5 @@
-version: '1.9'
-checked: '2026-12-27'
+version: '2.0'
+checked: '2026-12-28'
 entries:
 - id: navarra.gastos.2026
   territory: Navarra
@@ -682,6 +682,314 @@ entries:
   resource: tarc_an.recursos
   related_tools:
   - procurement_appeals
+- id: cataluna.fiscalizacion
+  territory: Cataluña
+  publisher: Sindicatura de Comptes de Catalunya
+  topic: fiscalización
+  period: null
+  dataset: cataluna.fiscalizacion
+  resource: cataluna.fiscalizacion
+  url: https://www.sindicatura.cat/es/inicio
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: galicia.fiscalizacion
+  territory: Galicia
+  publisher: Consello de Contas de Galicia
+  topic: fiscalización
+  period: null
+  dataset: galicia.fiscalizacion
+  resource: galicia.fiscalizacion
+  url: https://www.ccontasgalicia.es/gl
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada. Certificado TLS sin validar desde el entorno de revisión.
+- id: euskadi.fiscalizacion
+  territory: Euskadi
+  publisher: Tribunal Vasco de Cuentas Públicas
+  topic: fiscalización
+  period: null
+  dataset: euskadi.fiscalizacion
+  resource: euskadi.fiscalizacion
+  url: https://hkee-tvcp.eus/
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: balears.fiscalizacion
+  territory: Illes Balears
+  publisher: Sindicatura de Comptes de les Illes Balears
+  topic: fiscalización
+  period: null
+  dataset: balears.fiscalizacion
+  resource: balears.fiscalizacion
+  url: https://www.sindicaturaib.org/
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: asturias.fiscalizacion
+  territory: Asturias
+  publisher: Sindicatura de Cuentas del Principado de Asturias
+  topic: fiscalización
+  period: null
+  dataset: asturias.fiscalizacion
+  resource: asturias.fiscalizacion
+  url: https://sindicastur.es/
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: clm.fiscalizacion
+  territory: Castilla-La Mancha
+  publisher: Cámara de Cuentas de Castilla-La Mancha
+  topic: fiscalización
+  period: null
+  dataset: clm.fiscalizacion
+  resource: clm.fiscalizacion
+  url: https://camaradecuentasclm.es/
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada. Certificado TLS sin validar desde el entorno de revisión.
+- id: andalucia.fiscalizacion
+  territory: Andalucía
+  publisher: Cámara de Cuentas de Andalucía
+  topic: fiscalización
+  period: null
+  dataset: andalucia.fiscalizacion
+  resource: andalucia.fiscalizacion
+  url: https://www.ccuentas.es/sites/default/files/2026-12/OE-07-2025-DEF.pdf
+  format: PDF
+  status: muestra
+  unit: informe
+  measures:
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: andalucia
+    title: Contratación pública de patrocinio de la Empresa Pública par
+- id: aragon.fiscalizacion
+  territory: Aragón
+  publisher: Cámara de Cuentas de Aragón
+  topic: fiscalización
+  period: null
+  dataset: aragon.fiscalizacion
+  resource: aragon.fiscalizacion
+  url: https://www.camaracuentasaragon.es/wp-content/uploads/2026/12/PF2025_07_IFiscalizacion-Subvenciones-nominativas-de-la-CAA_2023-y-2024.pdf
+  format: PDF
+  status: muestra
+  unit: informe
+  measures:
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: aragon
+    title: Procedimientos de adjudicación de las subvenciones nominativ
+- id: canarias.fiscalizacion
+  territory: Canarias
+  publisher: Audiencia de Cuentas de Canarias
+  topic: fiscalización
+  period: null
+  dataset: canarias.fiscalizacion
+  resource: canarias.fiscalizacion
+  url: https://acuentascanarias.org/descargar/4293/informe/
+  format: PDF
+  status: muestra
+  unit: informe
+  measures:
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: canarias
+    title: Cuenta general, contratación, control interno y convenios de
+- id: valencia.fiscalizacion
+  territory: Comunitat Valenciana
+  publisher: Sindicatura de Comptes de la Comunitat Valenciana
+  topic: fiscalización
+  period: null
+  dataset: valencia.fiscalizacion
+  resource: valencia.fiscalizacion
+  url: https://www.sindicom.es/public/Attachment/2026/12/informes_fiscalizacion_consorcios_adscritos_generalitat_valenciana_ejercicio_2025_cas_firmado.pdf
+  format: PDF
+  status: muestra
+  unit: informe
+  measures:
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: valencia
+    title: Cuenta General de la Generalitat, volumen V, consorcios adsc
+- id: tacpa.recursos
+  territory: Aragón
+  publisher: Tribunal Administrativo de Contratos Públicos de Aragón
+  topic: recursos contractuales
+  period: null
+  dataset: tacpa.recursos
+  resource: tacpa.recursos
+  url: https://www.aragon.es/tacpa/acuerdos
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: oarc.recursos
+  territory: Euskadi
+  publisher: Órgano Administrativo de Recursos Contractuales de la Comunidad Autónoma de Euskadi
+  topic: recursos contractuales
+  period: null
+  dataset: oarc.recursos
+  resource: oarc.recursos
+  url: https://www.contratacion.euskadi.eus/informacion-general-oarc/webkpe00-kpeoarc/es/
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: tarccyl.recursos
+  territory: Castilla y León
+  publisher: Tribunal Administrativo de Recursos Contractuales de Castilla y León
+  topic: recursos contractuales
+  period: null
+  dataset: tarccyl.recursos
+  resource: tarccyl.recursos
+  url: https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada. Certificado TLS sin validar desde el entorno de revisión.
+- id: tacpc.recursos
+  territory: Canarias
+  publisher: Tribunal Administrativo de Contratos Públicos de la Comunidad Autónoma de Canarias
+  topic: recursos contractuales
+  period: null
+  dataset: tacpc.recursos
+  resource: tacpc.recursos
+  url: https://www.gobiernodecanarias.org/hacienda/contratacion/tacp/
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: cjex.recursos
+  territory: Extremadura
+  publisher: Comisión Jurídica de Extremadura
+  topic: recursos contractuales
+  period: null
+  dataset: cjex.recursos
+  resource: cjex.recursos
+  url: https://www.juntaex.es/cjex
+  format: HTML
+  status: selector
+  unit: directorio
+  measures:
+  - directorio
+  date_basis: sin periodo documental
+  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+- id: tacgal.recursos
+  territory: Galicia
+  publisher: Tribunal Administrativo de Contratación Pública da Comunidade Autónoma de Galicia
+  topic: recursos contractuales
+  period: null
+  dataset: tacgal.recursos
+  resource: tacgal.recursos
+  url: https://tacgal.xunta.gal/sixtacweb/resolucions/download/8963/
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
+  measures:
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: tacgal
+    resolution: 33/2025
+- id: tccsp.recursos
+  territory: Cataluña
+  publisher: Tribunal Català de Contractes del Sector Públic
+  topic: recursos contractuales
+  period: null
+  dataset: tccsp.recursos
+  resource: tccsp.recursos
+  url: https://contractacio.gencat.cat/.content/contacte/tccsp/resolucions/2025/resolucio_num._338_2025.pdf
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
+  measures:
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: tccsp
+    resolution: 338/2025
+- id: tacpn.recursos
+  territory: Navarra
+  publisher: Tribunal Administrativo de Contratos Públicos de Navarra
+  topic: recursos contractuales
+  period: null
+  dataset: tacpn.recursos
+  resource: tacpn.recursos
+  url: https://portalcontratacion.navarra.es/documents/880958/0/Acuerdo+135-2026.pdf/6a4a8ac0-eca9-dc1f-28a6-c4a457dc108a?t=1798040908286
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
+  measures:
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: tacpn
+    resolution: 135/2026
 defaults:
   currency: null
   tax: null

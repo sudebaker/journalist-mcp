@@ -11,8 +11,44 @@ VERSION = "ocex-1"
 BODIES = {"navarra": "Cámara de Comptos de Navarra", "madrid": "Cámara de Cuentas de Madrid"}
 
 
+TOPICAL = {
+    "andalucia": "Cámara de Cuentas de Andalucía",
+    "aragon": "Cámara de Cuentas de Aragón",
+    "canarias": "Audiencia de Cuentas de Canarias",
+    "valencia": "Sindicatura de Comptes de la Comunitat Valenciana",
+}
+BODIES.update(TOPICAL)
+
+
+def scoped_report(key, meta, pages):
+    """Reviewed, hash-bound locators, including reports covering multiple years."""
+    def verify(i, anchor):
+        check(1 <= i <= len(pages) and norm(anchor) and norm(anchor) in norm(pages[i-1]),
+              "Revisar página y referencia")
+        return dict(page=i, url=meta["url"] + f"#page={i}")
+
+    scope = verify(meta["scope_page"], meta["scope_anchor"])
+    years = meta["years"]
+    check(years and sorted(set(years)) == years and
+          all(str(y) in meta["scope_anchor"] for y in years), "Ejercicios incompatibles")
+    when, i, anchor = meta["approval"]
+    approval = verify(i, anchor)
+    date = re.search(DATE, anchor)
+    check(date and spanish(date[1]) == when, "Aprobación incompatible")
+    navigation = [dict(heading=h, **verify(j, h)) for j, h in meta["sections"].items()]
+    check(0 < len(navigation) <= 10, "Revisar secciones")
+    return dict(key=key, authority=key.split(":")[0], subject=meta["subject"], years=years,
+                year=years[0] if len(years) == 1 else None, sha256=meta["sha256"], url=meta["url"],
+                dates=dict(approved=when, signed=None, published=None), approval_reference=approval,
+                period_reference=scope, navigation=navigation, resolution_status="not_verified")
+
+
 def extract(key, meta, path, reader=pdf):
     authority, number = key.split(":")
+    if authority in TOPICAL:
+        pages = reader(path, meta["sha256"], 321)
+        check(2 <= len(pages) <= 320, "Documento incompleto o excesivo")
+        return scoped_report(key, meta, pages)
     pages = reader(path, meta["sha256"], 161)
     check(2 <= len(pages) <= 160, "Documento incompleto o excesivo")
     cover = norm(pages[0])
@@ -48,6 +84,8 @@ def query(path, args):
     authority = args["authority"]
     check(not set(args) - {"authority", "title", "number", "offset"}
           and ("title" in args) != ("number" in args), "Indica solo title o number")
+    check(authority in BODIES and (authority not in TOPICAL or "title" in args),
+          "Consulta este órgano por title")
     if "title" in args:
         t = args["title"]
         check(isinstance(t, str) and len(t) <= 120 and len(norm(t)) >= 3, "Tema inválido")
@@ -61,7 +99,7 @@ def query(path, args):
                 and norm(args.get("title", "")) in norm(meta["subject"]))
 
     result = dict(source=authority + ".fiscalizacion", publisher=BODIES[authority], filters=args, parser=VERSION,
-                  scope="Muestra parcial. year es ejercicio fiscalizado. Firma, aprobación y publicación son "
+                  scope="Muestra parcial. year o years indican ejercicios fiscalizados. Firma, aprobación y publicación son "
                         "fechas distintas. Localizadores de cabeceras en páginas físicas. Sin verificación de "
                         "tramitación parlamentaria, cumplimiento ni responsabilidades.")
     return reviewed.page(result, *reviewed.read(path, "ocex", VERSION, selected), args.get("offset", 0))

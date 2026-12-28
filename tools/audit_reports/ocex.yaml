@@ -11,3 +11,65 @@ madrid:4676:
   year: 2023
   subject: Contratación del sector público madrileño
   card: https://www.camaradecuentasmadrid.org/pag/noticias/?id=4676
+andalucia:OE 07/2025:
+  url: https://www.ccuentas.es/sites/default/files/2026-12/OE-07-2025-DEF.pdf
+  sha256: 4609c07341096acf154cffddd6609fb965e2eabd75013b7896b7772e743e7189
+  subject: Contratación pública de patrocinio de la Empresa Pública para la Gestión del Turismo y el Deporte de Andalucía
+  years:
+  - 2022
+  - 2023
+  - 2024
+  scope_page: 8
+  scope_anchor: El alcance temporal del trabajo se refiere a los ejercicios 2022, 2023 y 2024
+  approval:
+  - '2026-11-18'
+  - 3
+  - El Pleno de la Cámara de Cuentas de Andalucía en su sesión celebrada el día 18 de noviembre de 2026, con la asistencia de todos sus miembros, ha acordado aprobar el informe
+  sections:
+    10: 5. OPINIÓN CON SALVEDADES SOBRE EL CUMPLIMIENTO DE LEGALIDAD
+    18: 8. RECOMENDACIONES
+aragon:subvenciones-2023-2024:
+  url: https://www.camaracuentasaragon.es/wp-content/uploads/2026/12/PF2025_07_IFiscalizacion-Subvenciones-nominativas-de-la-CAA_2023-y-2024.pdf
+  sha256: 30cbae408af09b4b68b0a22977c6ae44c2ce4dda9374ab7e62052e79064a7910
+  subject: Procedimientos de adjudicación de las subvenciones nominativas de Aragón
+  years:
+  - 2023
+  - 2024
+  scope_page: 1
+  scope_anchor: subvenciones nominativas de la Comunidad Autónoma de Aragón, ejercicios 2023 y 2024
+  approval:
+  - '2026-11-12'
+  - 2
+  - en sesión celebrada el día 12 de noviembre de 2026, ha aprobado el informe
+  sections:
+    20: 4. CONCLUSIONES DEL INFORME
+    68: 5. RECOMENDACIONES
+canarias:18/2025:
+  url: https://acuentascanarias.org/descargar/4293/informe/
+  sha256: 201cdf592d1bb7721551d04205432bfeba40312daf063c022fb3264de00fbbfe
+  subject: Cuenta general, contratación, control interno y convenios del Cabildo Insular de La Palma
+  years:
+  - 2024
+  scope_page: 1
+  scope_anchor: Cabildo Insular de La Palma, ejercicio 2024
+  approval:
+  - '2026-09-24'
+  - 2
+  - ha aprobado, en su sesión de 24 de septiembre de 2026, el informe
+  sections:
+    52: 6. CONCLUSIONES Y RECOMENDACIONES
+valencia:consorcios-2025-V:
+  url: https://www.sindicom.es/public/Attachment/2026/12/informes_fiscalizacion_consorcios_adscritos_generalitat_valenciana_ejercicio_2025_cas_firmado.pdf
+  sha256: 90b01dfc4a2f90db8f619efcf796116ac88765f8458decaa948199e9f4bdb2bf
+  subject: Cuenta General de la Generalitat, volumen V, consorcios adscritos a la Generalitat
+  years:
+  - 2025
+  scope_page: 1
+  scope_anchor: Ejercicio 2025 VOLUMEN V. Informes de fiscalización de los consorcios
+  approval:
+  - '2026-11-12'
+  - 38
+  - en reunión del día 12 de noviembre de 2026 aprobó este volumen
+  sections:
+    21: 4.3. CONCLUSIONES GENERALES
+    31: 6.3. CONCLUSIONES GENERALES

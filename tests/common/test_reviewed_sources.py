@@ -87,3 +87,66 @@ def test_report_year_is_not_approval():
     assert r["number_type"] == "news_card" and r["navigation"][0]["page"] == 3
     with pytest.raises(ValueError):
         ocex.extract("madrid:12", dict(meta, year=2025), None, reader=lambda *_: pages)
+
+
+def test_multi_year_scope_and_page():
+    meta = dict(years=[2022, 2023], scope_page=1, scope_anchor="Ejercicios 2022 y 2023",
+                approval=["2025-03-01", 2, "Aprobado el 1 de marzo de 2025"],
+                sections={3: "4. Conclusiones"}, subject="Tema", sha256="d"*64,
+                url="https://example.org/report.pdf")
+    pages = [meta["scope_anchor"], meta["approval"][2], "4. Conclusiones"]
+
+    def extract(**changes):
+        return ocex.extract("aragon:test", dict(meta, **changes), None, lambda *_: pages)
+
+    result = extract()
+    assert result["year"] is None and result["years"] == [2022, 2023]
+    assert result["approval_reference"]["page"] == 2 and result["dates"]["published"] is None
+    for changes in (dict(years=[2025]), dict(sections={1: "4. Conclusiones"}), dict(scope_page=2)):
+        with pytest.raises(ValueError):
+            extract(**changes)
+    with pytest.raises(ValueError):
+        ocex.query(None, dict(authority="aragon", number="1"))
+
+
+def test_catalan_split_order_and_reference():
+    meta = dict(META, lot=None, appeal="N-2025-0012")
+    header = "Barcelona, 2 de maig de 2025 Resolució núm.: 70/2025 (recurs N-2025-0012)"
+    pages = [header, "ACORDA 1.- Desestimar el recurs especial del",
+             "Hospital Ficticio (expedient ABC/1). 2.- Notificar. Aquesta resolució posa fi a la via "
+             "administrativa. Recurs contenciós administratiu. " + source.BODIES["tccsp"]]
+    result = source.extract("tccsp:70/2025", meta, None, lambda *_: pages)
+    assert result["operative_pages"] == [2, 3] and result["lot_scope"] == "unverified"
+    assert result["decided"] == "2025-05-02" and result["suspension_lifted"] is None
+    with pytest.raises(ValueError):
+        main.query(None, dict(tribunal="tccsp", appeal="12/2025"))
+    with pytest.raises(ValueError):
+        main.query(None, dict(tribunal="tacgal", appeal=meta["appeal"]))
+    with pytest.raises(ValueError):
+        source.extract("tccsp:70/2025", dict(meta, lot="1"), None, lambda *_: pages)
+
+
+def test_review_file_does_not_identify_contract():
+    meta = dict(META, folder=None)
+    pages = [source.BODIES["tacpn"] + " Expediente 42/2025 ACUERDO 70/2025, de 5 de septiembre, "
+             "antecedentes sobre el lote 2",
+             "ACUERDA: 1º. Estimar parcialmente la reclamación del Hospital Ficticio lote 3. "
+             "2º. Notificar. Es firme en la vía administrativa. Recurso contencioso-administrativo. "
+             "Pamplona, 5 de septiembre de 2025."]
+    r = source.extract("tacpn:70/2025", meta, None, lambda *_: pages)
+    assert r["outcome"] == "partially_upheld" and r["appeal_kind"] == "review_file"
+    assert r["folder"] is None and r["lot"] == "3"
+    for patch in (dict(lot="2"), dict(folder="42/2025")):
+        with pytest.raises(ValueError):
+            source.extract("tacpn:70/2025", dict(meta, **patch), None, lambda *_: pages)
+
+
+def test_galician_suspension_is_separate_from_outcome():
+    pages = ["Recurso nº 42/2025 Resolución nº 70/2025 " + source.BODIES["tacgal"] +
+             " En Santiago de Compostela, a 2 de febreiro de 2025",
+             "RESOLVE: 1. Desestimar o recurso Hospital Ficticio (Lote 3), expediente ABC/1, "
+             "2. Levantar a suspensión.",
+             "É definitiva na vía administrativa. Sala do contencioso-administrativo."]
+    r = source.extract("tacgal:70/2025", META, None, lambda *_: pages)
+    assert r["outcome"] == "dismissed" and r["suspension_lifted"] is True
+    assert r["operative_pages"] == [2] and r["notice_page"] == 3
