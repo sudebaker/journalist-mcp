@@ -18,7 +18,9 @@ description: >-
   Revisa source_status si consta. Un cambio o fallo conserva la edición previa, sin confirmar vigencia.
   bdns_references muestra hasta diez códigos distintos. Para verificar una referencia usa solo number y bdns_call (código de convocatoria).
   Solo TCu y columnas BDNS del PDF. Con publication_conflict cita ambas fechas y para publicación usa el BOE.
-  No acredita concesión individual ni pago. Sin referencia no excluye ayudas.
+  La cita por sí sola no acredita concesión individual. Consulta bdns_contrast.individual
+  para prórrogas documentadas por acuerdo municipal revisado. No deduzcas pago,
+  identidad fiscal del beneficiario ni código individual BDNS. Sin referencia no excluye ayudas.
 command: python3
 args: [main.py]
 timeout: 10s

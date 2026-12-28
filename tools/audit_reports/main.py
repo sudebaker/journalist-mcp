@@ -101,6 +101,13 @@ def query(path, args):
                              field="Primera columna CÓDIGO BDNS del informe, texto PDF -layout")
                         for p, h, j in columns.get(code, [])]
                     r["bdns_contrast"] = bdns_contrast.contrast(db, code, refs)
+                    from audit_reports.grant_chain import read
+                    contrast = r["bdns_contrast"]
+                    contrast["individual"] = read(db, r, contrast)
+                    if contrast["individual"]["status"] == "reviewed_documentary_chain":
+                        contrast["scope"] = ("Una convocatoria y una concesión documentada por acuerdo municipal. "
+                                             "Los localizadores del informe se refieren a la misma ayuda. "
+                                             "La ficha de convocatoria por sí sola no acredita la concesión.")
                 if r["cve"]:
                     if "title" in args:
                         r["resolution"].pop("paragraphs")

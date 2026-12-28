@@ -46,3 +46,41 @@ fecha en el original del BOE. Solo entonces puede añadir al comando
 publication_conflict conserva las dos. dates.published sigue siendo el dato
 de la ficha. Las contradicciones en la fecha de decisión bloquean la admisión.
 La fecha de recepción BDNS tampoco sustituye a la firma ni al ejercicio.
+
+## Concesión individual acreditada por acuerdo municipal
+
+El primer adaptador admite prórrogas de convenios municipales con una
+entidad institucional. Requiere revisión humana del objeto, firmantes,
+vigencia, adjuntos, acuerdo de la Junta de Gobierno Local y contexto de los
+cuadros. No resuelve homónimos mediante nombres ni valida firmas electrónicas.
+Ante dudas de identidad, correcciones o documentos en conflicto, no admitir.
+
+1. Archivar el informe TCu y la convocatoria como se indica arriba. Consultar
+   audit_reports con number y bdns_call. Comprobar la huella del informe y
+   la de la ficha. Abrir únicamente los adjuntos institucionales oficiales.
+2. Preparar un JSON privado. Usar institutional_review igual a true,
+   report_sha256, call_sha256, institution (denominación institucional común
+   a ambos documentos), agreement_year (entero), decision_date (AAAA-MM-DD),
+   folder (expediente) y dos objetos agreement y decision. Cada objeto contiene
+   id (entero del adjunto de la ficha) y sha256 del PDF revisado. No introducir
+   identificadores de personas ni nombres de firmantes.
+3. Ejecutar desde tools el comando siguiente con el archivo de fiscalización.
+
+       python3 -m audit_reports.grant_chain ARCHIVO NUMERO_TCU CODIGO_BDNS REVISION.json
+
+4. Repetir la consulta MCP. bdns_contrast.individual distingue not_reviewed,
+   reviewed_documentary_chain, review_required e integrity_error.
+   El operador solo solicita dos PDF del servidor BDNS (máximo 5 MB cada uno)
+   y guarda referencias, huellas y campos institucionales. Se descartan los
+   PDF de trabajo. Repetir la misma revisión reutiliza el resultado. Cambios
+   de edición o fallos de fuente requieren comprobar de nuevo la evidencia.
+
+El formato exige portada del convenio con órgano y entidad, acuerdo de una
+página con expediente, fecha, prórroga y aportación municipal en euros,
+y dos cuadros en páginas sucesivas con un solo beneficiario institucional,
+primero listado y después examinado. Deben concordar órgano, año, código y
+cantidad con el contexto del informe. Se rechazan borradores detectados y
+formatos incompatibles. Una revisión sin admitir no permite inferir ausencia.
+El importe corresponde al ejercicio de la prórroga. El acuerdo individual es
+la fuente de la decisión. codConcesion queda nulo sin asiento individual
+verificado. No acredita pago, vigencia actual ni la legalidad del acuerdo.
