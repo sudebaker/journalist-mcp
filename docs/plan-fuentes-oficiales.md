@@ -85,3 +85,5 @@ Tras #73 (a89b539), primera [admisión automática](actualizacion-documental.md#
 Tras #74 (5ba4236), [admisión de portadas y cabeceras regionales](actualizacion-documental.md#portadas-autonómicas-y-cabeceras-regionales) para cuatro formatos OCEX y cuatro de recursos adicionales. Pendientes las demás plantillas, la asociación verificable de fichas con identificadores opacos y el contraste de rectificaciones y fallos.
 
 28/12/2026 · #75 integrada (ddf8015). [Contraste de documentos y pendientes](estado-admision-documental.md) en rama separada. Siete portadas automáticas adicionales, control local balear, dos listados con identificadores opacos y primer punto dispositivo de diez órganos autonómicos. Tres aclaraciones denegadas, sin original en la muestra. Fase 3 abierta.
+
+28/12/2026 · #76 integrada (491907e). [Baleares y TACRC](estado-admision-documental.md#actualización-posterior-a-76--baleares-y-tacrc) en rama separada. Seis PDF oficiales comprobados mediante MCP aislado y reutilizados sin red. Pendiente el resultado interactivo del buscador del TACRC. Fase 3 abierta.

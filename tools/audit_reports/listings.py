@@ -155,7 +155,7 @@ LISTINGS = {
     ),
     "tacrc": (
         "https://www.hacienda.gob.es/es-ES/Areas%20Tematicas/Contratacion/TACRC/Paginas/BuscadordeResoluciones.aspx",
-        r"https://www\.hacienda\.gob\.es/TACRC/Resoluciones/A%C3%B1o%20[0-9]{4}/Recurso%20" + NAME + r"\.pdf",
+        r"https://www\.hacienda\.gob\.es/(?i:TACRC/Resoluciones/A%C3%B1o%20[0-9]{4}/Recurso%20)" + NAME + r"\.pdf",
         "appeals",
     ),
     "cjex": (

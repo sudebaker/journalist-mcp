@@ -8,7 +8,7 @@ from official_sources.main import norm
 from .source import NUMBER, BODIES, OUTCOMES
 
 VERSION = "appeals-order-1"
-MARKERS = {"cjex": "resuelve", "tccsp": "acorda", "tacpn": "acuerda", "tacpa": "iii. acuerdo", "tacgal": "resolve", "tacp_md": "acuerda",
+MARKERS = {"tacrc": "acuerda", "cjex": "resuelve", "tccsp": "acorda", "tacpn": "acuerda", "tacpa": "iii. acuerdo", "tacgal": "resolve", "tacp_md": "acuerda",
            "tarc_an": "acuerda", "tarccyl": "resuelve", "tacpc": "resuelve", "oarc": "resuelve"}
 
 
@@ -20,7 +20,9 @@ def operative(source, pages):
         lines = page.splitlines()
         for j, line in enumerate(lines):
             label = norm(line).rstrip(":")
-            if label == marker or (source == "tacgal" and label.endswith(", resolve")):
+            central = source == "tacrc" and re.fullmatch(
+                r"este tribunal, en sesion celebrada (?:en )?el dia de la fecha,? acuerda", label)
+            if label == marker or central or (source == "tacgal" and label.endswith(", resolve")):
                 hits.append((i, norm(" ".join(lines[j+1:]))))
     check(len(hits) == 1, "ambiguous_order")
     i, body = hits[0]
@@ -47,6 +49,8 @@ def review(source, record, pages):
     page, first = operative(source, pages)
     hit = re.match(r"(estimar parcialmente|desestimar|estimar|inadmitir) (?:el recurso especial|o recurso|la reclamacion especial)\b", first)
     outcomes = OUTCOMES
+    if source == "tacrc":
+        hit = re.match(r"(estimar parcialmente|desestimar|estimar|inadmitir) el recurso (?:especial|interpuesto)\b", first)
     if source == "oarc" and first.startswith("declarar concluso"):
         hit = re.match(r"(declarar concluso) el procedimiento del recurso especial\b", first)
         outcomes = {"declarar concluso": "procedure_closed"}

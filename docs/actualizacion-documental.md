@@ -58,7 +58,7 @@ python3 -m audit_reports.discover balears "$BASE/queue.db" --snapshot "$BASE/lis
 | Listado con enlaces de descarga o identificadores oficiales | estado, navarra, madrid, galicia, euskadi, canarias, aragon, andalucia, valencia, tacpc, tacpa, tacgal, tacp_md, tarc_an, tccsp, tarccyl, tacpn |
 | Listado y ficha con adjunto único compatible | cyl, oarc, asturias (apartado Informe definitivo) |
 | Listado automático y selección documental manual | cataluna, clm (salvo PDF directo) |
-| HTML renderizado aportado por el operador | balears (ficha manual), cjex, tacrc |
+| HTML renderizado aportado por el operador | balears (con opción de navegador), cjex, tacrc |
 
 Las capturas deben ser de resultados públicos sin datos de sesión. Se registra su huella y origen local. Una captura no acredita qué filtros aplicó el portal. Para el TACRC se ha probado la forma de enlace de un documento revisado, queda pendiente comprobar el resultado renderizado de su buscador. En Andalucía y Comunitat Valenciana se consulta el directorio ASOCEX y se restringen los documentos a los respectivos editores oficiales. OARC y TARCCYL permiten seleccionar ejercicio y conservan la vista inicial de 2026 por defecto. El inventario del Tribunal de Cuentas se contrasta por separado con su índice de admisión por número. No interpretar su cola como informes inéditos.
 
@@ -129,7 +129,7 @@ Las opciones siguientes amplían los modos iniciales de la tabla de descubrimien
 | tacpc | `--year` de resolución, primera vista del formulario canario |
 | cjex | `--year` de resolución, primera vista del formulario extremeño sin restringir el sentido del fallo |
 | tacpa | `--page` del listado aragonés en bloques de 100 registros. Solo acuerdos completos con enlace reconocido |
-| tacrc | Sigue requiriendo captura pública tras la verificación humana |
+| tacrc | Captura pública tras verificación humana o enlace oficial exacto de un PDF |
 
 ```sh
 python3 -m audit_reports.discover clm "$BASE/queue.db" --year 2024
@@ -225,3 +225,26 @@ python3 -m audit_reports.rendered "$URL_FICHA" "$BASE/listado.html" "$BASE/infor
 ```
 
 Este último control no escribe en el índice. Un prefijo de título coincidente no prueba la descarga ni resuelve las fechas de aprobación. Ver [evaluación y pendientes](estado-admision-documental.md).
+
+### Adquisición balear y estatal desde una referencia
+
+El operador trabaja con una ficha de la Sindicatura o un enlace de descarga oficial de Hacienda. El MCP consulta índices locales en modo de solo lectura. El navegador solo se usa en la preparación balear con permiso explícito. No se instala ningún servicio.
+
+```sh
+umask 077
+mkdir -p "$BASE/pdf"
+chmod 700 "$BASE/pdf"
+python3 -m audit_reports.discover balears "$BASE/queue.db" --reference "$URL_FICHA"
+python3 -m audit_reports.discover balears "$BASE/queue.db" --stage "$ID_FICHA" --root "$BASE/pdf" --browser
+python3 -m audit_reports.admission balears "$BASE/queue.db" "$BASE/pdf" --candidate "$ID_FICHA" --admit "$BASE/ocex.db"
+
+python3 -m audit_reports.discover tacrc "$BASE/queue.db" --reference "$URL_PDF"
+python3 -m audit_reports.discover tacrc "$BASE/queue.db" --stage "$ID_PDF" --root "$BASE/pdf"
+python3 -m audit_reports.admission tacrc "$BASE/queue.db" "$BASE/pdf" --candidate "$ID_PDF" --review-orders --admit "$BASE/appeals.db"
+```
+
+Usar como ID el entero positivo `reference_candidate` de la primera orden de cada grupo. Si es nulo, comprobar el manifiesto editorial. Continuar solo si la preparación devuelve `review_required` con ese ID. Con `--candidate`, si la referencia pedida no está preparada, la orden falla sin seleccionar la siguiente. Sin `--admit` se valida sin escribir. Para colas de varios elementos, `--stage-next` procesa una sola descarga por ejecución. Se mantienen los topes de diez revisiones por lote y 32 MiB por PDF. Si el mismo enlace ya está preparado se verifica la copia local. Una nueva consulta remota de la misma URL requiere otra cola y comparación de versiones.
+
+**Baleares.** Admite también fichas localizadas por ASOCEX con `--year`. Se necesitan Chromium y ChromeDriver compatibles en el equipo del operador. Usar un entorno aislado con permisos mínimos y salida de red controlada. El navegador carga recursos propios de la página y el control local de tamaño no es una cuota de tráfico del navegador. Se exige una única ficha visible, una acción Informe y correspondencia de URL y campos antes y después de la descarga. Para la versión exclusivamente catalana se cambia de idioma mediante el selector del portal y se exige el mismo número. Se conservan el PDF y un comprobante privado `.card` que vincula su SHA-256 con los campos seleccionados. Se descarta el perfil temporal. La consulta `audit_reports` usa `authority=balears` y `title` en la lengua del original. Citar ficha y página física. `card_approval` no acredita la fecha de sesión. El procedimiento anterior `rendered` se mantiene para contrastar archivos aportados fuera del flujo.
+
+**TACRC.** El buscador interactivo requiere la intervención del operador. Se puede aportar una captura pública de los resultados con `--snapshot` o indicar directamente la URL publicada. No guardar datos de sesión. El origen de descubrimiento figura como `local_snapshot` u `operator_reference`. La huella de la referencia no equivale a la de un listado completo. La adquisición del PDF exige HTTPS en el dominio y ruta admitidos, sin redirecciones. Se cotejan número y año de recurso, referencia territorial numérica cuando consta en el nombre del archivo, resolución, órgano y fecha. No se asigna territorio por abreviatura. `procurement_appeals` admite `tribunal=tacrc` y `resolution` sin lote. La revisión del primer punto tiene alcance documental y no implica estimación de todas las pretensiones.
