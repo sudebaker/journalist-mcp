@@ -73,3 +73,5 @@ Integrados en #65 (2f2686f) INVENTE, CONPREL, BDGEL, Tribunal de Cuentas y Conse
 28/12/2026 · #68 integrada en 1ea78d3. Nueva rama local de [adquisición incremental](actualizacion-documental.md) para originales revisados, detección inicial en Asturias y Canarias y cola pendiente de revisión. Sin despliegue. Pendiente extender el descubrimiento al resto de portales y validar sus series históricas sin presuponer cobertura.
 
 Tras #69 (861cc67), el [operador territorial](actualizacion-documental.md#descubrimiento-territorial) separa listado, preparación y admisión. Pendientes las series históricas, los buscadores que aún requieren captura y la selección de adjuntos ambiguos. La disponibilidad de enlaces no acredita cobertura de resoluciones.
+
+Tras #70 (d6cf3e1), primera ampliación acotada de [histórico de recursos](actualizacion-documental.md#histórico-de-resoluciones) en Euskadi y Castilla y León. Las referencias siguen en revisión. El buscador estatal requiere verificación humana.

@@ -2,7 +2,7 @@
 import json
 import re
 from html.parser import HTMLParser
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 from .source import check
 
@@ -136,7 +136,7 @@ LISTINGS = {
     "tarccyl": (
         "https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026",
         r"https://www\.cccyl\.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026/"
-        r"resolucion-[0-9-]+\.ficheros/[0-9]+-Resoluci" + NAME + r"\.pdf",
+        r"resolucion-[0-9]+-2026\.ficheros/[0-9]+-Resoluci" + NAME + r"\.pdf",
         "appeals",
     ),
     "tacpn": (
@@ -165,14 +165,45 @@ LISTINGS = {
 }
 
 
+SERIES = {"oarc", "tarccyl"}
+YEARS = range(2023, 2027)
+
+
+def listing(source, year=None, page=1):
+    url, pattern, _ = LISTINGS[source]
+    check(year is None or (source in SERIES and year in YEARS), "Serie no admitida")
+    check(page == 1 or (source == "tarccyl" and 2 <= page <= 100), "Página no admitida")
+    if source in SERIES:
+        value = str(year or 2026)
+        url = url.replace("2026", value)
+        pattern = pattern.replace("2026", value)
+        if page > 1:
+            url += f".nodos,{10 * (page - 1)},10"
+    return url, pattern
+
+
+def admissible(source, url, year=None):
+    years = YEARS if source in SERIES and year is None else (year,)
+    return any(re.fullmatch(listing(source, y)[1], url) for y in years)
+
+
+def card_url(source, url):
+    check(admissible(source, url), "Ficha incompatible")
+    # Same issuer and document key, canonical prefix published by OARC (308).
+    return url.replace("/w32-kpeoarc/", "/webkpe00-kpeoarc/") if source == "oarc" else url
+
+
 class Links(HTMLParser):
-    def __init__(self, source, card=None):
+    def __init__(self, source, card=None, year=None, page=1):
         super().__init__()
         self.source = source
-        self.base, self.pattern, _ = LISTINGS[source]
+        self.base, self.pattern = listing(source, year, page)
+        self.next_page = None
+        self.page = page
+        self.year = year
         self.urls = {}
         if card:
-            self.base = card
+            self.base = card_url(source, card)
             self.pattern = attachment(source, card)
 
     def handle_starttag(self, tag, attrs):
@@ -190,15 +221,23 @@ class Links(HTMLParser):
                 href = "?CMD=VEROBJ&MLKOB=" + match[1]
         if self.source == "cataluna":
             href = href.partition("?redirect=")[0]
+        if self.source == "tacrc":
+            href = quote(href, safe=":/%._-")
         if href and len(href) <= 1024:
             dest = urljoin(self.base, href)
+            if self.source == "tarccyl" and self.page < 100 and dest == listing(
+                    self.source, self.year, self.page + 1)[0]:
+                self.next_page = self.page + 1
+            if self.source == "tarccyl" and ".ficheros/" in dest and dest.startswith(
+                    self.base.split("resoluciones-ano-")[0] + "resoluciones-ano-"):
+                check(dest.startswith(self.base.split(".nodos")[0] + "/"), "Listado de ejercicios mezclados")
             if re.fullmatch(self.pattern, dest):
                 self.urls[dest] = None
                 check(len(self.urls) <= (1000 if self.source == "euskadi" else 500), "Listado excesivo")
 
 
 def attachment(source, card):
-    check(re.fullmatch(LISTINGS[source][1], card), "Ficha incompatible")
+    check(admissible(source, card), "Ficha incompatible")
     if source == "oarc":
         key = card.split("/")[-3]
         return (r"https://www\.contratacion\.euskadi\.eus/webkpe00-kpeoarc/es/contenidos/"
@@ -208,7 +247,7 @@ def attachment(source, card):
     raise ValueError("Ficha de revisión manual")
 
 
-def references(source, body, card=None):
+def references(source, body, card=None, *, year=None, page=1, view=None):
     check(0 < len(body) <= MAX_LIST, "Listado incompatible")
     if source == "oarc" and not card:
         records = json.loads(body)
@@ -218,14 +257,27 @@ def references(source, body, card=None):
             url = record.get("urlFichaResolucion") if isinstance(record, dict) else None
             check(isinstance(url, str) and url.lower().startswith("https://"), "Ficha inválida")
             url = "https://" + url[8:]
-            check(re.fullmatch(LISTINGS[source][1], url), "Ficha incompatible")
+            check(admissible(source, url, year or 2026), "Ficha incompatible")
+            key = url.split("/")[-3].split("_")[0]
+            date = record.get("fechaResolucion")
+            if date is not None:
+                check(isinstance(date, str) and date.endswith(f"/{year or 2026}"), "Fecha incompatible")
+            number = record.get("numResolucion")
+            if number is not None:
+                check(isinstance(number, str) and re.fullmatch(
+                    rf"0*{key}/{year or 2026}", number), "Número de resolución incompatible")
             urls[url] = None
         return urls
     check(b"</html>" in body.lower(), "Página incompleta")
-    links = Links(source, card)
+    if source == "tarccyl":
+        markers = re.findall(rb'<span class="cmNavPage">([0-9]+)</span>', body)
+        check(markers and set(markers) == {str(page).encode()}, "Página distinta de la solicitada")
+    links = Links(source, card, year, page)
     links.feed(body.decode("utf-8", errors="replace"))
     links.close()
     check(links.urls, "Sin referencias reconocibles")
+    if view is not None and source == "tarccyl":
+        view["next_page"] = links.next_page
     return links.urls
 
 

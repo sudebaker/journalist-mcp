@@ -166,9 +166,11 @@ def test_oarc_single_attachment_and_no_mixed_listing(archive, tmp_path):
     key = result["sample"][0]["candidate"]
     calls = []
 
+    canonical = card.replace("/w32-kpeoarc/", "/webkpe00-kpeoarc/")
+
     def fetch(url, *_):
         calls.append(url)
-        if url == card:
+        if url == canonical:
             return ("".join(f'<a href="{u}">link</a>' for u in urls) + "</html>").encode(), None
         assert url == pdf
         return PDF, None
@@ -176,7 +178,7 @@ def test_oarc_single_attachment_and_no_mixed_listing(archive, tmp_path):
     urls = [pdf, pdf.replace("test", "another")]
     with pytest.raises(ValueError):
         discover.stage(archive, "oarc", key, tmp_path, fetch)
-    assert calls == [card]
+    assert calls == [canonical]
     urls = [pdf, pdf.replace("999_", "888_"), pdf.replace("test", "%2e%2e%2fother")]
     assert discover.stage(archive, "oarc", key, tmp_path, fetch)["url"] == pdf
     assert discover.stage(archive, "oarc", key, tmp_path, never)["bytes"] == 0
@@ -225,3 +227,55 @@ def test_tacrc_snapshot_accepts_reviewed_url_but_not_external_links(archive, tmp
     page.write_text(f'<a href="{reviewed_url}"></a><a href="https://other.invalid/file.pdf"></a></html>')
     result = discover.discover(archive, "tacrc", never, 1, page)
     assert result["links"] == 1 and result["new"] == result["pending"] == 0
+
+
+def test_oarc_history_rejects_mixed_years_without_losing_queue(archive, tmp_path):
+    import json
+
+    def scan(year, *keys):
+        prefix = "https://www.contratacion.euskadi.eus/w32-kpeoarc/es/contenidos/resolucion_oarc/"
+        data = json.dumps([dict(urlFichaResolucion=f"{prefix}8_{key}/es_def/index.shtml",
+                                numResolucion=f"008/{year}") for key in keys]).encode()
+        return discover.discover(archive, "oarc", lambda *_: (data, None), 2, year=year)
+
+    first = scan(2023, 2023)
+    assert first["new"] == scan(2024, 2024)["pending"] == 1
+    assert scan(2023, 2023)["new"] == 0
+    failed = scan(2023, 2023, 2024)
+    assert failed["new"] is None and failed["pending"] == 1
+    assert discover.pending(archive, "oarc", 5)["pending"] == 2
+    with pytest.raises(ValueError):
+        discover.stage(archive, "oarc", first["sample"][0]["candidate"], tmp_path, never, year=2024)
+    with pytest.raises(ValueError):
+        discover.discover(archive, "oarc", never, 1, year=2050)
+
+
+def test_tarccyl_follows_only_published_next_and_checks_page(archive):
+    from audit_reports.listings import listing
+    base = listing("tarccyl", 2024)[0]
+    link = base + "/resolucion-7-2024.ficheros/1-Resolucion7.pdf"
+    body = (f'<span class="cmNavPage">1</span><a href="{link}">PDF</a>'
+            f'<a href="{base}.nodos,10,10">2</a></html>').encode()
+    calls = []
+
+    def get(url, *_):
+        calls.append(url)
+        return body, None
+
+    page = discover.discover(archive, "tarccyl", get, 1, year=2024)
+    assert page["next_page"] == 2 and page["new"] == 1
+    retry = discover.discover(archive, "tarccyl", get, 1, year=2024, page=2)
+    assert retry["status"] == "failed" and retry["pending"] == 1
+    assert calls == [base, base + ".nodos,10,10"]
+    assert archive.execute("SELECT year,page,next_page FROM scan_views ORDER BY checked").fetchall() == [
+        (2024, 1, 2), (2024, 2, None)]
+
+
+def test_tacrc_public_capture_normalizes_text_without_admitting_external(archive, tmp_path):
+    from urllib.parse import unquote
+    page = tmp_path / "list.html"
+    raw = "/TACRC/Resoluciones/Año 2024/Recurso 0001-2024 (Res 1) 01-01-2024.pdf"
+    page.write_text(f'<a href="{raw}"></a><a href="https://example.org{raw}"></a></html>')
+    result = discover.discover(archive, "tacrc", never, 1, page)
+    assert result["status"] == "local_snapshot" and result["links"] == 1
+    assert unquote(result["sample"][0]["url"]) == "https://www.hacienda.gob.es" + raw

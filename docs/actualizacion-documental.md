@@ -60,8 +60,28 @@ python3 -m audit_reports.discover balears "$BASE/queue.db" --snapshot "$BASE/lis
 | Listado automático y selección documental manual | asturias, cataluna, clm |
 | HTML renderizado aportado por el operador | balears (ficha manual), cjex, tacrc |
 
-Las capturas deben ser de resultados públicos sin datos de sesión. Se registra su huella y origen local. Una captura no acredita qué filtros aplicó el portal. Para el TACRC se ha probado la forma de enlace de un documento revisado, queda pendiente comprobar el resultado renderizado de su buscador. En Andalucía y Comunitat Valenciana se consulta el directorio ASOCEX y se restringen los documentos a los respectivos editores oficiales. OARC y TARCCYL apuntan a vistas de 2026. El inventario del Tribunal de Cuentas se contrasta por separado con su índice de admisión por número. No interpretar su cola como informes inéditos.
+Las capturas deben ser de resultados públicos sin datos de sesión. Se registra su huella y origen local. Una captura no acredita qué filtros aplicó el portal. Para el TACRC se ha probado la forma de enlace de un documento revisado, queda pendiente comprobar el resultado renderizado de su buscador. En Andalucía y Comunitat Valenciana se consulta el directorio ASOCEX y se restringen los documentos a los respectivos editores oficiales. OARC y TARCCYL permiten seleccionar ejercicio y conservan la vista inicial de 2026 por defecto. El inventario del Tribunal de Cuentas se contrasta por separado con su índice de admisión por número. No interpretar su cola como informes inéditos.
 
 Máximo 2 MiB por listado o ficha, 500 enlaces únicos (1.000 en la vista histórica de Euskadi) y un PDF de hasta 32 MiB por preparación, sin seguir redirecciones ni ejecutar JavaScript. La descarga de TACGal admite también un único PDF en un formulario multipart cerrado y conserva ambas huellas. Se mantiene la comprobación TLS del sistema. Si falta una cadena de confianza válida, resolverla en el entorno del operador antes de repetir.
 
 `pending` incluye originales preparados pendientes de revisión. `--stage-next` salta los preparados. Ante un fallo, revisar la ficha o continuar explícitamente con `--after N` sin borrar el candidato. `no_unstaged_candidate` solo se refiere a esa cola y posición. La segunda preparación del mismo identificador comprueba el PDF local y evita consultar el portal. No revalida la ficha ni la actualidad del documento. Los cambios bajo la misma URL requieren contraste independiente. Distintas URL pueden ser traducciones o ediciones de un mismo acto. Verificar identidad, correcciones, fechas y contenido antes de admitirlas.
+
+## Histórico de resoluciones
+
+En OARC y TARCCYL se admite un ejercicio de resolución entre 2023 y 2026 por consulta. El filtro afecta también a la cola y la preparación. Sin año explícito, el descubrimiento conserva la entrada de 2026 y las operaciones locales ven la cola acumulada de todos los años.
+
+```sh
+python3 -m audit_reports.discover oarc "$BASE/queue.db" --year 2024
+python3 -m audit_reports.discover oarc "$BASE/queue.db" --year 2024 --stage-next --root "$BASE/pdf"
+python3 -m audit_reports.discover tarccyl "$BASE/queue.db" --year 2025 --page 1
+```
+
+Para TARCCYL usar el valor de `next_page` como siguiente `--page` dentro del mismo ejercicio. Solo se indica cuando hay enlace publicado. Cada orden lee una página y comprueba el marcador de posición. Un valor nulo no garantiza exhaustividad. Los resultados pueden moverse entre consultas. En OARC se valida el ejercicio de las fichas y la coherencia con número y fecha cuando constan. Para preparar el adjunto se conserva el enlace de origen y se consulta directamente la ruta canónica del mismo portal e identificador. No se siguen redirecciones arbitrarias.
+
+`scan_views` registra URL, ejercicio, página y continuación por intento. Se une con `scans` por `source,checked`. Las consultas anteriores a esta ampliación carecen de esos metadatos. Un fallo conserva la cola y no acredita retiradas.
+
+### Comprobación acotada
+
+El listado de OARC devolvió 234, 236 y 189 referencias para 2023, 2024 y 2025, respectivamente. Se comprobó el [PDF 1/2024](https://www.contratacion.euskadi.eus/webkpe00-kpeoarc/es/contenidos/resolucion_oarc/1_2024/es_def/adjuntos/Resolucion1_2024.pdf) y su reutilización local. Del [archivo de Castilla y León](https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones) se comprobaron las primeras páginas de esos tres años y la segunda de 2025, diez enlaces por página. Son referencias descubiertas. La validación no incorporó esas series al índice de lectura.
+
+El [buscador del TACRC](https://www.hacienda.gob.es/es-ES/Areas%20Tematicas/Contratacion/TACRC/Paginas/BuscadordeResoluciones.aspx) exige verificación interactiva. Tras completarla en el navegador, guardar únicamente el HTML público de resultados con sus enlaces, sin formularios de sesión, y usar `tacrc --snapshot` tras indicar la cola. Se reconocen rutas relativas y enlaces con espacios y caracteres acentuados. Se contrastó la huella del original 630/2025 del manifiesto. Pendiente comprobar una captura real posterior al control interactivo. El formulario inicial o una captura sin enlaces reconocibles se registran como fallo.
