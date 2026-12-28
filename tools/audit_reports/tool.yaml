@@ -13,6 +13,7 @@ description: >-
   next_paragraph_offset). Cita página PDF o CVE y localizador XML. Distingue ejercicio,
   aprobación y publicación. Sin enlace no implica ausencia ni acredita cumplimiento
   o sanción. Revisa check_status antes de citar.
+  Revisa source_status si consta. Un cambio o fallo conserva la edición previa, sin confirmar vigencia.
 command: python3
 args: [main.py]
 timeout: 10s
