@@ -9,9 +9,9 @@ from .source import BODIES, NUMBER, PADDED_NUMBER, MONTHS, CAT_NUMBER
 
 VERSION = "appeals-header-1"
 REGIONAL = {
-    "tacp_md": r"resolucion (\d+)-(\d{4}) expediente (\d+)-(\d{4}) *\.+pdf",
-    "tarc_an": r"resolucion_(\d+)_(\d{4})_recurso_(\d+)_(\d{4})\.pdf",
-    "tarccyl": r"\d+-resolucion (\d+)-(\d{4})\.pdf",
+    "tacp_md": r"resolucion[ _](\d+)-(\d{4})[ _]expediente[ _](\d+)-(\d{4}) *\.+pdf",
+    "tarc_an": r"resolucion_(\d+)_(\d{2}|\d{4})_recurso_(\d+)_(\d{2}|\d{4})\.pdf",
+    "tarccyl": r"\d+-resolucion (\d+)-(\d{4}) ?\.pdf",
     "tacpn": r"acuerdo (\d+)-(\d{4})\.pdf",
 }
 FILES = {
@@ -19,7 +19,7 @@ FILES = {
     "tacrc": (r"/tacrc/resoluciones/año (20\d\d)/recurso 0*([1-9]\d{0,5})-(20\d\d)"
               r"(?: [a-z]{2,4} 0*([1-9]\d{0,5})-(20\d\d))? \(res 0*([1-9]\d{0,5})\) "
               r"(\d\d-\d\d-20\d\d)\.pdf"),
-    "tccsp": r"/(20[0-9]{2})/resolucio_num\._([1-9][0-9]*)_([0-9]{4})\.pdf$",
+    "tccsp": r"/(20[0-9]{2})/resolucio_num\.[_-]([1-9][0-9]*)_([0-9]{4})\.pdf$",
     "cjex": r"/R0*([1-9][0-9]*)-([0-9]{4})\.pdf/",
     "oarc": r"/([1-9][0-9]*)_([0-9]{4})/es_def/adjuntos/Resolucion([0-9]+)_([0-9]{4})\.pdf$",
     "tacpc": r"/TACP_([0-9]{4})/RES-0*([1-9][0-9]*)-([0-9]{4})-REMC-([0-9]+-[0-9]{4})\.pdf$",
@@ -31,28 +31,32 @@ def regional(source, url, front):
     path = norm(unquote_plus(urlsplit(url).path))
     file = re.fullmatch(REGIONAL[source], path.split("/")[-2 if source == "tacpn" else -1])
     check(file, "unsupported_locator")
-    number = file[1]+"/"+file[2]
+    short_year = source == "tarc_an" and len(file[2]) == 2
+    number = file[1]+"/"+("20" if short_year else "")+file[2]
     check(re.fullmatch(NUMBER, number), "invalid_number")
     issuer = re.escape(norm(BODIES[source]))
     if source in {"tacp_md", "tarc_an"}:
         prefix, city = (("n[.º]+ ", "en madrid, a") if source == "tacp_md"
                         else ("", "sevilla,"))
         section = r"(?:seccion [a-z]+ )?" if source == "tarc_an" else ""
+        act = "(?:resolucion|acuerdo)" if source == "tacp_md" else "resolucion"
         pattern = (rf"recurso {prefix}({NUMBER}) resolucion {prefix}{number} "
-                   rf"{section}resolucion del {issuer} {city} (\d{{1,2}} de [a-z]+) de (\d{{4}})\b")
+                   rf"{section}{act} del {issuer} {city} (\d{{1,2}} de [a-z]+) de (\d{{4}})\b")
     elif source == "tarccyl":
         check(f"/resoluciones-ano-{file[2]}/resolucion-{file[1]}-{file[2]}.ficheros/" in path,
               "locator_mismatch")
         pattern = (rf"recurso ({NUMBER}) resolucion {number} resolucion {number}, "
-                   rf"de (\d{{1,2}} de [a-z]+), del {issuer},")
+                   rf"de (\d{{1,2}} de [a-z]+)(?: de (\d{{4}}))?, del {issuer},")
     else:
-        pattern = (rf"{issuer} .{{1,180}}? expediente ({NUMBER}) acuerdo {number}, "
-                   rf"de (\d{{1,2}} de [a-z]+), del {issuer},")
+        pattern = (rf"{issuer} .{{1,180}}? expediente:? ({NUMBER}) acuerdo {number}, "
+                   rf"de (\d{{1,2}} de [a-z]+)(?: de (\d{{4}}))?, del {issuer},")
     hit = re.match(pattern, front)
     check(hit, "header_mismatch")
     if len(file.groups()) == 4:
-        check(hit[1] == file[3]+"/"+file[4] and hit[3] == file[2], "reference_mismatch")
-    return number, hit[1], spanish(hit[2]+" de "+file[2]), len(file.groups()) == 4
+        appeal = file[3]+"/"+("20" if short_year else "")+file[4]
+        check(hit[1] == appeal and hit[3] == number[-4:], "reference_mismatch")
+    check(hit[3] in (None, number[-4:]), "date_mismatch")
+    return number, hit[1], spanish(hit[2]+" de "+number[-4:]), bool(hit[3])
 
 
 def catalan(url, front, pages):
@@ -111,6 +115,8 @@ def standard(source, url, front):
     check(len(hits) == 1 and hits[0].start() < 450, "ambiguous_header")
     hit = hits[0]
     number = hit[1]
+    if source == "cjex":
+        number = number.lstrip("0")
     check(re.fullmatch(PADDED_NUMBER if source == "oarc" else NUMBER, number), "invalid_number")
     n, year = number.split("/")
     match = re.search(FILES[source], url)
@@ -123,7 +129,8 @@ def standard(source, url, front):
         appeal = refs[0].upper()
     elif source == "tacpc":
         check(match.groups()[:3] == (year, n, year), "locator_mismatch")
-        refs = re.findall(r"\bremc ([0-9]+-[0-9]{4})\b", front[:hit.start()])
+        refs = [ref.replace("/", "-") for ref in
+                re.findall(r"\bremc ([0-9]+[-/][0-9]{4})\b", front[:hit.start()])]
         check(refs == [match[4]], "appeal_mismatch")
         appeal = match[4]
     else:

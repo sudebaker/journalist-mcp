@@ -49,3 +49,5 @@ La [adquisición acotada](actualizacion-documental.md#adquisición-balear-y-esta
 | [TACRC 177/2025](https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o%202025/Recurso%201660-2024%20MU%20102-2024%20%28Res%20177%29%2007-02-2025.pdf#page=32) | 1660/2024, 07/02/2025, estima parcialmente, p. 32 | Descarga oficial y reproducción local |
 
 En segunda pasada se reutilizaron los seis originales sin abrir el navegador, descargar ni extraer texto. Se probaron también filtros sin coincidencia en la muestra. Quedan pendientes la obtención de resultados del buscador estatal tras la verificación interactiva, contrastar variantes de otras épocas, la conciliación de fechas contradictorias, las revisiones por cambio de contenido y los criterios generales de cierre de fase. Los enlaces estatales proceden de una búsqueda web puntual restringida a originales de Hacienda. No se ha comprobado una página real de resultados del buscador estatal.
+
+Véase la [validación histórica de los 25 organismos](validacion-historica.md) con los criterios de selección, resultados por fuente y límites.

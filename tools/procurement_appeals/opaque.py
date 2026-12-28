@@ -72,6 +72,6 @@ def identify(source, page, listed):
         month = match[2]
     check(spanish(f"{match[1]} de {month} de {number[-4:]}") == date, "date_mismatch")
     result = {"desestima": "dismissed", "desestimacion": "dismissed", "estimacion": "upheld",
-              "estima": "upheld", "estimacion parcial": "partially_upheld", "inadmision": "inadmissible"}
+              "estima": "upheld", "estimacion parcial": "partially_upheld", "inadmision": "inadmissible", "inadmite": "inadmissible"}
     return dict(key=source+":"+number, issuer=BODIES[source], resolution=number, appeal=appeal,
                 decided=date, date_basis="listing_and_header", listing_outcome=result.get(label))

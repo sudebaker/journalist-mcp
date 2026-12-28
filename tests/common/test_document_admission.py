@@ -169,3 +169,50 @@ def test_cover_privacy_and_extent():
         assert result["year"] == 2022 and "excluir" not in str(result)
         with pytest.raises(ValueError):
             covers.identify(source, file, [page+" EJERCICIO 2021", ocex.BODIES[source]])
+
+
+def test_historical_references_are_contrasted():
+    url = "https://example.org/resolucion_15_24_recurso_82_23.pdf"
+    front = ("Recurso 82/2023 Resolución 15/2024 Resolución del " + BODIES["tarc_an"]
+             + " Sevilla, 3 de abril de 2024")
+    assert bib.identify("tarc_an", url, front)["appeal"] == "82/2023"
+    for wrong in ("82/2023", "15/2024", "abril de 2024"):
+        with pytest.raises(ValueError):
+            bib.identify("tarc_an", url, front.replace(wrong, wrong[:-1]+"2"))
+    assert bib.identify("tacpc", URL, FRONT.replace("888-", "888/"))["appeal"] == "888-2023"
+    with pytest.raises(ValueError):
+        bib.identify("tacpc", URL, FRONT.replace("888-", "887/"))
+
+
+def test_catalog_uuid_does_not_replace_reference():
+    from audit_reports import covers
+    pages = ["INFORME 9/2023 SERVEIS DEL MUNICIPI EXERCICI 2021", covers.BODIES["cataluna"]]
+    url = "https://example.org/2023_9_ca.pdf/01234567-abcd-efab-1234-0123456789ab"
+    assert covers.identify("cataluna", url, pages)["year"] == 2021
+    for wrong in (url.replace("_9_", "_8_"), url+"0"):
+        with pytest.raises(ValueError):
+            covers.identify("cataluna", wrong, pages)
+
+
+def test_period_not_from_archive_id():
+    from audit_reports import covers
+    title = "INFORME DE FISCALIZACIÓN DE ENTIDADES DE 5.000 Y 8.000 HABITANTES, EJERCICIO 2018"
+    url = "https://example.org/12345__ID122022.pdf"
+    pages = [title+". 3 DE ABRIL DE 2024 Página", covers.BODIES["canarias"], title]
+    assert covers.identify("canarias", url, pages)["year"] == 2018
+    with pytest.raises(ValueError):
+        covers.identify("canarias", url, pages[:2]+[title.replace("2018", "2022")])
+    with pytest.raises(ValueError):
+        covers.identify("canarias", url, [p.replace("ENTIDADES", "CSV 123") for p in pages])
+
+
+def test_historical_index_and_body_must_agree():
+    from audit_reports import covers
+    title = "Eficiencia en municipios de más de 12.000 habitantes, 2021"
+    front = "Resumen Administración Local " + title
+    body = "Informe de fiscalización de la " + title.replace("en municipios", "en los municipios")
+    url = "https://example.org/informeComptos2112firmado.pdf"
+    pages = [front, body+" Índice "+covers.BODIES["navarra"], body]
+    assert covers.identify("navarra", url, pages)["subject"] == title.split(",")[0]
+    with pytest.raises(ValueError):
+        covers.identify("navarra", url, pages[:2]+[body.replace("12.000", "10.000")])
