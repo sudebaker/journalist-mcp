@@ -38,11 +38,16 @@ def query(path, args):
                         "la pretensión subsidiaria se informan por separado. Levantar la suspensión no implica "
                         "estimar el recurso. Sin seguimiento judicial ni prueba de ejecución o adjudicación final.")
     key = tribunal + ":" + value if field == "resolution" and "lot" not in args else None
-    rows, status, missing = reviewed.read(path, "appeals", VERSION, selected, header_key=key)
+    notes = []
+    rows, status, missing = reviewed.read(path, "appeals", VERSION, selected, header_key=key, orders_out=notes)
     if rows and rows[0].get("verification") == "header_only":
         result.update(parser=rows[0]["parser"], scope=rows[0]["limits"] + " Muestra parcial.")
     elif key is None:
         result["scope"] += " La búsqueda por lote, recurso o expediente excluye las cabeceras automáticas."
+    if notes and not args.get("offset", 0):
+        result.update(document_reviews=notes[:10], reviews_truncated=len(notes) > 10)
+        result["scope"] += (" document_reviews cita decisiones independientes. status y local_matches se refieren "
+                            "al original. Una aclaración denegada no rectifica el fallo.")
     return reviewed.page(result, rows, status, missing, args.get("offset", 0))
 
 

@@ -34,7 +34,7 @@ def verified_headers(db, version, pattern, kind):
         yield dict(data, accepted_at=checked)
 
 
-def read(path, name, version, selected, header_key=None, cover_authority=None):
+def read(path, name, version, selected, header_key=None, cover_authority=None, orders_out=None):
     if not path:
         return [], "unavailable", 0
     rows = []
@@ -73,6 +73,27 @@ def read(path, name, version, selected, header_key=None, cover_authority=None):
                 check(r["key"] == key and r["sha256"] == meta["sha256"], "Identidad")
                 rows.append(dict(r, accepted_at=row[2], checked_at=last[0], check_status=last[1],
                                  **source_status(db, key, args[1])))
+            if header_key and orders_out is not None:
+                from procurement_appeals import orders
+                source, number = header_key.split(":")
+                notes = []
+                for item in verified_headers(db, orders.VERSION, source+":order-"+number+"-*", "operative_point"):
+                    check(item["target"] == number, "Identidad de resolución")
+                    parent = rows[0] if rows else None
+                    if item["kind"] == "first_point":
+                        if not parent or parent["sha256"] != item["sha256"]:
+                            continue
+                        item["target_check"] = "same_pdf"
+                    else:
+                        item["target_check"] = "original_not_loaded"
+                        if parent:
+                            match = (parent.get("appeal") == item["appeal"] and
+                                     (parent.get("decided") or "9999") <= item["decided"])
+                            item["target_check"] = "reference_matched" if match else "conflict"
+                    notes.append(item)
+                    if len(notes) > 10:
+                        break
+                orders_out.extend(notes)
     except (OSError, sqlite3.Error):
         return [], "unavailable", 0
     except (ValueError, KeyError, TypeError):

@@ -282,12 +282,22 @@ class Links(HTMLParser):
                 self.urls[self.anchor] = int(match[1])
 
 
+def delivery(source, url):
+    if source == "tccsp":
+        check(admissible(source, url), "invalid_reference")
+        return url.replace("https://contractacio.gencat.cat/.content/",
+                           "https://contractacio.gencat.cat/web/.content/", 1)
+    return url
+
+
 def attachment(source, card):
     check(admissible(source, card), "Ficha incompatible")
     if source == "oarc":
         key = card.split("/")[-3]
         return (r"https://www\.contratacion\.euskadi\.eus/webkpe00-kpeoarc/es/contenidos/"
                 + "resolucion_oarc/" + key + "/es_def/adjuntos/" + NAME + r"\.pdf")
+    if source == "asturias":
+        return r"https://sindicastur\.es/wp-content/uploads/20\d\d/\d\d/[A-Za-z0-9._-]+\.pdf"
     if source == "cyl":
         return re.escape(card) + r"\.ficheros/[0-9]+-" + NAME + r"\.pdf"
     raise ValueError("Ficha de revisión manual")
@@ -315,6 +325,21 @@ def references(source, body, card=None, *, year=None, page=1, view=None):
             urls[url] = None
         return urls
     check(b"</html>" in body.lower(), "Página incompleta")
+    if card and source == "asturias":
+        # Read only the final report's viewer configuration. Never execute scripts.
+        blocks = body.decode("utf8").split('class="vc_tta-panel-heading"')
+        targets = []
+        for block in blocks[1:]:
+            title = block.split("</h4>")[0]
+            if not re.search(r">\s*Informe definitivo\s*<", title, re.I):
+                continue
+            configs = re.findall(r'window\.option_df_\d+\s*=\s*(\{[^{}]{1,2048}\});', block)
+            check(len(configs) == 1, "Visor ambiguo")
+            target = json.loads(configs[0]).get("source")
+            check(isinstance(target, str) and re.fullmatch(attachment(source, card), target), "Visor incompatible")
+            targets.append(target)
+        check(len(targets) == 1, "Informe definitivo ambiguo")
+        return {targets[0]: None}
     if source == "tarccyl":
         markers = re.findall(rb'<span class="cmNavPage">([0-9]+)</span>', body)
         check(markers and set(markers) == {str(page).encode()}, "Página distinta de la solicitada")
