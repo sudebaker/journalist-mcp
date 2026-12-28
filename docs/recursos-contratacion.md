@@ -34,3 +34,25 @@ Las siguientes claves usan el mismo operador de admisión y los PDF de `tools/pr
 | `tacpn:135/2026` | `{"tribunal":"tacpn","appeal":"121/2026","lot":"1"}` | Tudela, p. 34. Estimación parcial con anulación, retroacción e inadmisión de algunas alegaciones. |
 
 En Navarra `appeal_kind=review_file` distingue el expediente del tribunal del expediente contractual, aquí desconocido. Las menciones de otros lotes en los antecedentes no amplían el fallo. La ausencia de mención de lote en Cataluña se devuelve como `unverified`. El estado administrativo no permite concluir que se ejecutó el fallo o que no hubo impugnación judicial.
+
+## Otros cinco formatos de resolución
+
+Usar la URL y huella de `tools/procurement_appeals/references.yaml` y la misma admisión local. El lector valida las referencias de la cabecera y el primer punto dispositivo de cada edición. Cuando no puede acotar un lote devuelve `unverified`. La suspensión solo se marca si se documenta el levantamiento. El resultado administrativo no informa por sí mismo de actuaciones judiciales o ejecución posteriores.
+
+| Clave | Selector adicional exacto | Documento y alcance |
+|---|---|---|
+| `tacpa:135/2026` | `appeal=140/2026` | Limpieza del Servicio Aragonés de Salud. Estimación parcial sobre pliegos p. 27, pie p. 28. No distribuir el resultado entre los ocho lotes |
+| `tarccyl:249/2026` | `folder=ABR/SUMIN/2026000042` | Red de calor de Aranda de Duero. Terminación por pérdida de objeto p. 4, distinta de desestimación |
+| `tacpc:382/2026` | `appeal=277-2026` | Tenerife, expediente AG.26.26.4640. Desestimación p. 22. El visor usa 382/2026 y el PDF 382-2026 |
+| `oarc:001/2025` | `appeal=EB 2024/193` | Instalación fotovoltaica en Tabakalera. Desestimación p. 14, pie p. 15. Conservar ceros de la resolución y año del recurso |
+| `cjex:103/2025` | `folder=111/25` y `lot=3` | Depuración en Badajoz. Desestimación p. 20. Sin número de recurso independiente acreditado |
+
+Ejemplo de admisión y consulta de la resolución de Extremadura.
+
+```sh
+PYTHONPATH=tools python3 -m audit_reports.reviewed appeals "$APPEALS_ARCHIVE" cjex:103/2025 "$PDF_EXTREMADURA"
+```
+
+```json
+{"tribunal":"cjex","folder":"111/25","lot":"3"}
+```

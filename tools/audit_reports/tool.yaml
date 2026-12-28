@@ -1,6 +1,7 @@
 name: audit_reports
 description: >-
-  Para andalucia, aragon, canarias, valencia usa authority y solo title temático.
+  Para andalucia, aragon, canarias, valencia, asturias, balears, cataluna, clm, euskadi, galicia usa authority y solo title temático.
+  Si aparece approval_conflict cita ambas fechas. Un enlace de ficha requiere abrir el PDF.
   OCEX de Navarra y Madrid, indica authority navarra o madrid y title temático o number
   (AAAA/NN de informe navarro o ID de noticia madrileña). Sin cve ni texto completo.
   Para Castilla y León indica authority cyl y solo number (ID web), title (tema) o
@@ -27,14 +28,14 @@ input_schema:
       - required: [title, term]
       - required: [title, paragraph_offset]
       - required: [authority, cve]
-        properties: {authority: {enum: [navarra, madrid, andalucia, aragon, canarias, valencia]}}
+        properties: {authority: {enum: [navarra, madrid, andalucia, aragon, canarias, valencia, asturias, balears, cataluna, clm, euskadi, galicia]}}
       - required: [authority, number]
         properties: {authority: {enum: [navarra]}, number: {pattern: '^[0-9]+$'}}
       - required: [number]
         not: {required: [authority], properties: {authority: {enum: [navarra]}}}
         properties: {number: {pattern: '/'}}
       - required: [authority, number]
-        properties: {authority: {enum: [andalucia, aragon, canarias, valencia]}}
+        properties: {authority: {enum: [andalucia, aragon, canarias, valencia, asturias, balears, cataluna, clm, euskadi, galicia]}}
       - required: [authority, term]
       - required: [authority, paragraph_offset]
       - required: [authority, cve]
@@ -43,7 +44,7 @@ input_schema:
         not: {required: [authority]}
         properties: {cve: {pattern: '^BOCYL-'}}
   properties:
-    authority: {type: string, enum: [cyl, navarra, madrid, andalucia, aragon, canarias, valencia]}
+    authority: {type: string, enum: [cyl, navarra, madrid, andalucia, aragon, canarias, valencia, asturias, balears, cataluna, clm, euskadi, galicia]}
     number: {type: string, pattern: '^([1-9][0-9]{0,5}|[0-9]{4}/[0-9]{2})$'}
     cve: {type: string, pattern: '^(BOE-A-[0-9]{4}-[1-9][0-9]{0,5}|BOCYL-D-[0-9]{8}-[0-9]+(-[0-9]+)?)$'}
     title: {type: string, minLength: 3, maxLength: 120}

@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audit_reports import reviewed
 from audit_reports.source import check
-from procurement_appeals.source import BODIES, CAT_NUMBER, NUMBER, VERSION
+from procurement_appeals.source import APPEAL_PATTERNS, BODIES, NUMBER, PADDED_NUMBER, VERSION
 
 
 def query(path, args):
@@ -19,7 +19,9 @@ def query(path, args):
     check(isinstance(tribunal, str) and tribunal in BODIES, "Tribunal no admitido")
     field = next(iter(fields & args.keys()))
     value = args[field]
-    pattern = CAT_NUMBER if tribunal == "tccsp" and field == "appeal" else NUMBER
+    pattern = PADDED_NUMBER if tribunal == "oarc" else NUMBER
+    if field == "appeal":
+        pattern = APPEAL_PATTERNS.get(tribunal, NUMBER)
     check(isinstance(value, str) and 1 <= len(value) <= 120 and value.strip()
           and (field == "folder" or re.fullmatch(pattern, value)), "Referencia inválida")
     if "lot" in args:
