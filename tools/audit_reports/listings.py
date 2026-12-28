@@ -210,6 +210,10 @@ def listing(source, year=None, page=1):
 
 
 def admissible(source, url, year=None):
+    if source == "andalucia" and year is None:
+        from .andalucia import HOST, PATH
+        if re.fullmatch(re.escape(HOST) + PATH, url):
+            return True
     if year is None and source in EXTRA and re.fullmatch(EXTRA[source], url):
         return True
     years = YEARS if source in SERIES and year is None else (year,)

@@ -14,7 +14,7 @@ SOURCES = set(BODIES) - {"balears"}
 
 def identify(source, url, pages):
     cover = " ".join(pages[0].split())
-    check(2 <= len(pages) <= 8 and 25 <= len(cover) <= 1400, "invalid_cover")
+    check(2 <= len(pages) <= ({"clm": 12, "madrid": 10}.get(source, 8)) and 25 <= len(cover) <= 1400, "invalid_cover")
     file = unquote(urlsplit(url).path.split("/")[-1]).lower()
     issuer_page = next((i for i, p in enumerate(pages, 1)
                         if words(BODIES[source]) in words(p)), None)
@@ -24,7 +24,26 @@ def identify(source, url, pages):
     if source == "madrid":
         check("https://sede.camaradecuentasmadrid.org " in cover, "issuer_mismatch")
         issuer_page = 1
+        if file.endswith(".pdf") and "-cuenta-general-cm-" in file and cover.count("EJERCICIO ") > 1:
+            from .historical import account
+            return account(url, pages)
     check(issuer_page, "issuer_mismatch")
+    if source == "euskadi" and cover.startswith("Hauteskundekontabilitateei "):
+        from .historical import opinion
+        return opinion(url, pages, issuer_page)
+    if ((source == "clm" and "Ejercicio" not in cover) or
+            (source == "galicia" and (cover.startswith("EXERCICIO ") or cover.partition(" Cod. Validación:")[0].endswith("]")))):
+        from .historical import repeated
+        return repeated(source, url, pages, issuer_page)
+    if source == "aragon" and "ejercicio" not in norm(cover):
+        from .historical import record
+        hit = re.fullmatch(r"(.+?) Informe de fiscalización (.+)", cover)
+        check(hit and words(hit[1]) == words(BODIES[source]) and
+              words(pages[1]).startswith(words("Informe de fiscalización "+hit[2]+" El Consejo")) and
+              file.startswith("informe-definitivo-") and
+              words(re.sub(r"(-\d+)?\.pdf$", "", file.removeprefix("informe-definitivo-"))) in words(hit[2])
+              and len(file) > 40, "index_mismatch")
+        return record(source, url, hit[2], 1, issuer_page, corroboration_page=2)
     number = None
     if source == "cataluna":
         if re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", file):
@@ -102,7 +121,17 @@ def identify(source, url, pages):
             def heading(text):
                 return words(re.sub(r"\ben (?:los|las) ", "en ", norm(text)))
 
-            expected = heading(hit[1]+" "+hit[2])
+            topic = re.fullmatch(r"(.+?) del (Ayuntamiento de .+)", hit[1])
+            if heading(hit[1]+" "+hit[2]) in heading(pages[1])[:360]:
+                topic = None
+            if topic:
+                check(len(pages) >= 4, "missing_scope")
+                labels = re.split(", | y ", norm(topic[1]))
+                scope = norm(pages[3])
+                check(len(labels) >= 2 and "objetivo y alcance" in scope and
+                      "ejercicio "+hit[2] in scope and all("• "+label+" " in scope.replace(":", " ")
+                                                           for label in labels), "scope_mismatch")
+            expected = heading((topic[2] if topic else hit[1])+" "+hit[2])
             for page in pages[1:3]:
                 check(words(page).startswith("informedefiscalizacion") and
                       expected in heading(page)[:360],

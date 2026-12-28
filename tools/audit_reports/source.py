@@ -104,8 +104,15 @@ def resolution(body, record):
 def headings(pages, record):
     cover = clean(pages[0])
     match = re.fullmatch(r"N\.º ([0-9.]+) (.+)", cover)
-    check(match and match[1].replace(".", "") == record["number"]
-          and norm(match[2]) == norm(record["title"]), "Portada incompatible")
+    check(match and match[1].replace(".", "") == record["number"], "Portada incompatible")
+    contrast = {}
+    if norm(match[2]) != norm(record["title"]):
+        def subject(title):
+            return re.fullmatch(r"informe de fiscalizacion (?:de|sobre) (.{30,})", norm(title))
+
+        left, right = subject(match[2]), subject(record["title"])
+        check(left and right and left[1] == right[1], "Portada incompatible")
+        contrast = dict(cover_title=match[2], title_discrepancy="preposition", cover_page=1)
     hits = []
     for i, page in enumerate(pages, 1):
         for line in page.splitlines():
@@ -113,7 +120,7 @@ def headings(pages, record):
             if re.fullmatch(r"[IVX]+\. (?:CONCLUSIONES(?: Y RECOMENDACIONES)?|RECOMENDACIONES|"
                             r"SEGUIMIENTO DE LAS RECOMENDACIONES(?: [A-ZÁÉÍÓÚÑ ]+)?[ ]*INFORMES)", label):
                 hits.append(dict(heading=label, page=i, url=record["report_url"] + f"#page={i}"))
-    return dict(pages_scanned=len(pages), headings=hits[:10], truncated=len(hits) > 10)
+    return dict(pages_scanned=len(pages), headings=hits[:10], truncated=len(hits) > 10, **contrast)
 
 
 def inspect_pdf(body, record):

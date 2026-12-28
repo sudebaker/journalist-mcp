@@ -44,9 +44,45 @@ Los informes admitidos por portada solo acreditan identificación y ejercicio. E
 | tccsp | Resolución | + 671/2023, estima p. 15 (a1e1ab42a7) | 485/2024, estima p. 18 (c9c12d5c43) |
 | valencia | ASOCEX | Tamaño excesivo | + Portada, ejercicio 2023 (e88931d534) |
 
-## Qué queda por contrastar
+## Pendientes al cierre de la primera pasada (PR #78)
 
 - Hay al menos una admisión en 20 organismos. Quedan sin admisión en esta muestra la fiscalización de Andalucía, Baleares, Castilla-La Mancha, Castilla y León y Galicia. En Baleares la discrepancia Eivissa/Ibiza requiere anclaje documental. En Galicia un código de actuación puede repetirse en distintos municipios. En Castilla y León hace falta reconciliar documentos distintos. No se deduce ausencia de actividad.
 - Los 13 PDF no admitidos comprenden dos revisiones multifuente y once documentos sin contraste suficiente. Se mantienen los límites de tamaño, redirección e integridad. Las discordancias de año, título, localizador o emisor no se salvan mediante aproximación.
 - Cuatro de las 19 resoluciones identificadas no tienen primer punto automático. Hay órdenes ambiguas o compuestas, como la 997/2023 del TACRC. No se reduce una decisión mixta a un resultado único. La verificación de un primer punto tampoco acredita el resto del fallo, firmeza o ejecución.
 - Para certificar cobertura histórica hacen falta inventarios por periodo con paginación agotada, revisiones y rectificaciones trazadas, y contraste independiente de los totales cuando el órgano los publique. Dos cortes no son un censo.
+
+## Segunda pasada sobre los 13 PDF pendientes
+
+Sobre los mismos originales se recuperaron las 13 fichas restantes. Se añadieron dos informes completos del catálogo departamental de Andalucía, cuyos antiguos enlaces de ASOCEX devolvían 404. La concordancia se establece por código y contenido. Al no disponer de los bytes de los enlaces rotos, no se puede certificar que fueran versiones idénticas. Las 45 fichas de 25 organismos y los 16 primeros puntos se leyeron en un MCP aislado autenticado con contraste de SHA-256 y de página para los fallos. La muestra sirve para probar estos formatos, sin extrapolar tasas a otros años.
+
+| Organismo | Evidencia y límite |
+|---|---|
+| Baleares | Informe 226/2023, ejercicio 2021. La ficha y la portada tienen denominaciones distintas. El número, el título del PDF y la fecha se corroboran en la página 41. Se exponen la discrepancia y los dos textos, sin resolver alias. |
+| Castilla-La Mancha | Ejercicio 2021. El texto intercalado de portada se contrasta con pies completos en páginas 2 y 3 y el emisor en páginas interiores. |
+| Castilla y León | Acuerdos 41/2026 y 32/2025. Certificado, portada e índice en páginas 1–3. El plan es de 2023 y 2024 respectivamente. Buscar por título. Sin ejercicio atribuido ni resolución parlamentaria comprobada. |
+| Galicia | 1902025-01, ejercicio 2024, y 1702024-09, ejercicio sin determinar. Se cotejan páginas 1, 3 y 6. El código de actuación por sí solo no identifica un municipio. |
+| Aragón | El informe de digitalización tiene título repetido y carece de ejercicio acreditado. En el tribunal, la declaración JavaScript del visor no es un segundo enlace. Acuerdo 27/2026, estimación parcial en página 21. |
+| Navarra | El índice abrevia la portada. Las materias se contrastan con los objetivos y el alcance en página 4. |
+| Madrid | Cuenta General, ejercicio 2022, páginas 9–10. En contratación, la lista contrastada de nuevo enlaza exactamente la resolución 450/2023 y el expediente 443/2023. El nombre del fichero solo da el segundo. |
+| País Vasco | El dictamen identifica la elección de 21 de abril de 2024 en dos idiomas. Esta fecha no se usa como ejercicio ni fecha de aprobación. |
+| Tribunal de Cuentas | 1607 y BOE-A-2025-16947. La ficha usa «sobre» y la portada «de». Se conserva la variante y se exige igualdad del resto del título y del número. |
+| Andalucía (adicionales) | OE 21/2020, ejercicio 2020, SHA-256 prefijo 626cbf9e63. SL 16/2023, ejercicio 2021, prefijo a865e2e5d2. Se cruzan listado, portada y página 3, excluyendo resúmenes. |
+
+### Reproducción del catálogo andaluz
+
+Desde la raíz, usar un directorio privado nuevo y una cola por vista. La prueba utilizó capturas oficiales preservadas del listado y de los PDF con las funciones de descubrimiento y admisión. Los números de candidato dependen del orden local.
+
+```sh
+umask 077
+export PYTHONPATH="$PWD/tools"
+mkdir -m 700 originales
+python3 -m audit_reports.discover andalucia vista.db --listing-root originales --limit 20 \
+  --reference 'https://www.ccuentas.es/organismos-y-empresas-publicas?field_ejercicio_year_inf_value=2020&page=1'
+# Elegir el candidato del listado y contrastar el código antes de usar --admit.
+python3 -m audit_reports.discover andalucia vista.db --root originales --stage "${CANDIDATO:?}"
+python3 -m audit_reports.admission andalucia vista.db originales --candidate "$CANDIDATO"
+```
+
+Para el otro listado usar [Corporaciones locales](https://www.ccuentas.es/corporaciones-locales?field_ejercicio_year_inf_value=2023). Para el tribunal madrileño, conservar el listado con `--listing-root` en la misma raíz que el PDF desde el primer descubrimiento. Si falta la captura original, usar una nueva cola y verificar URL completa y huella. No modificar la primera observación. En la prueba se reutilizó el PDF conservado tras comprobar el enlace exacto de la nueva vista.
+
+Quedan sin ficha cinco cortes de los 50. Asturias bloqueó una redirección, Baleares devolvió otra ficha, el tribunal andaluz presentó referencias en conflicto y Valencia superó el límite de tamaño. El listado de Castilla-La Mancha de 2023 no ofreció candidata. No se suprimieron estas salvaguardas ni se sustituyeron las muestras por otros informes.

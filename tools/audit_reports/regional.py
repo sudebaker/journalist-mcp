@@ -99,6 +99,13 @@ def query(path, args):
                 if "cve" not in args or record["cve"] == args["cve"]:
                     matches.append(dict(record, accepted_at=row[2], checked_at=last[0], check_status=last[1],
                                         **source_status(db, key, params[1])))
+            if "title" in args:
+                from . import reviewed, covers
+                reserved = {v["report"]["sha256"] for v in cyl.catalog().values()}
+                for cover in reviewed.verified_headers(db, covers.VERSION, "cyl:cover-*", "cover_only"):
+                    if cover["sha256"] not in reserved and norm(value) in norm(cover["subject"]):
+                        matches.append(cover)
+                        result["scope"] += " plan_year identifica el plan, no el ejercicio fiscalizado."
     except (OSError, sqlite3.Error):
         return dict(result, status="unavailable")
     except (ValueError, KeyError, TypeError):

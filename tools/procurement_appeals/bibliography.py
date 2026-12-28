@@ -27,12 +27,12 @@ FILES = {
 HEADER = re.compile(r"\bresolucion (?:n[.º]+ )?([0-9]{1,6}/[0-9]{4})\b")
 
 
-def regional(source, url, front):
+def regional(source, url, front, listed=None):
     path = norm(unquote_plus(urlsplit(url).path))
     file = re.fullmatch(REGIONAL[source], path.split("/")[-2 if source == "tacpn" else -1])
-    check(file, "unsupported_locator")
-    short_year = source == "tarc_an" and len(file[2]) == 2
-    number = file[1]+"/"+("20" if short_year else "")+file[2]
+    refs = listed if source == "tacp_md" and listed else (file.groups() if file else ())
+    check(refs, "unsupported_locator")
+    number = refs[0]+"/"+("20" if len(refs[1]) == 2 else "")+refs[1]
     check(re.fullmatch(NUMBER, number), "invalid_number")
     issuer = re.escape(norm(BODIES[source]))
     if source in {"tacp_md", "tarc_an"}:
@@ -52,8 +52,8 @@ def regional(source, url, front):
                    rf"de (\d{{1,2}} de [a-z]+)(?: de (\d{{4}}))?, del {issuer},")
     hit = re.match(pattern, front)
     check(hit, "header_mismatch")
-    if len(file.groups()) == 4:
-        appeal = file[3]+"/"+("20" if short_year else "")+file[4]
+    if len(refs) == 4:
+        appeal = refs[2]+"/"+("20" if len(refs[3]) == 2 else "")+refs[3]
         check(hit[1] == appeal and hit[3] == number[-4:], "reference_mismatch")
     check(hit[3] in (None, number[-4:]), "date_mismatch")
     return number, hit[1], spanish(hit[2]+" de "+number[-4:]), bool(hit[3])
@@ -91,14 +91,14 @@ def central(url, front):
     return header[3], header[1], decided, True
 
 
-def identify(source, url, page, pages=()):
+def identify(source, url, page, pages=(), *, listed=None):
     front = norm(page)
     if source == "tacrc":
         number, appeal, decided, explicit = central(url, front)
     elif source == "tccsp":
         number, appeal, decided, explicit = catalan(url, front, pages)
     elif source in REGIONAL:
-        number, appeal, decided, explicit = regional(source, url, front)
+        number, appeal, decided, explicit = regional(source, url, front, listed)
     else:
         number, appeal, decided, explicit = standard(source, url, front)
     return dict(key=f"{source}:{number}", issuer=BODIES[source], resolution=number, appeal=appeal,
@@ -141,3 +141,25 @@ def standard(source, url, front):
     if source == "cjex":
         check(date[1] + " de " + year in front[hit.end():hit.end()+160], "date_mismatch")
     return number, appeal, decided, bool(date[2])
+
+
+def madrid_listing(root, sha, url):
+    """The old filename identifies only the appeal. Bind the complete URL to both numbers."""
+    from lxml import html
+    from urllib.parse import urljoin
+    from audit_reports.listings import MAX_LIST
+    from common.release_archive import digest
+
+    path = root/(sha+".listing")
+    check(path.is_file() and not path.is_symlink() and path.stat().st_size <= MAX_LIST, "listing_required")
+    body = path.read_bytes()
+    check(digest(body) == sha, "listing_mismatch")
+    anchors = html.fromstring(body.decode("utf8")).xpath("//a[@href]")
+    rows = [a for a in anchors if urljoin("https://www.comunidad.madrid", a.get("href")) == url]
+    check(len(rows) == 1, "ambiguous_listing")
+    labels = rows[0].find_class("buscador-resoluciones-result__link-text")
+    check(len(labels) == 1, "ambiguous_listing")
+    hit = re.fullmatch(r"resolucion (\d+)-(20\d\d) — expediente (\d+)-(20\d\d)", norm(labels[0].text_content()))
+    check(hit and urlsplit(url).path.endswith(f"/expte_{hit[3]}-{hit[4]}_resolucion_web.pdf"),
+          "reference_mismatch")
+    return hit.groups()

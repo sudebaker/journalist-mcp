@@ -177,12 +177,26 @@ def receipt(root, url, sha, key):
     return meta
 
 
-def identify(root, url, sha, key, page):
+def identify(root, url, sha, key, page, read_more=tuple):
     meta = receipt(root, url, sha, key)
     title = " ".join(page.split())
     hit = re.fullmatch(r"Informe ([1-9]\d{0,4}/20\d\d) (.+?) (?:correspondiente al ejercicio|corresponent a l[’']exercici|en el per[ií]odo) "
                        r"(20\d\d)(?:[-–](20\d\d))?", title)
-    check(hit and norm(title).replace("’", "'") == norm(meta["title"]).replace("’", "'") and len(title) <= 400
+    discrepancy = {}
+    if hit and norm(title).replace("’", "'") != norm(meta["title"]).replace("’", "'"):
+        from .cyl import spanish, DATE
+        # The two titles remain distinct. Require an independent, dated repetition in the PDF.
+        stem, sep, word = hit[2].rpartition(" ")
+        check(sep and len(stem) >= 25 and word.isalpha() and
+              re.fullmatch(re.escape(title[:hit.end(2)-len(word)]) + r"[^\W\d_]{3,30}" +
+                           re.escape(title[hit.end(2):]), meta["title"]), "cover_mismatch")
+        pattern = (r"En la sesión de "+DATE+r", el Consejo de la Sindicatura tuvo conocimiento de que "
+                   r"no se habían presentado alegaciones al "+re.escape(title)+r", por lo que devino definitivo")
+        dates = [(i, date) for i, text in enumerate(read_more(), 1) if i > 1
+                 for date in re.findall(pattern, " ".join(text.split()))]
+        check(len(dates) == 1 and spanish(dates[0][1]) == meta["card_approval"], "cover_mismatch")
+        discrepancy = dict(title_discrepancy=True, card_title=meta["title"], corroboration_page=dates[0][0])
+    check(hit and len(title) <= 400
           and int(hit[3]) == meta["start"] and int(hit[4] or hit[3]) == meta["end"], "cover_mismatch")
     check(not re.search(r"@|https?:|\b(?:dni|nif|csv|firma)\b", norm(title)), "unsafe_title")
     return dict(key="balears:cover-"+hit[1], authority="balears", subject=hit[2],
@@ -191,4 +205,6 @@ def identify(root, url, sha, key, page):
                 year=meta["start"] if meta["start"] == meta["end"] else None,
                 years=list(range(meta["start"], meta["end"]+1)), card_approval=meta["card_approval"],
                 dates=dict(approved=None, signed=None, published=None),
-                limits="Título y periodo contrastados. Fecha de aprobación solo según ficha, sin conciliación con el pleno.")
+                **discrepancy, limits=("Título distinto en ficha y PDF. Número, periodo y fecha contrastados. "
+                                       "No se equiparan los nombres." if discrepancy else
+                                       "Título y periodo contrastados. Fecha de aprobación solo según ficha, sin conciliación con el pleno."))
