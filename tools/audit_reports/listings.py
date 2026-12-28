@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 from urllib.parse import quote, urljoin
 
 from .source import check
+from .history import FILTERS, PAGED, same_view, validate, view_url
 
 NAME = r"(?:[a-zA-Z0-9._+(),-]|%(?!2[fFeE]|5[cC]|25|0[0-9A-Fa-f])[0-9a-fA-F]{2})+"
 UUID = r"[a-f0-9-]{36}"
@@ -40,7 +41,7 @@ LISTINGS = {
     "navarra": (
         "https://camaradecomptos.navarra.es/es/actividad/informes",
         r"https://camaradecomptos\.navarra\.es/sites/default/files/assets/files/informes/"
-        r"Informe" + NAME + r"\.pdf",
+        r"(?i:informe)" + NAME + r"\.pdf",
         "ocex",
     ),
     "madrid": (
@@ -118,7 +119,7 @@ LISTINGS = {
     "tacp_md": (
         "https://www.comunidad.madrid/info/tacp/resoluciones",
         r"https://www\.comunidad\.madrid/info/docs/"
-        r"[0-9]{4}/Resoluci" + NAME + r"\.pdf(?:\?VersionId=[\w.-]+)?",
+        r"(?:[0-9]{4}/Resoluci|documents/(?i:resoluci|expte?|expediente))" + NAME + r"\.pdf(?:\?VersionId=[\w.-]+)?",
         "appeals",
     ),
     "tarc_an": (
@@ -141,7 +142,7 @@ LISTINGS = {
     ),
     "tacpn": (
         "https://portalcontratacion.navarra.es/es/todos-acuerdos",
-        r"https://portalcontratacion\.navarra\.es/documents/880958/0/"
+        r"https://portalcontratacion\.navarra\.es/documents/880958/(?:0|1690342)/"
         r"Acuerdo" + NAME + r"\.pdf/" + UUID + r"(?:\?t=[0-9]+)?",
         "appeals",
     ),
@@ -171,14 +172,16 @@ YEARS = range(2023, 2027)
 
 def listing(source, year=None, page=1):
     url, pattern, _ = LISTINGS[source]
-    check(year is None or (source in SERIES and year in YEARS), "Serie no admitida")
-    check(page == 1 or (source == "tarccyl" and 2 <= page <= 100), "Página no admitida")
+    check(year is None or (source in SERIES | FILTERS.keys() and year in YEARS), "Serie no admitida")
+    check(page == 1 or (source in PAGED and 2 <= page <= 200), "Página no admitida")
     if source in SERIES:
         value = str(year or 2026)
         url = url.replace("2026", value)
         pattern = pattern.replace("2026", value)
         if page > 1:
             url += f".nodos,{10 * (page - 1)},10"
+    elif source in PAGED:
+        url = view_url(source, url, year, page)
     return url, pattern
 
 
@@ -199,8 +202,11 @@ class Links(HTMLParser):
         self.source = source
         self.base, self.pattern = listing(source, year, page)
         self.next_page = None
+        self.next_url = (listing(source, year, page + 1)[0]
+                         if source in PAGED and page < 200 and not card else None)
         self.page = page
         self.year = year
+        self.anchor = None
         self.urls = {}
         if card:
             self.base = card_url(source, card)
@@ -209,6 +215,7 @@ class Links(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag != "a":
             return
+        self.anchor = None
         fields = dict(attrs)
         href = (fields.get("href") or "").strip()
         if self.source == "tacgal" and "descargaDocumento" in (fields.get("class") or "").split():
@@ -225,15 +232,26 @@ class Links(HTMLParser):
             href = quote(href, safe=":/%._-")
         if href and len(href) <= 1024:
             dest = urljoin(self.base, href)
-            if self.source == "tarccyl" and self.page < 100 and dest == listing(
-                    self.source, self.year, self.page + 1)[0]:
+            if self.next_url and same_view(dest, self.next_url):
                 self.next_page = self.page + 1
             if self.source == "tarccyl" and ".ficheros/" in dest and dest.startswith(
                     self.base.split("resoluciones-ano-")[0] + "resoluciones-ano-"):
                 check(dest.startswith(self.base.split(".nodos")[0] + "/"), "Listado de ejercicios mezclados")
             if re.fullmatch(self.pattern, dest):
-                self.urls[dest] = None
+                self.anchor = dest
+                self.urls.setdefault(dest, None)
                 check(len(self.urls) <= (1000 if self.source == "euskadi" else 500), "Listado excesivo")
+
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.anchor = None
+
+    def handle_data(self, data):
+        if self.anchor and self.source == "tarc_an" and self.year:
+            match = re.search(r"\b[0-9]+/(20[0-9]{2})\b", data)
+            if match and int(match[1]) != self.year:
+                self.urls[self.anchor] = int(match[1])
 
 
 def attachment(source, card):
@@ -273,10 +291,12 @@ def references(source, body, card=None, *, year=None, page=1, view=None):
         markers = re.findall(rb'<span class="cmNavPage">([0-9]+)</span>', body)
         check(markers and set(markers) == {str(page).encode()}, "Página distinta de la solicitada")
     links = Links(source, card, year, page)
-    links.feed(body.decode("utf-8", errors="replace"))
+    text = body.decode("utf-8", errors="replace")
+    links.feed(text)
     links.close()
     check(links.urls, "Sin referencias reconocibles")
-    if view is not None and source == "tarccyl":
+    validate(source, text, year, page, links.urls)
+    if view is not None and source in PAGED:
         view["next_page"] = links.next_page
     return links.urls
 

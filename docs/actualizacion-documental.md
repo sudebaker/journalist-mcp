@@ -85,3 +85,33 @@ Para TARCCYL usar el valor de `next_page` como siguiente `--page` dentro del mis
 El listado de OARC devolvió 234, 236 y 189 referencias para 2023, 2024 y 2025, respectivamente. Se comprobó el [PDF 1/2024](https://www.contratacion.euskadi.eus/webkpe00-kpeoarc/es/contenidos/resolucion_oarc/1_2024/es_def/adjuntos/Resolucion1_2024.pdf) y su reutilización local. Del [archivo de Castilla y León](https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones) se comprobaron las primeras páginas de esos tres años y la segunda de 2025, diez enlaces por página. Son referencias descubiertas. La validación no incorporó esas series al índice de lectura.
 
 El [buscador del TACRC](https://www.hacienda.gob.es/es-ES/Areas%20Tematicas/Contratacion/TACRC/Paginas/BuscadordeResoluciones.aspx) exige verificación interactiva. Tras completarla en el navegador, guardar únicamente el HTML público de resultados con sus enlaces, sin formularios de sesión, y usar `tacrc --snapshot` tras indicar la cola. Se reconocen rutas relativas y enlaces con espacios y caracteres acentuados. Se contrastó la huella del original 630/2025 del manifiesto. Pendiente comprobar una captura real posterior al control interactivo. El formulario inicial o una captura sin enlaces reconocibles se registran como fallo.
+
+## Ampliación territorial del histórico
+
+Los filtros se aplican al descubrimiento de candidatos. Los documentos requieren revisión antes de estar disponibles en el MCP.
+
+| Organismo | Clave | Alcance del filtro |
+| --- | --- | --- |
+| Cámara de Comptos de Navarra | navarra | Año de publicación del informe, independiente del ejercicio fiscalizado |
+| Tribunal de contratación de Madrid | tacp_md | Año de resolución |
+| Tribunal de contratación de Andalucía | tarc_an | Intervalo de fechas de resolución |
+| Tribunal de contratación de Cataluña | tccsp | Intervalo anual del buscador de resoluciones |
+| Consejo de Cuentas de Castilla y León y Consello de Contas de Galicia | cyl, galicia | Página histórica, sin atribución de año |
+| Tribunales de contratación de Galicia y Navarra | tacgal, tacpn | Página histórica, sin atribución de año |
+
+```sh
+python3 -m audit_reports.discover navarra "$BASE/queue.db" --year 2024 --page 2
+python3 -m audit_reports.discover tarc_an "$BASE/queue.db" --year 2023
+python3 -m audit_reports.discover tarc_an "$BASE/queue.db" --year 2023 --pending
+python3 -m audit_reports.discover tacgal "$BASE/queue.db" --page 46
+```
+
+Para estos ocho portales las páginas van de 1 a 200, una petición por orden. La posición puede variar entre revisiones. Seguir `next_page` cuando esté disponible. La ausencia de continuación o de enlaces reconocibles no permite certificar el final del archivo. Sin año se mantiene la vista ordinaria del portal. En los cuatro filtros anuales (2023–2026), `view_links` registra URL y consulta por filtro, incluso si ya existía la candidata. El campo `new` cuenta altas en la cola del organismo. La opción `--pending --year` devuelve las candidatas vistas en ese año, incluso tras un fallo posterior. Comparar con el estado del último intento en `scans` y `scan_views`.
+
+En Andalucía, si el año de la numeración del título difiere del filtro, `title_year_conflict` muestra el año discordante y `--stage-next` pide revisión. Los directorios de carga no acreditan el año de resolución. En la muestra real el portal devolvió 12/2024 al filtrar 2023 y 33/2026 al filtrar 2025. No reasignar sin consultar el original.
+
+Las demás fuentes HTML admiten `--snapshot` con los mismos patrones de enlace del portal, sin año automático ni procedencia remota acreditada. Guardar solo la lista pública de resultados y excluir cookies, sesiones y campos privados. En las fuentes con formularios POST, protección interactiva, filtros JavaScript o directorios sin serie contrastada, esta opción conserva el trabajo de selección del operador. No automatiza el formulario. OARC y TARCCYL conservan su circuito específico.
+
+### Alcance de la comprobación
+
+Se procesaron 22 vistas públicas en una cola de pruebas. Para cada uno de los cuatro filtros se comprobó la primera página de 2023, 2024 y 2025 y la segunda de 2024 (160 enlaces). Se verificó la segunda página de ambos órganos de cuentas, las páginas 3 y 46 de TACGal y 2 y 20 del tribunal navarro (110 enlaces sin filtro anual). Uno ya figuraba en el manifiesto. El conjunto de 269 candidatas no constituye una cifra de resoluciones únicas, una cobertura anual completa ni una carga en el índice de consulta.

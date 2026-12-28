@@ -279,3 +279,59 @@ def test_tacrc_public_capture_normalizes_text_without_admitting_external(archive
     result = discover.discover(archive, "tacrc", never, 1, page)
     assert result["status"] == "local_snapshot" and result["links"] == 1
     assert unquote(result["sample"][0]["url"]) == "https://www.hacienda.gob.es" + raw
+
+
+def test_publication_filter_tracks_actual_view_not_file_name(archive, tmp_path):
+    link = "/sites/default/files/assets/files/informes/informeDemo2021.pdf"
+    html = f"""<input name="field_fecha_publicacion_value" value="2024">
+        <a href="?field_fecha_publicacion_value=2024&amp;page=0" aria-current="page">1</a>
+        <a href="?field_fecha_publicacion_value=2024&amp;page=1">2</a>
+        <time datetime="2024-06-02"></time><a href="{link}">PDF</a></html>""".encode()
+    get = lambda *_: (html, None)
+    result = discover.discover(archive, "navarra", get, 1, year=2024)
+    assert result["year_basis"] == "publication" and result["next_page"] == 2
+    assert discover.discover(archive, "navarra", get, 1, year=2024)["new"] == 0
+    assert discover.discover(archive, "navarra", get, 1, year=2025)["status"] == "failed"
+    assert discover.discover(archive, "navarra", get, 1, year=2024, page=2)["status"] == "failed"
+    assert discover.pending(archive, "navarra", 1, year=2024)["pending"] == 1
+    assert discover.pending(archive, "navarra", 1, year=2025)["pending"] == 0
+    with pytest.raises(ValueError):
+        discover.stage(archive, "navarra", result["sample"][0]["candidate"], tmp_path, never, year=2025)
+
+
+def test_discrepant_title_is_not_automatically_selected(archive):
+    body = b"""<input name="field_res_num_fecha_fecha_value" value="2023-01-01">
+        <input name="field_res_num_fecha_fecha_value_1" value="2023-12-31">
+        <li class="page-item simp-el active"><span class="page-link">1</span></li>
+        <a href="/sites/default/files/2026-03/ResolucionDemo.pdf">Demo 999/2024</a>
+        <time datetime="2023-12-12"></time></html>"""
+    result = discover.discover(archive, "tarc_an", lambda *_: (body, None), 1, year=2023)
+    assert result["title_year_conflicts"] == 1
+    assert result["sample"][0]["title_year_conflict"] == 2024
+    assert discover.pending(archive, "tarc_an", 1, unstaged=True)["sample"][0]["manual"]
+    mixed = body.replace(b"2023-12-12", b"2024-01-03")
+    assert discover.discover(archive, "tarc_an", lambda *_: (mixed, None), 1, year=2023)["new"] is None
+
+
+def test_historical_capture_no_claim_of_portal_query(archive, tmp_path):
+    path = tmp_path / "list.html"
+    path.write_text('<a href="/admin/uploads/if-demo.pdf"></a></html>')
+    result = discover.discover(archive, "madrid", never, 1, path)
+    assert result["listing"] is None and result["status"] == "local_snapshot"
+    assert result["sample"][0]["origin"] == "local_snapshot"
+    assert "year" not in result and "page" not in result
+
+
+@pytest.mark.parametrize("source,page,marker,link", [
+    ("tacgal", 46, '<li class="active page-item"><span class="page-link">46<', '<a class="descargaDocumento" id="999111"></a>'),
+    ("tacpn", 20, 'title="Página 20 de 50"', '<a href="/documents/880958/1690342/Acuerdo+demo.pdf/' + "a"*36 + '"></a>'),
+    ("galicia", 2, '<li class="pager-current">2</li>', '<a href="/sites/consello_de_contas/files/contents/documents/2024/Demo.pdf"></a>'),
+    ("cyl", 2, '<span class="cmNavPage">2</span>', '<a href="/es/informes/informes/demo"></a>'),
+])
+def test_archive_pagination_rejects_repeated_view(archive, source, page, marker, link):
+    def get(*_):
+        return (f'<html>{marker} {link}</html>'.encode(), None)
+
+    assert discover.discover(archive, source, get, 1, page=page)["new"] == 1
+    result = discover.discover(archive, source, get, 1, page=page+1)
+    assert result["status"] == "failed" and result["pending"] == 1

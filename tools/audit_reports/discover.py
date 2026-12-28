@@ -12,6 +12,7 @@ import requests
 
 from common.release_archive import digest
 from . import cyl
+from .history import FILTERS, PAGED
 from .listings import (CAPTURES, CARDS, LISTINGS, MAX_LIST, SERIES, YEARS, admissible,
                        attachment, card_url, document, listing, references)
 from .reviewed import catalog
@@ -45,13 +46,20 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1):
     db.execute("""CREATE TABLE IF NOT EXISTS scan_views (
         source TEXT, checked TEXT, listing TEXT, year INTEGER, page INTEGER, next_page INTEGER,
         PRIMARY KEY(source,checked))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS view_links (
+        source TEXT, year INTEGER, url TEXT, checked TEXT, title_conflict INTEGER,
+        PRIMARY KEY(source,checked,url))""")
     result = dict(source=source, listing=url, scope="partial", new=None)
     if year:
-        result.update(year=year, page=page)
+        result.update(year=year, year_basis=FILTERS.get(source, "resolution"))
+    if year or source in PAGED:
+        result.update(page=page)
     sha = None
     try:
         if snapshot:
-            check(source in CAPTURES and snapshot.is_file(), "Captura incompatible")
+            check(snapshot.is_file() and not year and page == 1, "Captura incompatible")
+            result.update(listing=None, origin="local_snapshot")
+            result.pop("page", None)
             with snapshot.open("rb") as stream:
                 body = stream.read(MAX_LIST + 1)
         else:
@@ -59,28 +67,50 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1):
             body, _ = get(url, None, MAX_LIST)
         sha = digest(body)
         links = references(source, body, year=year, page=page, view=result)
+        if snapshot:
+            result.pop("next_page", None)
         now = datetime.now(timezone.utc).isoformat()
         with db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("INSERT INTO scan_views VALUES(?,?,?,?,?,?)",
-                       (source, now, url, year, page, result.get("next_page")))
+                       (source, now, result["listing"], year, page, result.get("next_page")))
             new = 0
             for link in links:
+                if year and source in FILTERS:
+                    db.execute("INSERT INTO view_links VALUES(?,?,?,?,?)",
+                               (source, year, link, now, links[link]))
                 if link not in covered:
                     new += db.execute("INSERT OR IGNORE INTO sightings VALUES(?,?,?,?)",
                                       (source, link, now, sha)).rowcount
             db.execute("INSERT INTO scans VALUES(?,?,?,?,?)", (source, now, mode, sha, len(links)))
+        if year and source == "tarc_an":
+            result["title_year_conflicts"] = sum(v is not None for v in links.values())
         result.update(status=mode, links=len(links), listing_sha=sha, new=new)
     except (ValueError, OSError, requests.RequestException):
         with db:
             now = datetime.now(timezone.utc).isoformat()
             db.execute("INSERT INTO scans VALUES(?,?,?,?,NULL)", (source, now, "failed", sha))
-            db.execute("INSERT INTO scan_views VALUES(?,?,?,?,?,NULL)", (source, now, url, year, page))
+            db.execute("INSERT INTO scan_views VALUES(?,?,?,?,?,NULL)", (source, now, result["listing"], year, page))
         result.update(status="failed")
     return dict(result, **pending(db, source, limit, year=year))
 
 
+def filtered_urls(db, source, year):
+    if source not in FILTERS or year is None:
+        return None
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='view_links'").fetchone():
+        return {}
+    return dict(db.execute("""SELECT url,max(title_conflict) FROM view_links
+        WHERE source=? AND year=? GROUP BY url""", (source, year)))
+
+
 def pending(db, source, limit, after=0, unstaged=False, year=None):
+    observed = filtered_urls(db, source, year)
+    conflicts = {}
+    if source == "tarc_an" and year is None and db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='view_links'").fetchone():
+        conflicts = dict(db.execute("""SELECT url,max(title_conflict) FROM view_links
+            WHERE source=? AND title_conflict IS NOT NULL GROUP BY url""", (source,)))
     covered = reviewed_urls(source)
     db.execute("CREATE TABLE IF NOT EXISTS staged(url TEXT PRIMARY KEY, sha TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS resolved(card TEXT PRIMARY KEY, sha TEXT, url TEXT)")
@@ -92,12 +122,16 @@ def pending(db, source, limit, after=0, unstaged=False, year=None):
     sample = []
     count = 0
     for candidate, link, seen, first_sha, origin, staged in rows:
+        if observed is not None and link not in observed:
+            continue
         if link not in covered and (year is None or admissible(source, link, year)):
             count += 1
             if candidate > after and len(sample) < limit and not (unstaged and staged):
+                conflict = observed.get(link) if observed is not None else conflicts.get(link)
                 sample.append(dict(candidate=candidate, url=link, first_seen=seen, first_listing_sha=first_sha,
                                    origin="local_snapshot" if origin == "local_snapshot" else "portal",
-                                   staged_sha256=staged, manual=source in CARDS - {"oarc", "cyl"}))
+                                   staged_sha256=staged, title_year_conflict=conflict,
+                                   manual=bool(conflict) or source in CARDS - {"oarc", "cyl"}))
     return dict(pending=count, sample=sample)
 
 
@@ -113,6 +147,8 @@ def stage(db, source, candidate, root, get, year=None):
         row = db.execute("SELECT url FROM sightings WHERE source=? AND rowid=?", (source, candidate)).fetchone()
         check(row and admissible(source, row[0], year), "Referencia no admitida")
         url = row[0]
+        observed = filtered_urls(db, source, year)
+        check(observed is None or url in observed, "Referencia fuera de la vista")
         covered = reviewed_urls(source)
         check(url not in covered, "Usa sync para una edición revisada")
         extra = {}
@@ -157,20 +193,22 @@ def main():
     parser.add_argument("queue", type=Path)
     parser.add_argument("--limit", type=int, default=5, choices=range(1, 21))
     parser.add_argument("--after", type=int, default=0, help="Continuar tras el candidato local indicado")
-    parser.add_argument("--year", type=int, choices=YEARS, help="Año de resolución de OARC o TARCCYL")
-    parser.add_argument("--page", type=int, default=1, help="Página de TARCCYL, desde 1")
+    parser.add_argument("--year", type=int, choices=YEARS, help="Año de publicación en Navarra o de resolución en los tribunales compatibles")
+    parser.add_argument("--page", type=int, default=1, help="Página del listado, desde 1")
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--snapshot", type=Path, help="HTML público guardado de Balears, CJEx o TACRC")
+    action.add_argument("--snapshot", type=Path, help="HTML público histórico sin atribución automática de año")
     action.add_argument("--pending", action="store_true", help="Consultar cola sin red")
     action.add_argument("--stage-next", action="store_true", help="Preparar solo el siguiente original pendiente")
     action.add_argument("--stage", type=int, help="Identificador local de un candidato PDF")
     parser.add_argument("--root", type=Path)
     args = parser.parse_args()
-    if args.year and args.source not in SERIES:
+    if args.snapshot and (args.source in SERIES or args.year):
+        parser.error("Captura de HTML sin año y fuera de las series OARC y TARCCYL")
+    if args.year and args.source not in SERIES | FILTERS.keys():
         parser.error("Año no disponible para este organismo")
-    if args.page != 1 and (args.source != "tarccyl" or args.pending or args.stage_next
-                           or args.stage is not None or not 2 <= args.page <= 100):
-        parser.error("Página válida solo al descubrir TARCCYL (1–100)")
+    if args.page != 1 and (args.source not in PAGED or args.snapshot or args.pending or args.stage_next
+                           or args.stage is not None or not 2 <= args.page <= 200):
+        parser.error("Página válida solo para listados paginados (1–200)")
     if (args.stage is None and not args.stage_next) != (args.root is None):
         parser.error("--stage o --stage-next requieren --root")
     if args.after and (not (args.pending or args.stage_next) or args.after < 0):
