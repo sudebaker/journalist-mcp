@@ -75,3 +75,5 @@ Integrados en #65 (2f2686f) INVENTE, CONPREL, BDGEL, Tribunal de Cuentas y Conse
 Tras #69 (861cc67), el [operador territorial](actualizacion-documental.md#descubrimiento-territorial) separa listado, preparación y admisión. Pendientes las series históricas, los buscadores que aún requieren captura y la selección de adjuntos ambiguos. La disponibilidad de enlaces no acredita cobertura de resoluciones.
 
 Tras #70 (d6cf3e1), primera ampliación acotada de [histórico de recursos](actualizacion-documental.md#histórico-de-resoluciones) en Euskadi y Castilla y León. Las referencias siguen en revisión. El buscador estatal requiere verificación humana.
+
+Tras #71 (2409e98), [ampliación territorial del histórico](actualizacion-documental.md#ampliación-territorial-del-histórico) con cuatro filtros de año y cuatro listados paginados adicionales. Pendientes las series automáticas del Tribunal de Cuentas, Asturias, Madrid (Cámara), Cataluña (Sindicatura), Castilla-La Mancha, Euskadi (TVCP), Canarias (ambos), Aragón (ambos), Andalucía (Cámara), Comunitat Valenciana, Balears, CJEx y TACRC. La captura local facilita la preparación sin declarar cobertura histórica.
