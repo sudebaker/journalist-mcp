@@ -16,6 +16,9 @@ REGIONAL = {
 }
 FILES = {
     **REGIONAL,
+    "tacrc": (r"/tacrc/resoluciones/año (20\d\d)/recurso 0*([1-9]\d{0,5})-(20\d\d)"
+              r"(?: [a-z]{2,4} 0*([1-9]\d{0,5})-(20\d\d))? \(res 0*([1-9]\d{0,5})\) "
+              r"(\d\d-\d\d-20\d\d)\.pdf"),
     "tccsp": r"/(20[0-9]{2})/resolucio_num\._([1-9][0-9]*)_([0-9]{4})\.pdf$",
     "cjex": r"/R0*([1-9][0-9]*)-([0-9]{4})\.pdf/",
     "oarc": r"/([1-9][0-9]*)_([0-9]{4})/es_def/adjuntos/Resolucion([0-9]+)_([0-9]{4})\.pdf$",
@@ -64,9 +67,31 @@ def catalan(url, front, pages):
     return header[4], header[5].upper(), datetime.date(int(header[3]), month, int(header[1])).isoformat(), True
 
 
+def central(url, front):
+    from datetime import datetime
+    from urllib.parse import unquote
+    file = re.fullmatch(FILES["tacrc"], unquote(urlsplit(url).path).lower())
+    check(file, "unsupported_locator")
+    issuer = re.escape(norm(BODIES["tacrc"]))
+    header = re.search(rf"\brecurso (?:nº )?({NUMBER}) (?:c\.a\. [a-z ]{{2,55}} ({NUMBER}) )?"
+                       rf"resolucion (?:nº )?({NUMBER}) (?:seccion \d{{1,2}}ª )?resolucion del {issuer} "
+                       rf"en madrid, a (\d{{1,2}} de [a-z]+ de 20\d\d)\.? visto\b", front[:600])
+    check(header and header.start() < 240 and len(re.findall(rf"\bresolucion (?:nº )?{NUMBER}\b",
+          front[:header.end()])) == 1, "header_mismatch")
+    regional = file[4]+"/"+file[5] if file[4] else None
+    check(header[1] == file[2]+"/"+file[3] and header[2] == regional and
+          header[3] == file[6]+"/"+file[1], "locator_mismatch")
+    decided = spanish(header[4])
+    check(decided.startswith(file[1]) and decided == datetime.strptime(file[7], "%d-%m-%Y").date().isoformat(),
+          "date_mismatch")
+    return header[3], header[1], decided, True
+
+
 def identify(source, url, page, pages=()):
     front = norm(page)
-    if source == "tccsp":
+    if source == "tacrc":
+        number, appeal, decided, explicit = central(url, front)
+    elif source == "tccsp":
         number, appeal, decided, explicit = catalan(url, front, pages)
     elif source in REGIONAL:
         number, appeal, decided, explicit = regional(source, url, front)

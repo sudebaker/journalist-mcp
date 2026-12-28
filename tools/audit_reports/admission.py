@@ -31,9 +31,15 @@ def candidates(queue, source, after, limit):
 
 def original(source, row, root):
     _, link, listing_sha, origin, resolved, card_sha, sha = row
-    check(origin == "partial" and listing_sha and re.fullmatch("[0-9a-f]{64}", listing_sha), "portal_required")
+    # Local discovery is only a pointer. Require an independent remote acquisition and PDF checks.
+    direct = source in {"balears", "tacrc"} and origin in {"local_snapshot", "operator_reference"}
+    check((origin == "partial" or direct) and listing_sha and re.fullmatch("[0-9a-f]{64}", listing_sha), "portal_required")
     check(admissible(source, link), "invalid_reference")
-    if source in {"oarc", "asturias"}:
+    if source == "balears":
+        from . import balears
+        check(resolved == link and card_sha, "invalid_card")
+        balears.receipt(root, link, sha, card_sha)
+    elif source in {"oarc", "asturias"}:
         check(resolved and re.fullmatch(attachment(source, link), resolved)
               and card_sha and re.fullmatch("[0-9a-f]{64}", card_sha), "invalid_attachment")
     else:
@@ -103,7 +109,7 @@ def tcu(db, path, url, sha, get):
 
 
 def process(source, row, root, db=None, get=None, review_orders=False):
-    report = source in covers.SOURCES
+    report = source in covers.SOURCES or source == "balears"
     version = covers.VERSION if report else bib.VERSION
     if not report and source not in opaque.SOURCES and source not in bib.FILES and source != "estado":
         return dict(status="review_required", reason="unsupported_layout")
@@ -146,7 +152,11 @@ def process(source, row, root, db=None, get=None, review_orders=False):
         status = admit_header(db, note) if db is not None else "eligible"
         return dict(status=status, key=note["key"], finding=data["finding"], page=data["page"])
     if record is None:
-        if report:
+        if source == "balears":
+            from . import balears
+            record = balears.identify(root, url, sha, row[5], pages[0])
+            check("balears:"+record["report_reference"] not in manifest, "reserved_for_reviewed_catalog")
+        elif report:
             record = covers.identify(source, url, pages)
         elif source in opaque.SOURCES:
             witness = opaque.witness(source, url, root, row[2])
@@ -159,7 +169,12 @@ def process(source, row, root, db=None, get=None, review_orders=False):
             if source == "tccsp":
                 record["canonical_url"] = delivery(source, url)
         check(record["key"] not in manifest, "reserved_for_reviewed_catalog")
-        record.update(sha256=sha, listing_sha256=row[2], listing_reference=row[1], card_sha256=row[5])
+        record.update(sha256=sha, listing_reference=row[1], card_sha256=row[5])
+        if source in {"tacrc", "balears"}:
+            record.update(discovery_origin=row[3], discovery_sha256=row[2],
+                          acquisition="official_card_download" if report else "official_pdf")
+        else:
+            record["listing_sha256"] = row[2]
     result = dict(status="eligible", key=record["key"], verification=record["verification"])
     note = None
     if review_orders and not report:
@@ -181,11 +196,17 @@ def main():
     parser.add_argument("queue", type=Path)
     parser.add_argument("root", type=Path)
     parser.add_argument("--admit", type=Path, help="Índice privado de destino. Por defecto solo revisar")
-    parser.add_argument("--after", type=int, default=0)
+    cursor = parser.add_mutually_exclusive_group()
+    cursor.add_argument("--after", type=int, default=0)
+    cursor.add_argument("--candidate", type=int, help="Admitir únicamente este identificador local")
     parser.add_argument("--limit", type=int, choices=range(1, 11), default=1)
     parser.add_argument("--official-card", action="store_true", help="Permite consultar ficha TCu y XML BOE")
     parser.add_argument("--review-orders", action="store_true", help="Contrastar también el primer punto dispositivo")
     args = parser.parse_args()
+    if args.candidate is not None:
+        if not 1 <= args.candidate < 2**63 or args.limit != 1:
+            parser.error("--candidate requiere un identificador positivo y límite uno")
+        args.after = args.candidate - 1
     if args.review_orders and args.source not in orders.MARKERS:
         parser.error("Órgano sin contraste de fallo")
     if args.after < 0 or (args.official_card and (args.source != "estado" or not args.admit)):
@@ -199,11 +220,13 @@ def main():
     try:
         with closing(sqlite3.connect(args.queue.resolve().as_uri() + "?mode=ro", uri=True)) as queue:
             rows = candidates(queue, args.source, args.after, args.limit + 1)
+            if args.candidate is not None:
+                rows = [r for r in rows if r[0] == args.candidate]
     except sqlite3.Error:
         parser.error("Cola no disponible o incompatible. Ejecuta primero discover y --stage")
     if not rows:
         print(json.dumps(dict(status="no_staged_candidate", results=[], next_after=None)))
-        return 0
+        return int(args.candidate is not None)
     results = []
     start = monotonic()
     with requests.Session() as session, closing(sqlite3.connect(args.admit or ":memory:")) as db:

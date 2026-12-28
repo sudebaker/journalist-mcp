@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
+from urllib.parse import quote
 
 import requests
 
@@ -34,7 +36,7 @@ def reviewed_urls(source):
             if k.startswith(source + ":") for link in (v.get("card"), v["url"]) if link}
 
 
-def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listing_root=None):
+def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listing_root=None, reference=None):
     url, _ = listing(source, year, page)
     if source in SERIES:
         year = year or 2026
@@ -57,7 +59,14 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listin
         result.update(page=page)
     sha = None
     try:
-        if snapshot:
+        if reference:
+            check(source in {"tacrc", "balears"} and not snapshot and not year and page == 1, "invalid_reference")
+            link = quote(reference, safe=":/%._-?=")
+            check(len(link) <= 1024 and admissible(source, link), "invalid_reference")
+            body = link.encode()
+            mode = "operator_reference"
+            result.update(listing=None, origin=mode)
+        elif snapshot:
             check(snapshot.is_file() and not year and page == 1, "Captura incompatible")
             result.update(listing=None, origin="local_snapshot")
             result.pop("page", None)
@@ -67,7 +76,7 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listin
             check(source not in CAPTURES or year and source in ANNUAL, "Se requiere captura")
             body = acquire(get, source, url, year, MAX_LIST)
         sha = digest(body)
-        links = references(source, body, year=year, page=page, view=result)
+        links = {link: None} if reference else references(source, body, year=year, page=page, view=result)
         if listing_root is not None:
             from procurement_appeals import opaque
             check(not snapshot and source in opaque.SOURCES, "unsupported_listing")
@@ -93,6 +102,9 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listin
         if year and source == "tarc_an":
             result["title_year_conflicts"] = sum(v is not None for v in links.values())
         result.update(status=mode, links=len(links), listing_sha=sha, new=new)
+        if reference:
+            row = db.execute("SELECT rowid FROM sightings WHERE source=? AND url=?", (source, link)).fetchone()
+            result["reference_candidate"] = row[0] if row and link not in covered else None
     except (ValueError, OSError, requests.RequestException):
         with db:
             now = datetime.now(timezone.utc).isoformat()
@@ -136,13 +148,13 @@ def pending(db, source, limit, after=0, unstaged=False, year=None):
             if candidate > after and len(sample) < limit and not (unstaged and staged):
                 conflict = observed.get(link) if observed is not None else conflicts.get(link)
                 sample.append(dict(candidate=candidate, url=link, first_seen=seen, first_listing_sha=first_sha,
-                                   origin="local_snapshot" if origin == "local_snapshot" else "portal",
+                                   origin=origin if origin in {"local_snapshot", "operator_reference"} else "portal",
                                    staged_sha256=staged, title_year_conflict=conflict,
                                    manual=bool(conflict) or (is_card(source, link) and source not in {"oarc", "cyl", "asturias"})))
     return dict(pending=count, sample=sample)
 
 
-def stage(db, source, candidate, root, get, year=None):
+def stage(db, source, candidate, root, get, year=None, browser=False):
     """Fetch one previously sighted PDF for inspection, never into an MCP index."""
 
     check(root.is_dir() and not root.is_symlink() and root.stat().st_mode & 0o077 == 0,
@@ -159,6 +171,21 @@ def stage(db, source, candidate, root, get, year=None):
         covered = reviewed_urls(source)
         check(url not in covered, "Usa sync para una edición revisada")
         extra = {}
+        if source == "balears":
+            from . import balears
+            check(browser, "browser_required")
+            prior = db.execute("SELECT d.sha,r.sha FROM staged d JOIN resolved r ON r.card=d.url "
+                               "WHERE d.url=? AND r.url=r.card", (url,)).fetchone()
+            if prior:
+                check(cached(root, prior[0]), "missing_original")
+                balears.receipt(root, url, *prior)
+                return dict(status="review_required", sha256=prior[0], card_sha256=prior[1], url=url, bytes=0)
+            meta, body = balears.download(url)
+            sha = preserve(root, body)
+            key = balears.bind(root, url, sha, meta)
+            db.execute("INSERT INTO resolved VALUES(?,?,?)", (url, key, url))
+            db.execute("INSERT INTO staged VALUES(?,?)", (url, sha))
+            return dict(status="review_required", sha256=sha, card_sha256=key, url=url, bytes=len(body))
         if is_card(source, url):
             card = url
             pattern = attachment(source, card)
@@ -206,6 +233,8 @@ def main():
     parser.add_argument("--year", type=int, choices=YEARS, help="Ejercicio de la vista, consultar year_basis")
     parser.add_argument("--page", type=int, default=1, help="Página del listado, desde 1")
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--reference", help="Enlace oficial de ficha balear o PDF TACRC")
+    parser.add_argument("--browser", action="store_true", help="Permite Chromium temporal para una ficha balear")
     action.add_argument("--snapshot", type=Path, help="HTML público histórico sin atribución automática de año")
     action.add_argument("--pending", action="store_true", help="Consultar cola sin red")
     action.add_argument("--stage-next", action="store_true", help="Preparar solo el siguiente original pendiente")
@@ -213,6 +242,11 @@ def main():
     parser.add_argument("--root", type=Path)
     parser.add_argument("--listing-root", type=Path, help="Conservar vista TACPA/TACGal en el archivo privado")
     args = parser.parse_args()
+    if args.browser and (args.source != "balears" or not args.root):
+        parser.error("--browser solo al preparar una ficha balear")
+    if args.reference is not None and (not args.reference or args.source not in {"tacrc", "balears"}
+                                       or args.year or args.page != 1):
+        parser.error("--reference requiere enlace de Baleares o TACRC")
     if args.listing_root and (args.source not in {"tacpa", "tacgal"} or args.root or args.pending or args.snapshot):
         parser.error("--listing-root solo en descubrimiento remoto TACPA/TACGal")
     if args.snapshot and (args.source in SERIES or args.year):
@@ -228,7 +262,7 @@ def main():
         parser.error("--after requiere --pending o --stage-next y un identificador positivo")
     if args.source == "estado" and args.page > 1 and not args.year:
         parser.error("Para paginar el Tribunal de Cuentas indica --year")
-    if args.source in CAPTURES and not (args.pending or args.snapshot or args.stage or args.stage_next
+    if args.source in CAPTURES and not (args.pending or args.snapshot or args.reference or args.stage or args.stage_next
                                        or (args.year and args.source in ANNUAL)):
         parser.error("Este portal requiere --snapshot con el HTML público renderizado")
     os.umask(0o077)
@@ -238,7 +272,7 @@ def main():
             if not db.execute("SELECT 1 FROM sqlite_master WHERE name='sightings'").fetchone():
                 parser.error("Ejecuta primero el descubrimiento")
             sample = pending(db, args.source, 1, args.after, unstaged=True, year=args.year)["sample"]
-            if not sample or sample[0]["manual"]:
+            if not sample or (sample[0]["manual"] and not args.browser):
                 print(json.dumps(dict(status="manual" if sample else "no_unstaged_candidate", sample=sample)))
                 return 0
             args.stage = sample[0]["candidate"]
@@ -248,13 +282,16 @@ def main():
             result = dict(status="local_queue", **pending(db, args.source, args.limit, args.after, year=args.year))
         elif args.stage is not None:
             try:
-                result = stage(db, args.source, args.stage, args.root, get, year=args.year)
+                result = stage(db, args.source, args.stage, args.root, get, year=args.year, browser=args.browser)
                 result.update(candidate=args.stage)
-            except (ValueError, OSError, requests.RequestException) as exc:
-                result = dict(status="failed", candidate=args.stage, reason=type(exc).__name__)
+            except (ValueError, OSError, requests.RequestException, subprocess.SubprocessError) as exc:
+                reason = type(exc).__name__
+                if isinstance(exc, ValueError) and re.fullmatch(r"[a-z_]{1,60}", str(exc)):
+                    reason = str(exc)
+                result = dict(status="failed", candidate=args.stage, reason=reason)
         else:
             result = discover(db, args.source, get, args.limit, args.snapshot, year=args.year, page=args.page,
-                              listing_root=args.listing_root)
+                              listing_root=args.listing_root, reference=args.reference)
         print(json.dumps(result, ensure_ascii=False))
         return int(result["status"] == "failed")
 

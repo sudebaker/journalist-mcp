@@ -34,3 +34,18 @@ Las rectificaciones andaluzas 6/2026 (p. 7), 8/2026 y 9/2026 (p. 4) deniegan acl
 ## Cierre posterior
 
 La fase 4 exige un cruce reproducible entre fuentes por identidad y periodo con un ejemplo de enlace rechazado, discordancias y denominadores. La fase 5 exige tres encargos ciegos de Journalist-Agent, incluido uno sin información suficiente, midiendo fuentes oficiales, citas, coste y latencia. Estas pruebas no se han realizado para este nuevo catálogo. La integración de código y el despliegue se autorizan por separado.
+
+## Actualización posterior a #76 · Baleares y TACRC
+
+La [adquisición acotada](actualizacion-documental.md#adquisición-balear-y-estatal-desde-una-referencia) amplía la verificación anterior. Los 12 órganos del adaptador OCEX y los 11 tribunales del catálogo tienen ahora al menos una plantilla de admisión comprobada. Es una cuenta de adaptadores, no de cobertura territorial, anual ni de expedientes.
+
+| Referencia oficial | Lectura contrastada por MCP | Preparación |
+|---|---|---|
+| [Baleares 254/2025](https://www.sindicaturaib.org/transparencia/informes?search=6371) | Pollença, ejercicio 2023, p. 1 | CLI en directo, selector catalán |
+| [Baleares 255/2025](https://www.sindicaturaib.org/transparencia/informes?search=6375) | Andratx, ejercicio 2023, p. 1 | Descarga en navegador temporal y reproducción local |
+| [Baleares 256/2025](https://www.sindicaturaib.org/transparencia/informes?search=6385) | Estabilización, periodo 2022–2024, p. 1 | Reproducción de la ficha y PDF oficiales obtenidos en el ensayo |
+| [TACRC 1082/2025](https://www.hacienda.gob.es/tacrc/resoluciones/a%C3%B1o%202025/recurso%200928-2025%20%28res%201082%29%2017-07-2025.pdf#page=9) | 928/2025, 17/07/2025, estima, p. 9 | CLI en directo |
+| [TACRC 1032/2025](https://www.hacienda.gob.es/tacrc/resoluciones/a%C3%B1o%202025/recurso%200666-2025%20%28res%201032%29%2010-07-2025.pdf#page=19) | 666/2025, 10/07/2025, estima, p. 19 | Descarga oficial y reproducción local |
+| [TACRC 177/2025](https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o%202025/Recurso%201660-2024%20MU%20102-2024%20%28Res%20177%29%2007-02-2025.pdf#page=32) | 1660/2024, 07/02/2025, estima parcialmente, p. 32 | Descarga oficial y reproducción local |
+
+En segunda pasada se reutilizaron los seis originales sin abrir el navegador, descargar ni extraer texto. Se probaron también filtros sin coincidencia en la muestra. Quedan pendientes la obtención de resultados del buscador estatal tras la verificación interactiva, contrastar variantes de otras épocas, la conciliación de fechas contradictorias, las revisiones por cambio de contenido y los criterios generales de cierre de fase. Los enlaces estatales proceden de una búsqueda web puntual restringida a originales de Hacienda. No se ha comprobado una página real de resultados del buscador estatal.
