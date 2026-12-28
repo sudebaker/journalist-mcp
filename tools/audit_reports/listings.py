@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 from urllib.parse import quote, urljoin
 
 from .source import check
+from .archives import ANNUAL, annual_content, validate_archive
 from .history import FILTERS, PAGED, same_view, validate, view_url
 
 NAME = r"(?:[a-zA-Z0-9._+(),-]|%(?!2[fFeE]|5[cC]|25|0[0-9A-Fa-f])[0-9a-fA-F]{2})+"
@@ -160,10 +161,31 @@ LISTINGS = {
     "cjex": (
         "https://www.juntaex.es/cjex/resoluciones-de-recursos",
         r"https://www\.juntaex\.es/documents/77055/33562668/"
-        r"R[0-9]+-[0-9]{4}\.pdf/" + UUID + r"\?version=[0-9.]+&t=[0-9]+&download=true",
+        r"RI?[0-9]+-[0-9]{4}\.pdf/" + UUID + r"\?version=[0-9.]+&t=[0-9]+&download=true",
         "appeals",
     ),
 }
+
+
+# Additional direct files in the association directory. Host and issuer path remain fixed.
+EXTRA = {
+    "asturias": r"https://sindicastur\.es/informe/[a-z0-9][a-z0-9-]{1,250}/",
+    "valencia": (r"https://www\.sindicom\.gva\.es/public/Attachment/[0-9]{4}/[0-9]{2}/"
+                 + NAME + r"_(?:cas_firmado|val_signat)\.pdf"),
+    "cataluna": (r"https://www\.sindicatura\.cat/documents/36414/85841/[0-9]{4}_[0-9]+_(?:ca|es)\.pdf"
+                 r"(?:/" + UUID + r"(?:\?version=[0-9.]+&t=[0-9]+)?)?"),
+    "clm": r"https://camaradecuentasclm\.es/wp-content/uploads/[0-9]{4}/[0-9]{2}/" + NAME + r"\.pdf",
+    "andalucia": r"https://www\.ccuentas\.es/files/reports/complete/" + NAME + r"(?i:\.pdf)",
+    "canarias": (r"https://acuentascanarias\.org/(?:informes/[0-9]{4}|wp-content/uploads/"
+                 r"[0-9]{4}/[0-9]{2})/" + NAME + r"(?i:\.pdf)"),
+    "aragon": (r"https://www\.camaracuentasaragon\.es/wp-content/uploads/[0-9]{4}/[0-9]{2}/"
+               r"(?!.*_RD)(?i:(?:[0-9]+_)?(?:informe|pf))" + NAME + r"\.pdf"),
+    "madrid": r"https://www\.camaradecuentasmadrid\.org/admin/uploads/[0-9]+-if-" + NAME + r"\.pdf",
+}
+
+
+def is_card(source, url):
+    return source in CARDS and not (source in {"cataluna", "clm"} and re.fullmatch(EXTRA[source], url))
 
 
 SERIES = {"oarc", "tarccyl"}
@@ -174,18 +196,22 @@ def listing(source, year=None, page=1):
     url, pattern, _ = LISTINGS[source]
     check(year is None or (source in SERIES | FILTERS.keys() and year in YEARS), "Serie no admitida")
     check(page == 1 or (source in PAGED and 2 <= page <= 200), "Página no admitida")
+    if year and source in EXTRA:
+        pattern = "(?:" + pattern + "|" + EXTRA[source] + ")"
     if source in SERIES:
         value = str(year or 2026)
         url = url.replace("2026", value)
         pattern = pattern.replace("2026", value)
         if page > 1:
             url += f".nodos,{10 * (page - 1)},10"
-    elif source in PAGED:
+    elif source in PAGED or source in ANNUAL:
         url = view_url(source, url, year, page)
     return url, pattern
 
 
 def admissible(source, url, year=None):
+    if year is None and source in EXTRA and re.fullmatch(EXTRA[source], url):
+        return True
     years = YEARS if source in SERIES and year is None else (year,)
     return any(re.fullmatch(listing(source, y)[1], url) for y in years)
 
@@ -203,7 +229,7 @@ class Links(HTMLParser):
         self.base, self.pattern = listing(source, year, page)
         self.next_page = None
         self.next_url = (listing(source, year, page + 1)[0]
-                         if source in PAGED and page < 200 and not card else None)
+                         if source in PAGED - {"estado","tacpa"} and page < 200 and not card else None)
         self.page = page
         self.year = year
         self.anchor = None
@@ -228,6 +254,8 @@ class Links(HTMLParser):
                 href = "?CMD=VEROBJ&MLKOB=" + match[1]
         if self.source == "cataluna":
             href = href.partition("?redirect=")[0]
+        if self.source == "asturias" and href.endswith("#informe-definitivo"):
+            href = href.removesuffix("#informe-definitivo")
         if self.source == "tacrc":
             href = quote(href, safe=":/%._-")
         if href and len(href) <= 1024:
@@ -292,12 +320,14 @@ def references(source, body, card=None, *, year=None, page=1, view=None):
         check(markers and set(markers) == {str(page).encode()}, "Página distinta de la solicitada")
     links = Links(source, card, year, page)
     text = body.decode("utf-8", errors="replace")
-    links.feed(text)
+    links.feed(annual_content(source, text, year) if year else text)
     links.close()
-    check(links.urls, "Sin referencias reconocibles")
     validate(source, text, year, page, links.urls)
     if view is not None and source in PAGED:
         view["next_page"] = links.next_page
+    validate_archive(source, text, year, page, links.urls, view)
+    check(links.urls or (view is not None and view.get("directory_reports") == 0),
+          "Sin referencias reconocibles")
     return links.urls
 
 

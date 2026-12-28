@@ -335,3 +335,78 @@ def test_archive_pagination_rejects_repeated_view(archive, source, page, marker,
     assert discover.discover(archive, source, get, 1, page=page)["new"] == 1
     result = discover.discover(archive, source, get, 1, page=page+1)
     assert result["status"] == "failed" and result["pending"] == 1
+
+
+def test_directory_scope_dedup_empty_and_mismatched_selector(archive, tmp_path):
+    link = "https://camaradecuentasclm.es/wp-content/uploads/2026/04/synthetic.pdf"
+
+    def scan(selected, total, body):
+        html = (f'<select name="ocex"><option selected value="{selected}">A</option></select>'
+                '<select name="ano"><option selected value="2024">2024</option></select>'
+                f'Total Informes: {total}</h3>{body}</html>').encode()
+        return discover.discover(archive, "clm", lambda *_: (html, None), 2, year=2024)
+
+    entries = f'<a href="{link}">pdf</a>' * 2 + '<a href="https://other.invalid/doc.pdf">external</a>'
+    assert scan(12, 1, entries)["status"] == "failed"
+    result = scan(22, 2, entries)
+    assert (result["year_basis"], result["links"], result["directory_reports"]) == ("asocex_listing", 1, 2)
+    assert not result["sample"][0]["manual"]
+    assert scan(22, 2, entries)["new"] == 0
+    assert scan(22, 0, entries)["status"] == "failed"
+    empty = scan(22, 0, "")
+    assert empty["status"] == "empty_directory_view" and empty["pending"] == 1
+    assert discover.stage(archive, "clm", result["sample"][0]["candidate"], tmp_path,
+                          lambda *_: (PDF, None), year=2024)["url"] == link
+
+
+def test_euskadi_only_report_column(archive):
+    base = "https://hkee-tvcp.eus/wp-content/uploads/"
+    html = (f'<div id="00000-2024"><table><th>Informes publicados en 2024</th><th>Informe</th>'
+            f'<tr><td>Texto</td><td><a href="{base}report.pdf">pdf</a></td>'
+            f'<td><a href="{base}other.pdf">otro</a></td></tr></table></html>').encode()
+    result = discover.discover(archive, "euskadi", lambda *_: (html, None), 1, year=2024)
+    assert result["links"] == 1 and result["sample"][0]["url"] == base + "report.pdf"
+
+
+def test_public_search_form_fixed_scope_and_page(archive):
+    def get(url, tag, limit, *, form):
+        assert form == {"anioDesde": 2024, "anioHasta": 2024}
+        assert url.endswith("?page=2")
+        return (b'<input name="anioDesde" value="2024"/><input name="anioHasta" value="2024"/>'
+                b'<div data-paginaactual="2" data-totalpaginas="3">'
+                b'<a href="/export/sites/portal/repositorio2/INFORME/2024/I90000.pdf"></a></html>', None)
+
+    result = discover.discover(archive, "estado", get, 1, year=2024, page=2)
+    assert result["next_page"] == 3 and result["new"] == 1
+    with pytest.raises(ValueError):
+        discover.discover(archive, "estado", never, 1, page=2)
+
+
+def test_cjex_rejects_foreign_form_and_discards_session(archive):
+    from audit_reports.archives import PREFIX
+    calls = []
+
+    def get(url, *args, **kwargs):
+        calls.append(url)
+        return f'<form action="https://other.invalid/"><input name="{PREFIX}numResolucionRecursos"></form>'.encode(), None
+
+    get.clear_session = lambda: calls.append("closed")
+    result = discover.discover(archive, "cjex", get, 1, year=2024)
+    assert result["status"] == "failed" and calls == [discover.LISTINGS["cjex"][0], "closed"]
+
+
+def test_tacpa_page_requires_matching_block(archive):
+    body = (b'Documentos 101 a 200 de 220 <a href="?docs=201-300&x=1">Next</a>'
+            b"""<a href="javascript:Abrirobjeto('MLKOB=77')" title="Acuerdo completo"></a></html>""")
+    result = discover.discover(archive, "tacpa", lambda *_: (body, None), 1, page=2)
+    assert result["next_page"] == 3 and result["listed_total"] == 220
+    assert discover.discover(archive, "tacpa", lambda *_: (body, None), 1, page=3)["status"] == "failed"
+
+
+def test_tacpc_mixed_dates_do_not_admit(archive):
+    def get(url, tag, limit, *, form):
+        assert form["chpae_resolucion_fecharesolucion_es_dt_d"] == "01/01/2024"
+        return (b'<a href="/cmsgob1/export/sites/hacienda/contratacion/tacp/TACP_2024/demo.pdf"></a>'
+                b'<span class="doc-date">01-02-2024</span><span class="doc-date">03-01-2025</span></html>', None)
+
+    assert discover.discover(archive, "tacpc", get, 1, year=2024)["new"] is None

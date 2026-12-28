@@ -115,3 +115,34 @@ Las demás fuentes HTML admiten `--snapshot` con los mismos patrones de enlace d
 ### Alcance de la comprobación
 
 Se procesaron 22 vistas públicas en una cola de pruebas. Para cada uno de los cuatro filtros se comprobó la primera página de 2023, 2024 y 2025 y la segunda de 2024 (160 enlaces). Se verificó la segunda página de ambos órganos de cuentas, las páginas 3 y 46 de TACGal y 2 y 20 del tribunal navarro (110 enlaces sin filtro anual). Uno ya figuraba en el manifiesto. El conjunto de 269 candidatas no constituye una cifra de resoluciones únicas, una cobertura anual completa ni una carga en el índice de consulta.
+
+## Archivos de fiscalización y recursos
+
+Las opciones siguientes amplían los modos iniciales de la tabla de descubrimiento. El operador selecciona la vista y registra candidatas en la cola privada. El año admite 2023–2026. Consultar `year_basis` antes de interpretar el filtro.
+
+| Claves | Selección y alcance |
+| --- | --- |
+| cataluna, valencia, andalucia, canarias, balears, asturias, aragon, clm | `--year` en el [directorio ASOCEX](https://asocex.es/informes/), con organismo y año seleccionados. Solo enlaces compatibles del editor oficial |
+| madrid | `--year` en la agrupación de originales de la Cámara de Cuentas |
+| euskadi | `--year` en el panel de publicación del TVCP, columna de informe |
+| estado | `--year` del listado del Tribunal de Cuentas y `--page` desde 1. Se comprueba la página devuelta |
+| tacpc | `--year` de resolución, primera vista del formulario canario |
+| cjex | `--year` de resolución, primera vista del formulario extremeño sin restringir el sentido del fallo |
+| tacpa | `--page` del listado aragonés en bloques de 100 registros. Solo acuerdos completos con enlace reconocido |
+| tacrc | Sigue requiriendo captura pública tras la verificación humana |
+
+```sh
+python3 -m audit_reports.discover clm "$BASE/queue.db" --year 2024
+python3 -m audit_reports.discover estado "$BASE/queue.db" --year 2025 --page 2
+python3 -m audit_reports.discover tacpa "$BASE/queue.db" --page 4
+python3 -m audit_reports.discover cjex "$BASE/queue.db" --year 2025
+python3 -m audit_reports.discover cjex "$BASE/queue.db" --year 2025 --stage-next --root "$BASE/pdf"
+```
+
+CJEx hace dos solicitudes por búsqueda, una para abrir el formulario público y otra para consultar. Verifica el destino, la acción y los filtros. Descarta la sesión al terminar. No escribir en registros ni en la cola la URL de acción con parámetros de sesión. El Tribunal de Cuentas y el tribunal canario utilizan consultas POST de lectura con campos prefijados. Los límites de tamaño y las restricciones de red se mantienen. Sin año explícito, Balears y CJEx conservan la opción de captura local.
+
+El año de catálogo no determina el ejercicio fiscalizado, la fecha de aprobación ni el año de carga del fichero. `directory_reports` cuenta informes según ASOCEX. `links` cuenta URL reconocidas, que pueden ser traducciones, volúmenes o fichas. Ni el valor mayor ni el menor mide por sí solo cobertura. Los acortadores y enlaces externos quedan fuera. Cuando el directorio confirma explícitamente cero informes y no hay enlaces compatibles, `empty_directory_view` conserva la cobertura parcial y la cola previa. Un selector inesperado o una vista con informes pero sin enlaces reconocibles produce fallo.
+
+### Validación en laboratorio
+
+Con vistas de 2025, dos páginas del Tribunal de Cuentas y bloques 4 y 5 del tribunal aragonés se observaron 576 candidatas pendientes en una cola aislada tras descartar referencias ya revisadas. Las páginas pueden cambiar. La [resolución R106/2025 de Extremadura](https://www.juntaex.es/documents/77055/33562668/R106-2025.pdf/df0f67d8-38c2-1b91-f7b3-06f5c36850aa?version=1.0&t=1768978305268&download=true) se preparó en 393.088 bytes y se reutilizó sin nueva transferencia. El directorio para Castilla-La Mancha en 2023 devolvió una vista vacía. Ninguno de estos ensayos certifica una serie completa ni incorpora automáticamente documentos al MCP.

@@ -3,15 +3,20 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from .source import check
+from .archives import ANNUAL, archive_url
 
-FILTERS = {"navarra": "publication", "tacp_md": "resolution",
+PAGE_FILTERS = {"navarra": "publication", "tacp_md": "resolution",
            "tccsp": "resolution", "tarc_an": "resolution"}
-PAGED = set(FILTERS) | {"tarccyl", "cyl", "galicia", "tacgal", "tacpn"}
+FILTERS = PAGE_FILTERS | ANNUAL
+PAGED = set(PAGE_FILTERS) | {"estado", "tacpa", "tarccyl", "cyl", "galicia", "tacgal", "tacpn"}
 CAT_PAGE = "page74bdffe4-cd83-11ea-a60c-005056924a59"
 PORTLET = "com_liferay_asset_publisher_web_portlet_AssetPublisherPortlet_INSTANCE_bJBLb1tjplPX"
 
 
 def view_url(source, base, year, page):
+    if source in ANNUAL or source == "tacpa":
+        check(source != "estado" or page == 1 or year, "La paginación TCu requiere año")
+        return archive_url(source, base, year, page)
     if source == "tccsp":
         query = ""
         if year:
@@ -61,7 +66,7 @@ MARKERS = {
 
 
 def validate(source, text, year, page, urls):
-    if source not in PAGED or source == "tarccyl" or (not year and page == 1):
+    if source in ANNUAL or source == "tacpa" or source not in PAGED or source == "tarccyl" or (not year and page == 1):
         return
     if source in ("navarra", "tacp_md"):
         markers = {int(n)+1 for n in re.findall(r'href="[^"]*[?;]page=([0-9]+)"[^>]*aria-current="page"', text)}
