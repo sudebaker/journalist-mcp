@@ -78,3 +78,37 @@ def test_lifecycle(tmp_path):
     db.commit()
     assert query(path, {"year": 2023})["status"] == "integrity_error"
     db.close()
+
+
+def test_call_reference(tmp_path):
+    from common import bdns_contrast as calls
+
+    path = tmp_path / "test.db"
+    db = sqlite3.connect(path)
+    admit(db, ID, fetch=lambda _: fixture(t_tol_conveni="Conveni (Ref. BDNS 123456)."))
+    args = dict(number=ID, bdns_call="123456")
+
+    def read(**change):
+        return query(path, {**args, **change})["results"][0]["bdns_contrast"]
+
+    assert read()["status"] == "unverified_reference"
+    assert read(bdns_call="12345")["status"] == "no_explicit_reference"
+    for extra in [dict(year=2023), dict(bdns_call=123456), dict(bdns_call="1234567x")]:
+        with pytest.raises(ValueError):
+            read(**extra)
+    assert not calls.references("Importe 123456 EUR, BDNS 123456/1 o BDNS 12345678")
+    fetch = Mock(return_value=json.dumps(dict(codigoBDNS="123456", descripcion="Ayudas de prueba",
+                 fechaRecepcion="2021-12-01", organo=dict(nivel1="LOCAL"))).encode())
+    assert calls.admit(db, "123456", fetch=fetch) == "accepted"
+    assert calls.admit(db, "123456", fetch=fetch) == "reused"
+    fetch.assert_called_once()
+    assert read()["status"] == "documented_reference"
+    assert read()["call"]["received"] == "2021-12-01"
+    with pytest.raises(ValueError):
+        calls.admit(db, "123456", True, lambda _: b'{"codigoBDNS":"234567"}')
+    assert read()["call"]["status"] == "last_good"
+    assert read()["status"] == "unverified_reference"
+    db.execute("UPDATE bdns_calls SET body=x'00' WHERE sha IS NOT NULL")
+    db.commit()
+    assert read()["call"]["status"] == "integrity_error"
+    db.close()

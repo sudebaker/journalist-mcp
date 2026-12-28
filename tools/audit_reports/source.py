@@ -8,7 +8,7 @@ from lxml import etree, html
 
 from official_sources.main import norm
 
-VERSION = "tcu-1"
+VERSION = "tcu-2"
 CATALOG = "https://www.tcu.es/es/fiscalizacion/actividad-fiscalizadora/resultados-de-las-fiscalizaciones/?page=1"
 BOE = "https://www.boe.es/diario_boe/"
 CVE = r"BOE-A-[0-9]{4}-[1-9][0-9]{0,5}"
@@ -71,7 +71,7 @@ def card(body, number):
                 cve=cve, resolution_status="linked" if cve else "no_link_in_card")
 
 
-def resolution(body, record):
+def resolution(body, record, reviewed_publication=None):
     root = etree.fromstring(body, etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False))
     check(root.tag == "documento" and not root.getroottree().docinfo.doctype, "XML incompatible")
     m = root.find("metadatos")
@@ -82,6 +82,13 @@ def resolution(body, record):
     check("comision mixta para las relaciones con el tribunal de cuentas" in title
           and title.rstrip(".").endswith(norm(record["title"]).rstrip(".")), "Objeto no corroborado")
     for field, tag in [("decided", "fecha_disposicion"), ("published", "fecha_publicacion")]:
+        if field == "published" and reviewed_publication is not None:
+            actual = datetime.strptime(m.findtext(tag, ""), "%Y%m%d").date().isoformat()
+            check(reviewed_publication == actual and actual >= record["dates"]["decided"]
+                  and record["dates"]["published"] != actual, "Revisión de publicación incompatible")
+            record["publication_conflict"] = dict(card=record["dates"]["published"], boe=actual,
+                                                   scope="dates.published procede de la ficha. Para publicación cita el BOE.")
+            continue
         check(record["dates"][field] and record["dates"][field].replace("-", "") == m.findtext(tag),
               "Fechas contradictorias")
     paragraphs = []
@@ -120,7 +127,8 @@ def headings(pages, record):
             if re.fullmatch(r"[IVX]+\. (?:CONCLUSIONES(?: Y RECOMENDACIONES)?|RECOMENDACIONES|"
                             r"SEGUIMIENTO DE LAS RECOMENDACIONES(?: [A-ZÁÉÍÓÚÑ ]+)?[ ]*INFORMES)", label):
                 hits.append(dict(heading=label, page=i, url=record["report_url"] + f"#page={i}"))
-    return dict(pages_scanned=len(pages), headings=hits[:10], truncated=len(hits) > 10, **contrast)
+    from common.bdns_contrast import table_refs
+    return dict(bdns_columns=table_refs(pages), pages_scanned=len(pages), headings=hits[:10], truncated=len(hits) > 10, **contrast)
 
 
 def inspect_pdf(body, record):
