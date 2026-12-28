@@ -97,13 +97,21 @@ def test_metadata_adapters():
         endpoint(dict(row, url="https://example.org/"))
 
 
-def test_regional_directory_is_not_document_coverage():
+def test_regional_sources_have_document_queries():
     for topic, expected in (("fiscalización", 14), ("recursos contractuales", 11)):
         result = query(topic=topic, limit=10)
         assert result["total_sources"] == expected
         rows = result["results"] + query(topic=topic, offset=result["next_offset"])["results"]
         assert len({r["id"] for r in rows}) == expected
         for row in rows:
-            if row["status"] == "selector":
-                assert row["measures"] == ["directorio"] and not row["related_tools"]
-                assert "example_query" not in row
+            assert row["status"] == "muestra"
+            assert row["related_tools"] and "directorio" not in row["measures"]
+            if "directory" in row:
+                assert row["example_query"] and row["url"] != row["directory"]
+
+
+def test_multi_year_report_not_indexed_by_signature():
+    for year in ("2023", "2024"):
+        hit = query(id="clm.fiscalizacion", period=year)["results"]
+        assert len(hit) == 1 and not hit[0]["gaps"]
+    assert not query(id="clm.fiscalizacion", period="2026")["results"]

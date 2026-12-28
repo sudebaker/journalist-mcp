@@ -12,6 +12,12 @@ BODIES = {"navarra": "Cámara de Comptos de Navarra", "madrid": "Cámara de Cuen
 
 
 TOPICAL = {
+    "asturias": "Sindicatura de Cuentas del Principado de Asturias",
+    "balears": "Sindicatura de Comptes de les Illes Balears",
+    "cataluna": "Sindicatura de Comptes de Catalunya",
+    "clm": "Cámara de Cuentas de Castilla-La Mancha",
+    "euskadi": "Tribunal Vasco de Cuentas Públicas",
+    "galicia": "Consello de Contas de Galicia",
     "andalucia": "Cámara de Cuentas de Andalucía",
     "aragon": "Cámara de Cuentas de Aragón",
     "canarias": "Audiencia de Cuentas de Canarias",
@@ -25,21 +31,40 @@ def scoped_report(key, meta, pages):
     def verify(i, anchor):
         check(1 <= i <= len(pages) and norm(anchor) and norm(anchor) in norm(pages[i-1]),
               "Revisar página y referencia")
+        if meta.get("url_kind") == "official_card":
+            return dict(page=i, url=meta["url"], url_kind="official_card")
         return dict(page=i, url=meta["url"] + f"#page={i}")
 
     scope = verify(meta["scope_page"], meta["scope_anchor"])
     years = meta["years"]
     check(years and sorted(set(years)) == years and
           all(str(y) in meta["scope_anchor"] for y in years), "Ejercicios incompatibles")
-    when, i, anchor = meta["approval"]
-    approval = verify(i, anchor)
-    date = re.search(DATE, anchor)
-    check(date and spanish(date[1]) == when, "Aprobación incompatible")
+    dates = dict(approved=None, signed=None, published=None)
+    evidence = {k: meta[k] for k in ("scope_note", "url_kind", "card") if k in meta}
+    for field, role in (("approval", "approved"), ("signature", "signed"), ("publication", "published")):
+        if field not in meta:
+            continue
+        when, i, anchor = meta[field]
+        evidence[field + "_reference"] = verify(i, anchor)
+        match = re.search(DATE, anchor)
+        if match:
+            parsed = spanish(match[1])
+        else:
+            numeric = re.search(r"\b\d{2}([/-])\d{2}\1\d{4}\b", anchor)
+            check(numeric, "Fecha ausente")
+            parsed = datetime.strptime(numeric[0].replace("-", "/"), "%d/%m/%Y").date().isoformat()
+        check(parsed == when, "Fecha incompatible")
+        dates[role] = parsed
+    check(any(dates.values()), "Sin fecha documentada")
+    if meta.get("card_approval") and meta["card_approval"] != dates["approved"]:
+        evidence["approval_conflict"] = dict(official_card=meta["card_approval"], pdf=dates["approved"],
+                                             status="unresolved")
+        dates["approved"] = None
     navigation = [dict(heading=h, **verify(j, h)) for j, h in meta["sections"].items()]
     check(0 < len(navigation) <= 10, "Revisar secciones")
     return dict(key=key, authority=key.split(":")[0], subject=meta["subject"], years=years,
                 year=years[0] if len(years) == 1 else None, sha256=meta["sha256"], url=meta["url"],
-                dates=dict(approved=when, signed=None, published=None), approval_reference=approval,
+                dates=dates, **evidence,
                 period_reference=scope, navigation=navigation, resolution_status="not_verified")
 
 

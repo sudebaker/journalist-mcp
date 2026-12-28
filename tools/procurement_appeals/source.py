@@ -23,11 +23,89 @@ REGIONAL = {
     "tacpn": "Tribunal Administrativo de Contratos Públicos de Navarra",
 }
 BODIES.update(REGIONAL)
+SPANISH_REVIEW = {
+    "tacpa": "Tribunal Administrativo de Contratos Públicos de Aragón",
+    "tacpc": "Tribunal Administrativo de Contratos Públicos de la Comunidad Autónoma de Canarias",
+    "tarccyl": "Tribunal Administrativo de Recursos Contractuales de Castilla y León",
+    "oarc": "Órgano Administrativo de Recursos Contractuales de la Comunidad Autónoma de Euskadi",
+    "cjex": "Comisión Jurídica de Extremadura",
+}
+BODIES.update(SPANISH_REVIEW)
 CAT_NUMBER = r"N-[0-9]{4}-[0-9]{4}"
 MONTHS = {
     "tacgal": "xaneiro febreiro marzo abril maio xuño xullo agosto setembro outubro novembro decembro",
     "tccsp": "gener febrer març abril maig juny juliol agost setembre octubre novembre desembre",
 }
+
+
+# References from the first page, separate from the procurement file in the ruling.
+HEADERS = {
+    "tacpa": r"re (?P<appeal>\d+/\d{4}) acuerdo ",
+    "tarccyl": r"recurso (?P<appeal>\d+/\d{4}) resolucion ",
+    "tacpc": r"remc (?P<appeal>\d+-\d{4}) .{1,100}?resolucion nº\. ",
+    "oarc": r"(?P<appeal>eb \d{4}/\d+) resolucion ",
+    "cjex": r"resolucion nº ",
+}
+APPEAL_PATTERNS = {"tccsp": CAT_NUMBER, "oarc": r"EB [0-9]{4}/[0-9]{1,6}",
+                   "tacpc": r"[1-9][0-9]{0,5}-[0-9]{4}"}
+PADDED_NUMBER = r"[0-9]{3}/[0-9]{4}"
+
+
+def spanish_review(key, meta, pages):
+    tribunal, number = key.split(":")
+    front = norm(pages[0])
+    check(norm(SPANISH_REVIEW[tribunal]) in front and norm(meta["header_reference"]) in front,
+          "Cabecera incompatible")
+    match = re.search(HEADERS[tribunal] + r"(\d+[-/]\d{4})\b", front)
+    check(match and match.groups()[-1].replace("-", "/") == number, "Resolución incompatible")
+    check(match.groupdict().get("appeal") == (norm(meta["appeal"]) if meta["appeal"] else None),
+          "Referencia del recurso incompatible")
+    published_number = match.groups()[-1]
+    short = re.search(re.escape(published_number) + r", de (\d{1,2} de [a-z]+)\b", norm(meta["header_reference"]))
+    check(short and spanish(short[1] + " de " + number[-4:]) == meta["decided"], "Fecha incompatible")
+
+    normalized = [norm(p) for p in pages]
+    i, j = meta["decision_page"], meta["notice_page"]
+    check(1 <= i <= j <= len(pages), "Localizadores inválidos")
+    # The heading can be alone at the bottom of the preceding physical page.
+    marker = "iii. acuerdo" if tribunal == "tacpa" else "resuelve"
+    hits = [n for n, p in enumerate(pages, 1)
+            if any(norm(line).rstrip(":") == marker for line in p.splitlines())]
+    check(len(hits) == 1 and hits[0] in (i, i-1), "Parte dispositiva ambigua")
+    page = normalized[i-1]
+    if hits[0] == i:
+        page = page.rsplit(marker, 1)[-1].lstrip(": ")
+    parts = re.match(r"primero[.:]\s*[-–]?\s*(.*?) segundo[.:]", page)
+    check(parts, "Fallo incompleto")
+    first = parts[1]
+    if first.startswith("declarar la terminacion del procedimiento, por perdida del objeto"):
+        outcome = "terminated_loss_of_object"
+    else:
+        verb = re.match(r"(estimar parcialmente|desestimar|estimar|inadmitir)(?: integramente)? el recurso\b", first)
+        check(verb, "Sentido no reconocido")
+        outcome = OUTCOMES[verb[1]]
+    check(norm(meta["buyer"]) in front, "Comprador no corroborado en la primera página")
+    folder = meta["folder"]
+    folders = re.findall(r"\bexpediente (?:de contratacion )?([\w./-]+)", first)
+    check([f.rstrip(".") for f in folders] == ([norm(folder)] if folder else []),
+          "Expediente no corroborado en el fallo")
+    check(re.findall(r"\blote (\d+)\b", first) == ([meta["lot"]] if meta["lot"] else []),
+          "Lote no corroborado")
+    check(norm(meta["buyer"]) in first or (folder and norm(folder) in front),
+          "No se puede asociar el fallo con la cabecera")
+    notice = normalized[j-1]
+    check(re.search(r"recurso contencioso- ?administrativo", notice), "Pie de recursos ausente")
+    definitive = re.search(r"definitiv[oa] en (?:la )?via administrativa", notice)
+    check(definitive or "ejecutiva en sus propios terminos" in notice, "Estado administrativo incierto")
+    lift = re.search(r"(?:segundo|tercero)[.:] ?[-–]? ?(?:levantar la suspension|"
+                     r"acordar,.{0,110}levantamiento de la suspension)", page)
+    return dict(meta, key=key, tribunal=tribunal, issuer=SPANISH_REVIEW[tribunal],
+                resolution=number, published_resolution=published_number, buyer_page=1,
+                lot_scope="specific_lot" if meta["lot"] else "unverified",
+                outcome=outcome, suspension_lifted=True if lift else None,
+                administrative_status="definitive" if definitive else "executive_at_notice",
+                judicial_review="available_at_notice", judicial_history="unverified",
+                implementation="unverified")
 
 
 def territorial(key, meta, pages):
@@ -101,6 +179,8 @@ def extract(key, meta, path, reader=pdf):
     tribunal, number = key.split(":")
     pages = reader(path, meta["sha256"], 81)
     check(0 < len(pages) <= 80, "Documento excesivo o vacío")
+    if tribunal in SPANISH_REVIEW:
+        return spanish_review(key, meta, pages)
     if tribunal in REGIONAL:
         return territorial(key, meta, pages)
     header = clean(pages[0])

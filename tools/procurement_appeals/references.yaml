@@ -94,3 +94,75 @@ tacpn:135/2026:
     - anulando el acto objeto de impugnación
     - retroacción de las actuaciones al momento anterior a la admisión de la oferta anormalmente baja
     - inadmitiendo las alegaciones formuladas respecto al importe de la adjudicación y a la garantía
+tacpa:135/2026:
+  url: https://gd.aragon.es/cgi-bin/ACTA/BRSCGI?CMD=VEROBJ&MLKOB=1479526191818
+  sha256: f0884a42f1603ef35758c97e1902c7e0eb216ee073691b8f8f610dcc3df028f4
+  buyer: Servicio Aragonés de Salud
+  subject: Servicio de limpieza SALUD
+  appeal: 140/2026
+  folder: null
+  lot: null
+  challenged:
+  - pliegos
+  decided: '2026-12-15'
+  header_reference: RE 140/2026 Acuerdo 135/2026, de 15 de diciembre
+  decision_page: 27
+  notice_page: 28
+  scope_note: El contrato se divide en ocho lotes. No se asigna el fallo a cada uno.
+tarccyl:249/2026:
+  url: https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026/resolucion-249-2026.ficheros/103470-Resoluci%C3%B3n%20249-2026%20.pdf
+  sha256: 1024716db2ee0b8dc29d0b95d52430011b37395a41eceaa0bf49de284e5797e9
+  buyer: Ayuntamiento de Aranda de Duero
+  subject: Suministro de energía a dependencias municipales mediante red de calor
+  appeal: 237/2026
+  folder: ABR/SUMIN/2026000042
+  lot: null
+  challenged:
+  - anuncio
+  - pliegos
+  decided: '2026-11-12'
+  header_reference: RECURSO 237/2026 RESOLUCIÓN 249/2026 Resolución 249/2026, de 12 de noviembre
+  decision_page: 4
+  notice_page: 4
+tacpc:382/2026:
+  url: https://www.gobiernodecanarias.org/cmsgob1/export/sites/hacienda/contratacion/tacp/TACP_2026/RES-382-2026-REMC-277-2026.pdf
+  sha256: f16360f9fa26627182cb11a0e7da8b44e16e86e10be0b8ef5f45ecebe0f690eb
+  buyer: Parque Científico y Tecnológico de Tenerife
+  subject: Consultoría y asistencia técnica financiera
+  appeal: 277-2026
+  folder: AG.26.26.4640
+  lot: null
+  challenged:
+  - adjudicación
+  decided: '2026-12-15'
+  header_reference: Resolución nº. 382-2026, de 15 de diciembre
+  decision_page: 22
+  notice_page: 22
+oarc:001/2025:
+  url: https://www.contratacion.euskadi.eus/webkpe00-kpeoarc/es/contenidos/resolucion_oarc/1_2025/es_def/adjuntos/Resolucion1_2025.pdf
+  sha256: 119865d2eafc61c1b3f3b426ac18c4f4c609cf5eb9914821914e8ee16a9c9a41
+  buyer: Centro Internacional de Cultura Contemporánea, S.A.
+  subject: Instalación fotovoltaica en Tabakalera
+  appeal: EB 2024/193
+  folder: null
+  lot: null
+  challenged:
+  - adjudicación
+  decided: '2025-01-03'
+  header_reference: EB 2024/193 Resolución 001/2025, de 3 de enero
+  decision_page: 14
+  notice_page: 15
+cjex:103/2025:
+  url: https://www.juntaex.es/documents/77055/33562668/R103-2025.pdf/d0e2e395-4525-d3de-a775-b4bef8b31f77?version=1.0&t=1766492118014&download=true
+  sha256: 15371b81c03b3d6130efd6248ce9bfc5dd87ff6523714e6b4749abf8b167fcc8
+  buyer: Consorcio de Gestión de Servicios Medioambientales de Badajoz
+  subject: Depuración en municipios de Badajoz
+  appeal: null
+  folder: 111/25
+  lot: '3'
+  challenged:
+  - adjudicación
+  decided: '2025-12-11'
+  header_reference: RESOLUCIÓN Nº 103/2025, DE 11 DE DICIEMBRE
+  decision_page: 20
+  notice_page: 20

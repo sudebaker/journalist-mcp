@@ -1,6 +1,6 @@
 # Catálogo oficial · fase 2
 
-La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 2.0 registra 51 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
+La herramienta `official_sources` selecciona fichas locales de la [auditoría nacional](matriz-fuentes-oficiales.md). La versión 2.1 registra 51 entradas, una de ellas descartada. Es una selección parcial. La licencia declarada por una ficha no implica autorización para publicar originales. Los datos efectivos y la vigencia de cada serie requieren una consulta independiente.
 
 ## Acceso
 
@@ -74,8 +74,8 @@ La entrada `cyl.fiscalizacion` remite a la vista `authority: cyl` de [audit_repo
 
 El contraste de 28/12/2026 recoge los 13 OCEX enlazados por [ASOCEX](https://asocex.es/) y las diez autoridades autonómicas del [directorio del TACRC](https://www.hacienda.gob.es/es-es/areas%20tematicas/contratacion/tacrc/paginas/otrostribunales.aspx). El Tribunal de Cuentas y el TACRC se consultan aparte. Esta relación no determina la competencia sobre un contrato concreto ni incluye todos los órganos locales.
 
-Buscar con `{"topic":"fiscalización","territory":"Aragón"}` o `{"topic":"recursos contractuales","territory":"Cataluña"}`. En las nuevas fichas de muestra, usar `example_query` solo si la herramienta de `related_tools` está autorizada y la edición disponible. `measure=directorio` filtra rutas sin muestra. El estado `selector` no permite contar informes o resoluciones.
+Buscar con `{"topic":"fiscalización","territory":"Aragón"}` o `{"topic":"recursos contractuales","territory":"Cataluña"}`. En las nuevas fichas, usar `example_query` solo si la herramienta de `related_tools` está autorizada y la edición disponible. `directory` conserva la vía de descubrimiento y `url` identifica el documento o su ficha de descarga.
 
-- Fiscalización con muestra en siete comunidades. Solo directorio en Asturias, Cataluña, Castilla-La Mancha, Euskadi, Galicia e Illes Balears.
-- Recursos con muestra en cinco comunidades. Solo directorio en Aragón, Canarias, Castilla y León, Euskadi y Extremadura.
-- Falló la validación TLS desde Matón en los portales fiscalizadores de Galicia y Castilla-La Mancha y en el tribunal de Castilla y León. No se admitieron sus documentos. El enlace antiguo de Aragón devolvía 404 y se sustituyó por la página oficial de acuerdos.
+Los 13 OCEX y los diez órganos autonómicos del directorio tienen al menos un documento revisado por órgano. Se mantienen aparte las dos fuentes estatales. No se afirma exhaustividad por territorio, ejercicio, comprador o tribunal. En una instalación sin las ediciones correspondientes, las fichas catalogadas no acreditan disponibilidad del índice.
+
+La verificación de los portales de Castilla-La Mancha, Galicia y Castilla y León requirió completar temporalmente la cadena TLS con certificados intermedios del emisor validados contra las raíces del sistema. Si la cadena no se valida, detener la descarga. No desactivar la comprobación TLS ni cambiar las raíces del servidor. En Baleares abrir la ficha oficial y seleccionar Informe. El enlace corresponde a la ficha y el hash al PDF.

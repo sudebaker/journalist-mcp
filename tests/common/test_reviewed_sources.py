@@ -150,3 +150,51 @@ def test_galician_suspension_is_separate_from_outcome():
     r = source.extract("tacgal:70/2025", META, None, lambda *_: pages)
     assert r["outcome"] == "dismissed" and r["suspension_lifted"] is True
     assert r["operative_pages"] == [2] and r["notice_page"] == 3
+
+
+def test_conflicting_card_and_pdf_dates():
+    meta = dict(years=[2023], scope_page=1, scope_anchor="Ejercicio 2023",
+                approval=["2025-03-02", 2, "Sesión 02/03/2025"], card_approval="2025-03-04",
+                sections={3: "Conclusiones"}, subject="Tema", sha256="d"*64,
+                url_kind="official_card", url="https://example.org/card")
+    pages = [meta["scope_anchor"], meta["approval"][2], "Conclusiones"]
+    result = ocex.scoped_report("balears:test", meta, pages)
+    assert result["dates"]["approved"] is None
+    assert result["approval_conflict"] == dict(pdf="2025-03-02", official_card="2025-03-04",
+                                               status="unresolved")
+    assert result["navigation"][0]["url"] == meta["url"]
+    with pytest.raises(ValueError):
+        ocex.scoped_report("balears:test", meta, [pages[0], "Sesión 04/03/2025", pages[2]])
+    meta["signature"] = meta.pop("approval")
+    del meta["card_approval"]
+    assert ocex.scoped_report("clm:test", meta, pages)["dates"] == dict(
+        signed="2025-03-02", approved=None, published=None)
+
+
+def test_termination_distinct_from_dismissal():
+    ref = "Recurso 42/2025 Resolución 70/2025, de 5 de septiembre"
+    meta = dict(META, header_reference=ref, decided="2025-09-05", decision_page=2, notice_page=2)
+    header = ref + " " + source.BODIES["tarccyl"] + " Hospital Ficticio expediente ABC/1"
+    order = ("RESUELVE\nPrimero.- Declarar la terminación del procedimiento, por pérdida del objeto, "
+             "lote 3, expediente ABC/1. Segundo.- Notificar. Resolución ejecutiva en sus propios términos. "
+             "Recurso contencioso-administrativo.")
+    key = "tarccyl:70/2025"
+    r = source.spanish_review(key, meta, [header, order])
+    assert r["outcome"] == "terminated_loss_of_object" and r["suspension_lifted"] is None
+    for changes in (dict(appeal="43/2025"), dict(folder="ABC/11"), dict(lot="2"), dict(notice_page=1)):
+        with pytest.raises(ValueError):
+            source.spanish_review(key, dict(meta, **changes), [header, order])
+    with pytest.raises(ValueError):
+        source.spanish_review(key, meta, [header, order.replace("RESUELVE", "ANTECEDENTES")])
+
+
+@pytest.mark.parametrize("body,field,value,wrong", [
+    ("oarc", "resolution", "001/2025", "1/2025"),
+    ("oarc", "appeal", "EB 2024/11", "11/2024"),
+    ("tacpc", "appeal", "12-2025", "12/2025"),
+    ("tacpa", "appeal", "12/2025", "12-2025"),
+])
+def test_local_formats(body, field, value, wrong):
+    assert main.query(None, {"tribunal": body, field: value})["status"] == "unavailable"
+    with pytest.raises(ValueError):
+        main.query(None, {"tribunal": body, field: wrong})

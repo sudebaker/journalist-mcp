@@ -1,9 +1,11 @@
 name: procurement_appeals
 description: >-
   Recursos administrativos de contratación, muestra local. Indica tribunal tacrc (central),
-  tacp_md (Madrid), tarc_an (Andalucía), tacgal (Galicia), tccsp (Cataluña) o tacpn (Navarra).
-  Solo resolution o appeal en número/año (appeal de tccsp N-AAAA-NNNN, en Navarra expediente del tribunal),
-  o folder exacto del expediente. lot opcional en texto. Dos resultados por página,
+  tacp_md (Madrid), tarc_an (Andalucía), tacgal (Galicia), tccsp (Cataluña), tacpn (Navarra),
+  tacpa (Aragón), tacpc (Canarias), tarccyl (Castilla y León), oarc (Euskadi) o cjex (Extremadura).
+  Un solo selector. resolution número/año (oarc NNN/AAAA) o folder contractual exacto
+  o appeal número/año (tccsp N-AAAA-NNNN, oarc EB AAAA/número, tacpc número-AAAA,
+  tacpn expediente del tribunal). lot opcional en texto. Dos resultados por página,
   usa offset con next_offset. Cita URL y páginas de fallo y fundamentos. No infieras
   resultado judicial, pago, ejecución ni ausencia de recursos por falta de registros.
 command: python3
@@ -14,17 +16,19 @@ input_schema:
   additionalProperties: false
   required: [tribunal]
   oneOf: [{required: [resolution]}, {required: [appeal]}, {required: [folder]}]
-  not:
-    anyOf:
-      - required: [appeal]
-        properties: {tribunal: {enum: [tccsp]}, appeal: {pattern: '^[0-9]'}}
-      - required: [appeal]
-        not: {properties: {tribunal: {enum: [tccsp]}}}
-        properties: {appeal: {pattern: '^N-'}}
+  allOf:
+    - if: {properties: {tribunal: {enum: [oarc]}}}
+      then: {properties: {resolution: {pattern: '^[0-9]{3}/[0-9]{4}$'}}}
+      else: {properties: {resolution: {pattern: '^[1-9][0-9]{0,5}/[0-9]{4}$'}}}
+    - anyOf:
+        - properties: {tribunal: {enum: [tccsp]}, appeal: {pattern: '^N-[0-9]{4}-[0-9]{4}$'}}
+        - properties: {tribunal: {enum: [oarc]}, appeal: {pattern: '^EB [0-9]{4}/[0-9]{1,6}$'}}
+        - properties: {tribunal: {enum: [tacpc]}, appeal: {pattern: '^[1-9][0-9]{0,5}-[0-9]{4}$'}}
+        - properties: {tribunal: {not: {enum: [tccsp, oarc, tacpc]}}, appeal: {pattern: '^[1-9][0-9]{0,5}/[0-9]{4}$'}}
   properties:
-    tribunal: {type: string, enum: [tacrc, tacp_md, tarc_an, tacgal, tccsp, tacpn]}
-    resolution: {type: string, pattern: '^[1-9][0-9]{0,5}/[0-9]{4}$'}
-    appeal: {type: string, pattern: '^([1-9][0-9]{0,5}/[0-9]{4}|N-[0-9]{4}-[0-9]{4})$'}
+    tribunal: {type: string, enum: [tacrc, tacp_md, tarc_an, tacgal, tccsp, tacpn, tacpa, tacpc, tarccyl, oarc, cjex]}
+    resolution: {type: string, pattern: '^([1-9][0-9]{0,5}|[0-9]{3})/[0-9]{4}$'}
+    appeal: {type: string, pattern: '^([1-9][0-9]{0,5}[-/][0-9]{4}|N-[0-9]{4}-[0-9]{4}|EB [0-9]{4}/[0-9]{1,6})$'}
     folder: {type: string, minLength: 1, maxLength: 120}
     lot: {type: string, pattern: '^[0-9]{1,6}$'}
     offset: {type: integer, minimum: 0, maximum: 10000}

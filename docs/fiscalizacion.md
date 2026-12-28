@@ -105,3 +105,18 @@ PYTHONPATH=tools python3 -m audit_reports.reviewed ocex "$OCEX_ARCHIVE" 'andaluc
 ```
 
 El operador verifica el PDF revisado hasta 320 páginas para estos formatos, manteniendo el límite de 32 MiB y cuatro millones de bytes extraídos. Comprueba los anclajes revisados del periodo, aprobación y secciones. `years` conserva los ejercicios, `year` queda vacío si hay varios. Un único documento plurianual no genera varios informes. Las fechas sin verificar quedan vacías.
+
+## Seis fuentes territoriales adicionales
+
+Mismo procedimiento de revisión. Localizar la URL y huella en `tools/audit_reports/ocex.yaml`. Consultar con `authority` y `title`, por ejemplo `{"authority":"clm","title":"viviendas"}`. El selector busca en el tema revisado en castellano. El idioma del informe original puede ser distinto.
+
+| Clave del operador | Ejercicios y materia | Evidencia temporal | Páginas físicas verificadas |
+|---|---|---|---|
+| `asturias:2026-178` | Contratación local 2024 | Sesión del 21/10/2026, p. 2 | Conclusiones 11, recomendaciones 16. PDF de informe modificado enlazado desde la ficha |
+| `galicia:1602025-03` | I+D+i marítima 2023, con el alcance adicional del apartado 2.5 | Pleno del 01/12/2026, p. 1 | Ámbito 17, conclusiones 19, recomendaciones 22 |
+| `clm:vivienda-2023-2024` | Vivienda protegida 2023 y 2024 | Firma 17/12/2026, p. 145. Aprobación sin confirmar | Ámbito 14, conclusiones y recomendaciones 16 |
+| `cataluna:3/2026` | Subvenciones del consorcio de formación continua 2022 | Aprobación 24/02/2026, p. 114 | Conclusiones 16, recomendaciones 25 |
+| `euskadi:BOPV-3372-2022` | Cuenta de Zamudio 2020 | Acuerdo 26/05/2022, publicación en el BOPV 26/07/2022, p. 1 | Opinión 3, control interno 4 |
+| `balears:266/2026` | Cuentas del Instituto Mallorquín de Asuntos Sociales 2023 | Sesión del 06/07/2026 en p. 39, fecha de aprobación 09/07/2026 en la ficha | Opinión 19, aprobación 39 |
+
+En Baleares `approval_conflict` conserva ambas fechas y `dates.approved` queda sin determinar. La fecha de la ficha es una observación manual del catálogo público al revisar el documento. Revalidar el PDF local no actualiza la ficha. Abrir la [ficha oficial](https://www.sindicaturaib.org/transparencia/informes?search=7118), seleccionar Informe y comprobar la página física indicada. No añadir un fragmento de página a la URL HTML.

@@ -1,4 +1,4 @@
-version: '2.0'
+version: '2.1'
 checked: '2026-12-28'
 entries:
 - id: navarra.gastos.2026
@@ -686,77 +686,107 @@ entries:
   territory: Cataluña
   publisher: Sindicatura de Comptes de Catalunya
   topic: fiscalización
-  period: null
+  period: '2022'
   dataset: cataluna.fiscalizacion
   resource: cataluna.fiscalizacion
-  url: https://www.sindicatura.cat/es/inicio
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.sindicatura.cat/documents/36414/85841/2026_03_es.pdf/ec3675b4-39eb-7b50-f26e-48bfa8f86a57?version=1.0&t=1795103157013
+  format: PDF
+  status: muestra
+  unit: informe
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://www.sindicatura.cat/es/inicio
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: cataluna
+    title: Consorcio para la Formación Continua de Cataluña
 - id: galicia.fiscalizacion
   territory: Galicia
   publisher: Consello de Contas de Galicia
   topic: fiscalización
-  period: null
+  period: '2023'
   dataset: galicia.fiscalizacion
   resource: galicia.fiscalizacion
-  url: https://www.ccontasgalicia.es/gl
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.ccontasgalicia.es/sites/consello_de_contas/files/contents/documents/2025/Informe_I_D_i_Ambito_Maritimo_G.pdf
+  format: PDF
+  status: muestra
+  unit: informe
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada. Certificado TLS sin validar desde el entorno de revisión.
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Se examinan también periodos de proyectos con ejecución en 2023. Véase el apartado 2.5.
+  directory: https://www.ccontasgalicia.es/gl
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: galicia
+    title: Investigación
 - id: euskadi.fiscalizacion
   territory: Euskadi
   publisher: Tribunal Vasco de Cuentas Públicas
   topic: fiscalización
-  period: null
+  period: '2020'
   dataset: euskadi.fiscalizacion
   resource: euskadi.fiscalizacion
-  url: https://hkee-tvcp.eus/
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.euskadi.eus/bopv2/datos/2022/07/2203372a.pdf
+  format: PDF
+  status: muestra
+  unit: informe
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Acuerdo y anexo publicados en el BOPV. No se presupone que incluyan los papeles de trabajo.
+  directory: https://hkee-tvcp.eus/
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: euskadi
+    title: Cuenta General del Ayuntamiento de Zamudio
 - id: balears.fiscalizacion
   territory: Illes Balears
   publisher: Sindicatura de Comptes de les Illes Balears
   topic: fiscalización
-  period: null
+  period: '2023'
   dataset: balears.fiscalizacion
   resource: balears.fiscalizacion
-  url: https://www.sindicaturaib.org/
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.sindicaturaib.org/transparencia/informes?search=7118
+  format: HTML y PDF
+  status: muestra
+  unit: informe
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Seleccionar Informe en la ficha 266/2026. La fecha de aprobación de la ficha difiere de la sesión indicada en el PDF.
+  directory: https://www.sindicaturaib.org/
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: balears
+    title: Cuentas anuales del Instituto Mallorquín de Asuntos Sociales
 - id: asturias.fiscalizacion
   territory: Asturias
   publisher: Sindicatura de Cuentas del Principado de Asturias
   topic: fiscalización
-  period: null
+  period: '2024'
   dataset: asturias.fiscalizacion
   resource: asturias.fiscalizacion
-  url: https://sindicastur.es/
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://sindicastur.es/wp-content/uploads/2026/11/IDContratacionSPLocal24.pdf
+  format: PDF
+  status: muestra
+  unit: informe
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://sindicastur.es/
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: asturias
+    title: Contratación del sector público local de Asturias
 - id: clm.fiscalizacion
   territory: Castilla-La Mancha
   publisher: Cámara de Cuentas de Castilla-La Mancha
@@ -764,14 +794,24 @@ entries:
   period: null
   dataset: clm.fiscalizacion
   resource: clm.fiscalizacion
-  url: https://camaradecuentasclm.es/
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://camaradecuentasclm.es/wp-content/uploads/2026/12/VPPTCu_2023_2024_INFORME-DEFINITIVO-SEFYCU-7526005.pdf
+  format: PDF
+  status: muestra
+  unit: informe
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada. Certificado TLS sin validar desde el entorno de revisión.
+  - informes
+  date_basis: ejercicios fiscalizados
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://camaradecuentasclm.es/
+  related_tools:
+  - audit_reports
+  example_query:
+    authority: clm
+    title: Promoción y gestión de viviendas de protección pública en Castilla-La Mancha
+  period_range: ['2023', '2024']
+  reviewed_cuts:
+  - {territory: Castilla-La Mancha, period: '2023'}
+  - {territory: Castilla-La Mancha, period: '2024'}
 - id: andalucia.fiscalizacion
   territory: Andalucía
   publisher: Cámara de Cuentas de Andalucía
@@ -856,77 +896,112 @@ entries:
   territory: Aragón
   publisher: Tribunal Administrativo de Contratos Públicos de Aragón
   topic: recursos contractuales
-  period: null
+  period: '2026'
   dataset: tacpa.recursos
   resource: tacpa.recursos
-  url: https://www.aragon.es/tacpa/acuerdos
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://gd.aragon.es/cgi-bin/ACTA/BRSCGI?CMD=VEROBJ&MLKOB=1479526191818
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: El contrato se divide en ocho lotes. No se asigna el fallo a cada uno.
+  directory: https://www.aragon.es/tacpa/acuerdos
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: tacpa
+    resolution: 135/2026
 - id: oarc.recursos
   territory: Euskadi
   publisher: Órgano Administrativo de Recursos Contractuales de la Comunidad Autónoma de Euskadi
   topic: recursos contractuales
-  period: null
+  period: '2025'
   dataset: oarc.recursos
   resource: oarc.recursos
-  url: https://www.contratacion.euskadi.eus/informacion-general-oarc/webkpe00-kpeoarc/es/
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.contratacion.euskadi.eus/webkpe00-kpeoarc/es/contenidos/resolucion_oarc/1_2025/es_def/adjuntos/Resolucion1_2025.pdf
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://www.contratacion.euskadi.eus/informacion-general-oarc/webkpe00-kpeoarc/es/
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: oarc
+    resolution: 001/2025
 - id: tarccyl.recursos
   territory: Castilla y León
   publisher: Tribunal Administrativo de Recursos Contractuales de Castilla y León
   topic: recursos contractuales
-  period: null
+  period: '2026'
   dataset: tarccyl.recursos
   resource: tarccyl.recursos
-  url: https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026/resolucion-249-2026.ficheros/103470-Resoluci%C3%B3n%20249-2026%20.pdf
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada. Certificado TLS sin validar desde el entorno de revisión.
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: tarccyl
+    resolution: 249/2026
 - id: tacpc.recursos
   territory: Canarias
   publisher: Tribunal Administrativo de Contratos Públicos de la Comunidad Autónoma de Canarias
   topic: recursos contractuales
-  period: null
+  period: '2026'
   dataset: tacpc.recursos
   resource: tacpc.recursos
-  url: https://www.gobiernodecanarias.org/hacienda/contratacion/tacp/
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.gobiernodecanarias.org/cmsgob1/export/sites/hacienda/contratacion/tacp/TACP_2026/RES-382-2026-REMC-277-2026.pdf
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://www.gobiernodecanarias.org/hacienda/contratacion/tacp/
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: tacpc
+    resolution: 382/2026
 - id: cjex.recursos
   territory: Extremadura
   publisher: Comisión Jurídica de Extremadura
   topic: recursos contractuales
-  period: null
+  period: '2025'
   dataset: cjex.recursos
   resource: cjex.recursos
-  url: https://www.juntaex.es/cjex
-  format: HTML
-  status: selector
-  unit: directorio
+  url: https://www.juntaex.es/documents/77055/33562668/R103-2025.pdf/d0e2e395-4525-d3de-a775-b4bef8b31f77?version=1.0&t=1766492118014&download=true
+  format: PDF
+  status: muestra
+  unit: resolución administrativa
   measures:
-  - directorio
-  date_basis: sin periodo documental
-  limitation: Solo localización por directorio oficial. Sin documentos indexados ni competencia por expediente acreditada.
+  - recursos
+  - resoluciones
+  date_basis: fecha de resolución
+  limitation: Muestra documental parcial. Sin seguimiento de ejecución.
+  directory: https://www.juntaex.es/cjex
+  related_tools:
+  - procurement_appeals
+  example_query:
+    tribunal: cjex
+    resolution: 103/2025
 - id: tacgal.recursos
   territory: Galicia
   publisher: Tribunal Administrativo de Contratación Pública da Comunidade Autónoma de Galicia
