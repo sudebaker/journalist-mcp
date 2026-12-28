@@ -9,7 +9,7 @@ import sqlite3
 import yaml
 
 from common.release_archive import digest
-from .regional import admit_review, revision
+from .regional import admit_review, revision, source_status
 from .source import check
 
 
@@ -44,7 +44,8 @@ def read(path, name, version, selected):
                 check(last and digest(row[0].encode()) == row[1], "Integridad")
                 r = json.loads(row[0])
                 check(r["key"] == key and r["sha256"] == meta["sha256"], "Identidad")
-                rows.append(dict(r, accepted_at=row[2], checked_at=last[0], check_status=last[1]))
+                rows.append(dict(r, accepted_at=row[2], checked_at=last[0], check_status=last[1],
+                                 **source_status(db, key, args[1])))
     except (OSError, sqlite3.Error):
         return [], "unavailable", 0
     except (ValueError, KeyError, TypeError):

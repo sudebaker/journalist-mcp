@@ -166,3 +166,19 @@ cjex:103/2025:
   header_reference: RESOLUCIÓN Nº 103/2025, DE 11 DE DICIEMBRE
   decision_page: 20
   notice_page: 20
+tacpc:381/2026:
+  url: https://www.gobiernodecanarias.org/cmsgob1/export/sites/hacienda/contratacion/tacp/TACP_2026/RES-381-2026-REMC-289-2026.pdf
+  sha256: 7ce693a27f176cb6dbbee5e1185a1ec976de56eb1fe27ee61b821d666695d19c
+  buyer: Consejería de Sanidad
+  buyer_page: 3
+  buyer_anchor: se formalizó entre la Consejería de Sanidad y
+  subject: Servicio de limpieza y desinfección del Complejo Hospitalario Universitario Nuestra Señora de Candelaria
+  appeal: 289-2026
+  folder: 55/H/21/SS/CO/A/0041
+  lot: '1'
+  challenged: [prórroga extraordinaria]
+  decided: '2026-12-15'
+  header_reference: Resolución n.º 381/2026, de 15 de diciembre
+  decision_page: 18
+  notice_page: 19
+  scope_note: Inadmisión del recurso especial sin examen de fondo. La resolución indica tramitación como recurso de reposición. Se desconoce el resultado de esa vía.

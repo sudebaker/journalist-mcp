@@ -42,7 +42,7 @@ MONTHS = {
 HEADERS = {
     "tacpa": r"re (?P<appeal>\d+/\d{4}) acuerdo ",
     "tarccyl": r"recurso (?P<appeal>\d+/\d{4}) resolucion ",
-    "tacpc": r"remc (?P<appeal>\d+-\d{4}) .{1,100}?resolucion nº\. ",
+    "tacpc": r"remc (?P<appeal>\d+-\d{4}) .{1,100}?resolucion (?:nº\.|n\.º) ",
     "oarc": r"(?P<appeal>eb \d{4}/\d+) resolucion ",
     "cjex": r"resolucion nº ",
 }
@@ -84,14 +84,19 @@ def spanish_review(key, meta, pages):
         verb = re.match(r"(estimar parcialmente|desestimar|estimar|inadmitir)(?: integramente)? el recurso\b", first)
         check(verb, "Sentido no reconocido")
         outcome = OUTCOMES[verb[1]]
-    check(norm(meta["buyer"]) in front, "Comprador no corroborado en la primera página")
+    buyer_page = meta.get("buyer_page", 1)
+    anchor = norm(meta.get("buyer_anchor", meta["buyer"]))
+    check(1 <= buyer_page <= i and norm(meta["buyer"]) in anchor
+          and anchor in normalized[buyer_page-1], "Comprador no corroborado")
     folder = meta["folder"]
     folders = re.findall(r"\bexpediente (?:de contratacion )?([\w./-]+)", first)
     check([f.rstrip(".") for f in folders] == ([norm(folder)] if folder else []),
           "Expediente no corroborado en el fallo")
     check(re.findall(r"\blote (\d+)\b", first) == ([meta["lot"]] if meta["lot"] else []),
           "Lote no corroborado")
-    check(norm(meta["buyer"]) in first or (folder and norm(folder) in front),
+    if buyer_page != 1:
+        check(folder and norm(folder) in normalized[buyer_page-1], "Comprador sin expediente")
+    check(norm(meta["buyer"]) in first or (folder and norm(folder) in normalized[buyer_page-1]),
           "No se puede asociar el fallo con la cabecera")
     notice = normalized[j-1]
     check(re.search(r"recurso contencioso- ?administrativo", notice), "Pie de recursos ausente")
@@ -100,7 +105,7 @@ def spanish_review(key, meta, pages):
     lift = re.search(r"(?:segundo|tercero)[.:] ?[-–]? ?(?:levantar la suspension|"
                      r"acordar,.{0,110}levantamiento de la suspension)", page)
     return dict(meta, key=key, tribunal=tribunal, issuer=SPANISH_REVIEW[tribunal],
-                resolution=number, published_resolution=published_number, buyer_page=1,
+                resolution=number, published_resolution=published_number, buyer_page=buyer_page,
                 lot_scope="specific_lot" if meta["lot"] else "unverified",
                 outcome=outcome, suspension_lifted=True if lift else None,
                 administrative_status="definitive" if definitive else "executive_at_notice",

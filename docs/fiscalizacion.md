@@ -120,3 +120,5 @@ Mismo procedimiento de revisión. Localizar la URL y huella en `tools/audit_repo
 | `balears:266/2026` | Cuentas del Instituto Mallorquín de Asuntos Sociales 2023 | Sesión del 06/07/2026 en p. 39, fecha de aprobación 09/07/2026 en la ficha | Opinión 19, aprobación 39 |
 
 En Baleares `approval_conflict` conserva ambas fechas y `dates.approved` queda sin determinar. La fecha de la ficha es una observación manual del catálogo público al revisar el documento. Revalidar el PDF local no actualiza la ficha. Abrir la [ficha oficial](https://www.sindicaturaib.org/transparencia/informes?search=7118), seleccionar Informe y comprobar la página física indicada. No añadir un fragmento de página a la URL HTML.
+
+La [actualización incremental](actualizacion-documental.md) permite planificar, adquirir y comprobar los PDF revisados.

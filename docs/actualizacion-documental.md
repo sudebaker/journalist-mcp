@@ -1,0 +1,43 @@
+# Adquisición incremental de fiscalización y recursos
+
+Operador local en Linux. Requiere las dependencias Python del proyecto y `pdftotext`. Usar almacenamiento privado fuera de Git, con un único escritor por índice y almacén. Mantener el directorio de originales y la cola fuera de los montajes del MCP. El servidor solo necesita la copia de lectura de los índices correspondientes. No se instala un servicio ni se programa la ejecución.
+
+## Inventario y carga
+
+Desde la raíz, con `BASE` apuntando a un directorio de operador privado. Los nombres de archivo del ejemplo son independientes de los pilotos.
+
+```sh
+export PYTHONPATH="$PWD/tools"
+umask 077
+mkdir -p "$BASE/pdf"
+python3 -m audit_reports.sync plan ocex "$BASE/oc.db" "$BASE/pdf"
+python3 -m audit_reports.sync plan cyl "$BASE/oc.db" "$BASE/pdf"
+python3 -m audit_reports.sync plan appeals "$BASE/ap.db" "$BASE/pdf"
+python3 -m audit_reports.sync fill ocex "$BASE/oc.db" "$BASE/pdf" euskadi:BOPV-3372-2022
+python3 -m audit_reports.sync fill appeals "$BASE/ap.db" "$BASE/pdf" oarc:001/2025 tacpc:381/2026
+python3 -m audit_reports.sync refresh appeals "$BASE/ap.db" "$BASE/pdf" oarc:001/2025
+```
+
+- `plan` abre el índice existente en lectura, verifica las huellas locales e indica qué falta. Sin claves recorre el manifiesto elegido. Sin red ni creación del índice.
+- `fill` admite entre una y tres claves explícitas. Solo recupera originales ausentes. Si cambia el extractor, vuelve a procesar los bytes verificados. Una edición ya aceptada se reutiliza sin volver a extraer. En Castilla y León se requiere el conjunto completo de informe, corrección o boletín previsto por la ficha. Un fallo no publica media edición.
+- `refresh` vuelve a comprobar las URL de los PDF. Solo envía un ETag fuerte si existe copia comprobada y acepta 304 con el mismo validador. En otro caso una respuesta 200 requiere leer y comparar la huella. No se acepta un 304 ambiguo. En Baleares la ficha HTML requiere descarga manual. Guardar el original revisado como `<sha256>.pdf` en el directorio privado y ejecutar `fill`. Ningún modo revalida automáticamente una ficha HTML ni los metadatos de su portal.
+- Los PDF quedan por SHA-256, sin sobrescritura. Una huella nueva produce `review_required`. Contrastar contenido, identidad, vigencia, páginas y posibles correcciones antes de actualizar la referencia y repetir `fill`. Conservar el original previo. La edición mostrada depende del manifiesto instalado. Una versión anterior del manifiesto permite consultar su edición mientras se conserve el índice. La tabla `source_checks` audita intentos remotos y resultados por revisión. Los fallos no se interpretan como retiradas.
+- `source_checked_at` y `source_status` describen el último intento remoto para esa revisión. `verified` exige comprobar todos los componentes, `partial` indica una combinación con copias locales. `accepted_at` y `check_status` se refieren a la admisión local. Sin datos remotos no asumir frescura. `bytes` contabiliza cuerpos completos recibidos, no el tráfico de fallos interrumpidos.
+- Limitar las ejecuciones por origen. Una sola sesión, mínimo un segundo entre inicios de peticiones, sin reintentos, redirecciones ni URL libres. Hasta 32 MiB por PDF, 2 MiB por listado. Se mantienen los límites de extracción específicos. Un original local corrupto requiere revisión y restauración previa. No desactivar TLS.
+- Para ejecución periódica, el operador externo debe comprobar el código de salida, guardar los resultados y detenerse ante errores. No lanzar un bucle de refresco. La vía estatal del Tribunal de Cuentas mantiene su [operador específico](fiscalizacion.md).
+
+## Descubrimiento
+
+```sh
+python3 -m audit_reports.discover asturias "$BASE/queue.db" --limit 5
+python3 -m audit_reports.discover tacpc "$BASE/queue.db" --limit 5
+python3 -m audit_reports.discover tacpc "$BASE/queue.db" --stage "$CANDIDATE" --root "$BASE/pdf"
+```
+
+El primer adaptador observa las fichas visibles de la portada de la Sindicatura de Asturias. El segundo observa los PDF enlazados en la vista inicial del tribunal de Canarias. Cada ejecución de descubrimiento lee una página. `links` son URL únicas de esa respuesta, `new` son URL antes no vistas y sin referencia revisada, `pending` cuenta candidatas acumuladas que siguen fuera del manifiesto. La tabla `sightings` permite consultar la cola completa. Guardar la huella del listado no demuestra que éste sea completo. Incluso con igual número de enlaces pueden cambiar los resultados. No se infieren bajas ni se mezclan páginas para declarar cobertura.
+
+Para un PDF de Canarias, tomar el número local `candidate` de la muestra. `--stage` recupera solo esa URL previamente observada, valida el formato básico y conserva la huella en la cola privada. No publica la descarga, no ejecuta el extractor ni confirma el sentido del fallo. Una segunda ejecución reutiliza el original. En Asturias revisar la ficha y distinguir informe, anexo y nota de prensa. Tras el contraste editorial añadir una referencia al manifiesto correspondiente con anclajes y pruebas. Solo entonces ejecutar `fill`. El resto de los portales requiere localizar novedades manualmente.
+
+## Comprobación aislada
+
+Se verificaron los originales del BOPV 3372/2022 y OARC 001/2025. En ambos la segunda carga reutilizó los originales con cero peticiones. No se observó un ETag fuerte. El 304 se comprobó con datos simulados. Las dos lecturas del visor canario ofrecieron 200 enlaces cada una, la segunda con dos URL adicionales respecto a la primera. No representan 400 resoluciones distintas. Una candidata contrastada, [381/2026](https://www.gobiernodecanarias.org/cmsgob1/export/sites/hacienda/contratacion/tacp/TACP_2026/RES-381-2026-REMC-289-2026.pdf#page=18), pasó al manifiesto tras la revisión de las páginas 3, 18 y 19. El recurso especial contra la prórroga extraordinaria del lote 1 fue inadmitido. Se indica la vía ordinaria de reposición y no consta aquí el resultado de esa vía.

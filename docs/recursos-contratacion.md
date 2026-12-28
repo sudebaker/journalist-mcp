@@ -56,3 +56,5 @@ PYTHONPATH=tools python3 -m audit_reports.reviewed appeals "$APPEALS_ARCHIVE" cj
 ```json
 {"tribunal":"cjex","folder":"111/25","lot":"3"}
 ```
+
+La [actualización incremental](actualizacion-documental.md) permite planificar, adquirir y comprobar los PDF revisados.

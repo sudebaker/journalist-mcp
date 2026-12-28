@@ -97,7 +97,8 @@ def query(path, args):
                 record = json.loads(row[0])
                 check(record["number"] == key, "Identidad")
                 if "cve" not in args or record["cve"] == args["cve"]:
-                    matches.append(dict(record, accepted_at=row[2], checked_at=last[0], check_status=last[1]))
+                    matches.append(dict(record, accepted_at=row[2], checked_at=last[0], check_status=last[1],
+                                        **source_status(db, key, params[1])))
     except (OSError, sqlite3.Error):
         return dict(result, status="unavailable")
     except (ValueError, KeyError, TypeError):
@@ -124,3 +125,14 @@ if __name__ == "__main__":
     os.umask(0o077)
     with closing(sqlite3.connect(args.archive)) as db:
         print(admit(db, args.number, files, args.refresh))
+
+
+def source_status(db, key, rev):
+    """Remote checks never replace local acceptance dates, including for older indexes."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='source_checks'").fetchone():
+        return {}
+    last = db.execute("SELECT checked,status FROM source_checks WHERE scope=? AND revision=? "
+                      "ORDER BY seq DESC LIMIT 1", (key, rev)).fetchone()
+    if not last:
+        return {}
+    return dict(source_checked_at=last[0], source_status=last[1])

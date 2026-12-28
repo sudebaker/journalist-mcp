@@ -8,6 +8,7 @@ description: >-
   tacpn expediente del tribunal). lot opcional en texto. Dos resultados por página,
   usa offset con next_offset. Cita URL y páginas de fallo y fundamentos. No infieras
   resultado judicial, pago, ejecución ni ausencia de recursos por falta de registros.
+  Revisa source_status si consta. Un cambio o fallo conserva la edición previa, sin confirmar vigencia.
 command: python3
 args: [main.py]
 timeout: 10s
