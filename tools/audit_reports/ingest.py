@@ -36,7 +36,7 @@ def audit(db, number, status, sha):
                (number, datetime.now(timezone.utc).isoformat(), status, sha, VERSION))
 
 
-def admit(db, number, fetch, refresh=False, reader=inspect_pdf):
+def admit(db, number, fetch, refresh=False, reader=inspect_pdf, *, expected_report=None):
     validate(number)
     initialize(db)
     sha = ""
@@ -49,6 +49,8 @@ def admit(db, number, fetch, refresh=False, reader=inspect_pdf):
             if prior:
                 check(prior[0] and digest(prior[0].encode()) == prior[1], "Extracción dañada")
                 old = json.loads(prior[0])
+                if expected_report:
+                    check((old["report_url"], old["hashes"]["report"]) == expected_report, "edition_conflict")
                 for key in old["hashes"].values():
                     row = db.execute("SELECT body FROM originals WHERE sha=?", (key,)).fetchone()
                     check(row and digest(row[0]) == key, "Original dañado")

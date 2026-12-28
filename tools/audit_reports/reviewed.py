@@ -19,7 +19,7 @@ def catalog(name):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def read(path, name, version, selected):
+def read(path, name, version, selected, header_key=None):
     if not path:
         return [], "unavailable", 0
     rows = []
@@ -28,7 +28,13 @@ def read(path, name, version, selected):
     try:
         with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
             db.execute("BEGIN")
-            for key, meta in sorted(catalog(name).items()):
+            manifest = catalog(name)
+            if name == "appeals" and header_key and header_key not in manifest:
+                from procurement_appeals import bibliography
+                header = bibliography.read(db, header_key)
+                if header:
+                    rows.append(header)
+            for key, meta in sorted(manifest.items()):
                 if not selected(key, meta):
                     continue
                 args = (key, revision(meta), version)
