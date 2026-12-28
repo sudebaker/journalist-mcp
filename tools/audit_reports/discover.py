@@ -12,7 +12,8 @@ import requests
 
 from common.release_archive import digest
 from . import cyl
-from .listings import CAPTURES, CARDS, LISTINGS, MAX_LIST, attachment, document, references
+from .listings import (CAPTURES, CARDS, LISTINGS, MAX_LIST, SERIES, YEARS, admissible,
+                       attachment, card_url, document, listing, references)
 from .reviewed import catalog
 from .source import check
 from .sync import cached, fetcher, preserve
@@ -31,15 +32,22 @@ def reviewed_urls(source):
             if k.startswith(source + ":") for link in (v.get("card"), v["url"]) if link}
 
 
-def discover(db, source, get, limit, snapshot=None):
-    url = LISTINGS[source][0]
+def discover(db, source, get, limit, snapshot=None, *, year=None, page=1):
+    url, _ = listing(source, year, page)
+    if source in SERIES:
+        year = year or 2026
     covered = reviewed_urls(source)
     mode = "local_snapshot" if snapshot else "partial"
     db.execute("""CREATE TABLE IF NOT EXISTS sightings (
         source TEXT, url TEXT, first_seen TEXT, listing_sha TEXT, PRIMARY KEY(source,url))""")
     db.execute("""CREATE TABLE IF NOT EXISTS scans (
         source TEXT, checked TEXT, status TEXT, listing_sha TEXT, links INTEGER)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS scan_views (
+        source TEXT, checked TEXT, listing TEXT, year INTEGER, page INTEGER, next_page INTEGER,
+        PRIMARY KEY(source,checked))""")
     result = dict(source=source, listing=url, scope="partial", new=None)
+    if year:
+        result.update(year=year, page=page)
     sha = None
     try:
         if snapshot:
@@ -50,10 +58,12 @@ def discover(db, source, get, limit, snapshot=None):
             check(source not in CAPTURES, "Se requiere captura")
             body, _ = get(url, None, MAX_LIST)
         sha = digest(body)
-        links = references(source, body)
+        links = references(source, body, year=year, page=page, view=result)
         now = datetime.now(timezone.utc).isoformat()
         with db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("INSERT INTO scan_views VALUES(?,?,?,?,?,?)",
+                       (source, now, url, year, page, result.get("next_page")))
             new = 0
             for link in links:
                 if link not in covered:
@@ -63,13 +73,14 @@ def discover(db, source, get, limit, snapshot=None):
         result.update(status=mode, links=len(links), listing_sha=sha, new=new)
     except (ValueError, OSError, requests.RequestException):
         with db:
-            db.execute("INSERT INTO scans VALUES(?,?,?,?,NULL)",
-                       (source, datetime.now(timezone.utc).isoformat(), "failed", sha))
+            now = datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO scans VALUES(?,?,?,?,NULL)", (source, now, "failed", sha))
+            db.execute("INSERT INTO scan_views VALUES(?,?,?,?,?,NULL)", (source, now, url, year, page))
         result.update(status="failed")
-    return dict(result, **pending(db, source, limit))
+    return dict(result, **pending(db, source, limit, year=year))
 
 
-def pending(db, source, limit, after=0, unstaged=False):
+def pending(db, source, limit, after=0, unstaged=False, year=None):
     covered = reviewed_urls(source)
     db.execute("CREATE TABLE IF NOT EXISTS staged(url TEXT PRIMARY KEY, sha TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS resolved(card TEXT PRIMARY KEY, sha TEXT, url TEXT)")
@@ -81,7 +92,7 @@ def pending(db, source, limit, after=0, unstaged=False):
     sample = []
     count = 0
     for candidate, link, seen, first_sha, origin, staged in rows:
-        if link not in covered:
+        if link not in covered and (year is None or admissible(source, link, year)):
             count += 1
             if candidate > after and len(sample) < limit and not (unstaged and staged):
                 sample.append(dict(candidate=candidate, url=link, first_seen=seen, first_listing_sha=first_sha,
@@ -90,7 +101,7 @@ def pending(db, source, limit, after=0, unstaged=False):
     return dict(pending=count, sample=sample)
 
 
-def stage(db, source, candidate, root, get):
+def stage(db, source, candidate, root, get, year=None):
     """Fetch one previously sighted PDF for inspection, never into an MCP index."""
 
     check(root.is_dir() and not root.is_symlink() and root.stat().st_mode & 0o077 == 0,
@@ -100,7 +111,7 @@ def stage(db, source, candidate, root, get):
     with db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT url FROM sightings WHERE source=? AND rowid=?", (source, candidate)).fetchone()
-        check(row and re.fullmatch(LISTINGS[source][1], row[0]), "Referencia no admitida")
+        check(row and admissible(source, row[0], year), "Referencia no admitida")
         url = row[0]
         covered = reviewed_urls(source)
         check(url not in covered, "Usa sync para una edición revisada")
@@ -112,13 +123,13 @@ def stage(db, source, candidate, root, get):
             if found:
                 card_sha, url = found
             else:
-                page, _ = get(card, None, MAX_LIST)
+                page, _ = get(card_url(source, card), None, MAX_LIST)
                 urls = references(source, page, card)
                 check(len(urls) == 1, "Adjuntos ambiguos, revisar manualmente")
                 card_sha, url = digest(page), next(iter(urls))
                 db.execute("INSERT INTO resolved VALUES(?,?,?)", (card, card_sha, url))
             check(re.fullmatch(pattern, url) and url not in covered, "Adjunto incompatible")
-            extra.update(card=card, card_sha256=card_sha)
+            extra.update(card=card, retrieved_card=card_url(source, card), card_sha256=card_sha)
         prior = db.execute("SELECT sha FROM staged WHERE url=?", (url,)).fetchone()
         if prior:
             check(cached(root, prior[0]), "Original ausente")
@@ -146,6 +157,8 @@ def main():
     parser.add_argument("queue", type=Path)
     parser.add_argument("--limit", type=int, default=5, choices=range(1, 21))
     parser.add_argument("--after", type=int, default=0, help="Continuar tras el candidato local indicado")
+    parser.add_argument("--year", type=int, choices=YEARS, help="Año de resolución de OARC o TARCCYL")
+    parser.add_argument("--page", type=int, default=1, help="Página de TARCCYL, desde 1")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--snapshot", type=Path, help="HTML público guardado de Balears, CJEx o TACRC")
     action.add_argument("--pending", action="store_true", help="Consultar cola sin red")
@@ -153,6 +166,11 @@ def main():
     action.add_argument("--stage", type=int, help="Identificador local de un candidato PDF")
     parser.add_argument("--root", type=Path)
     args = parser.parse_args()
+    if args.year and args.source not in SERIES:
+        parser.error("Año no disponible para este organismo")
+    if args.page != 1 and (args.source != "tarccyl" or args.pending or args.stage_next
+                           or args.stage is not None or not 2 <= args.page <= 100):
+        parser.error("Página válida solo al descubrir TARCCYL (1–100)")
     if (args.stage is None and not args.stage_next) != (args.root is None):
         parser.error("--stage o --stage-next requieren --root")
     if args.after and (not (args.pending or args.stage_next) or args.after < 0):
@@ -165,7 +183,7 @@ def main():
         if args.stage_next:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE name='sightings'").fetchone():
                 parser.error("Ejecuta primero el descubrimiento")
-            sample = pending(db, args.source, 1, args.after, unstaged=True)["sample"]
+            sample = pending(db, args.source, 1, args.after, unstaged=True, year=args.year)["sample"]
             if not sample or sample[0]["manual"]:
                 print(json.dumps(dict(status="manual" if sample else "no_unstaged_candidate", sample=sample)))
                 return 0
@@ -173,15 +191,15 @@ def main():
         if args.pending and not db.execute("SELECT 1 FROM sqlite_master WHERE name='sightings'").fetchone():
             result = dict(status="local_queue", pending=0, sample=[])
         elif args.pending:
-            result = dict(status="local_queue", **pending(db, args.source, args.limit, args.after))
+            result = dict(status="local_queue", **pending(db, args.source, args.limit, args.after, year=args.year))
         elif args.stage is not None:
             try:
-                result = stage(db, args.source, args.stage, args.root, get)
+                result = stage(db, args.source, args.stage, args.root, get, year=args.year)
                 result.update(candidate=args.stage)
             except (ValueError, OSError, requests.RequestException) as exc:
                 result = dict(status="failed", candidate=args.stage, reason=type(exc).__name__)
         else:
-            result = discover(db, args.source, get, args.limit, args.snapshot)
+            result = discover(db, args.source, get, args.limit, args.snapshot, year=args.year, page=args.page)
         print(json.dumps(result, ensure_ascii=False))
         return int(result["status"] == "failed")
 
