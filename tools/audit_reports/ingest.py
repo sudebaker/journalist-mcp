@@ -36,7 +36,7 @@ def audit(db, number, status, sha):
                (number, datetime.now(timezone.utc).isoformat(), status, sha, VERSION))
 
 
-def admit(db, number, fetch, refresh=False, reader=inspect_pdf, *, expected_report=None):
+def admit(db, number, fetch, refresh=False, reader=inspect_pdf, *, expected_report=None, reviewed_publication=None):
     validate(number)
     initialize(db)
     sha = ""
@@ -51,9 +51,14 @@ def admit(db, number, fetch, refresh=False, reader=inspect_pdf, *, expected_repo
                 old = json.loads(prior[0])
                 if expected_report:
                     check((old["report_url"], old["hashes"]["report"]) == expected_report, "edition_conflict")
-                for key in old["hashes"].values():
+                archived = {}
+                for part, key in old["hashes"].items():
                     row = db.execute("SELECT body FROM originals WHERE sha=?", (key,)).fetchone()
                     check(row and digest(row[0]) == key, "Original dañado")
+                    archived[part] = row[0]
+                if not refresh and prior[3] == "tcu-1":
+                    def fetch(part, *_):
+                        return archived[part]
                 if not refresh and prior[3] == VERSION:
                     return "reused"
             bodies = {"card": fetch("card", CATALOG, {"numeroElemento": number})}
@@ -64,7 +69,7 @@ def admit(db, number, fetch, refresh=False, reader=inspect_pdf, *, expected_repo
                       "Cambio de identidad, fechas o retirada. Revisar")
             if record["cve"]:
                 bodies["resolution"] = fetch("resolution", BOE + "xml.php?id=" + record["cve"])
-                record["resolution"] = resolution(bodies["resolution"], record)
+                record["resolution"] = resolution(bodies["resolution"], record, reviewed_publication)
                 if prior and old["cve"]:
                     previous = old["resolution"]
                     new = record["resolution"]
@@ -97,10 +102,11 @@ def main():
     parser.add_argument("archive")
     parser.add_argument("number")
     parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--reviewed-publication", help="Fecha ISO comprobada en BOE si difiere de la ficha")
     args = parser.parse_args()
     os.umask(0o077)
     with closing(sqlite3.connect(args.archive)) as db, requests.Session() as session:
-        print(admit(db, args.number, downloader(session), args.refresh))
+        print(admit(db, args.number, downloader(session), args.refresh, reviewed_publication=args.reviewed_publication))
 
 
 if __name__ == "__main__":

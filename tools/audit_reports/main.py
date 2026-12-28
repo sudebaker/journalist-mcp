@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.release_archive import digest
+from common import bdns_contrast
 from official_sources.main import norm
 from audit_reports.source import CATALOG, CVE, VERSION, check, validate
 
@@ -27,6 +28,10 @@ def excerpts(record, term, offset):
 
 
 def query(path, args):
+    if isinstance(args, dict) and "bdns_call" in args:
+        if set(args) != {"number", "bdns_call"}:
+            raise ValueError("Para el contraste indica solo number y bdns_call")
+        bdns_contrast.url(args["bdns_call"])
     from audit_reports.ocex import BODIES
     if isinstance(args, dict) and isinstance(args.get("authority"), str) and args["authority"] in BODIES:
         from audit_reports.ocex import query as ocex_query
@@ -35,7 +40,7 @@ def query(path, args):
         from audit_reports.regional import query as regional_query
         return regional_query(os.environ.get("OCEX_ARCHIVE"), args)
     keys = {"number", "cve", "title"}
-    check(isinstance(args, dict) and not set(args) - keys - {"term", "offset", "paragraph_offset"}
+    check(isinstance(args, dict) and not set(args) - keys - {"term", "offset", "paragraph_offset", "bdns_call"}
           and len(keys & args.keys()) == 1, "Indica solo number, cve o title")
     if "number" in args:
         validate(args["number"])
@@ -74,19 +79,28 @@ def query(path, args):
                 failed += status == "failed"
                 if not accepted:
                     continue
-                check(parser == VERSION and payload and digest(payload.encode()) == checksum, "Integridad")
+                check(parser in ("tcu-1", VERSION) and payload and digest(payload.encode()) == checksum, "Integridad")
                 r = json.loads(payload)
                 check(r["number"] == number, "Identidad")
                 if "cve" in args and r["cve"] != args["cve"]:
                     continue
                 if "title" in args and norm(args["title"]) not in norm(r["title"]):
                     continue
-                matches.append(dict(r, accepted_at=accepted, checked_at=checked, check_status=status))
+                matches.append(dict(r, edition_parser=parser, accepted_at=accepted, checked_at=checked, check_status=status))
             page = matches[offset:offset+2]
             for r in page:
                 for sha in r["hashes"].values():
                     original = db.execute("SELECT body FROM originals WHERE sha=?", (sha,)).fetchone()
                     check(original and digest(original[0]) == sha, "Original")
+                columns = r["navigation"].pop("bdns_columns", None)
+                r["bdns_references"] = bdns_contrast.hints(columns, "PDF, primera columna CÓDIGO BDNS")
+                if "bdns_call" in args:
+                    code = args["bdns_call"]
+                    refs = None if columns is None else [
+                        dict(page=p, header_line=h, row_line=j, url=r["report_url"] + f"#page={p}",
+                             field="Primera columna CÓDIGO BDNS del informe, texto PDF -layout")
+                        for p, h, j in columns.get(code, [])]
+                    r["bdns_contrast"] = bdns_contrast.contrast(db, code, refs)
                 if r["cve"]:
                     if "title" in args:
                         r["resolution"].pop("paragraphs")

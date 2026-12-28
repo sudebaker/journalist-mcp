@@ -93,3 +93,5 @@ Véase la [validación histórica de los 25 organismos](validacion-historica.md)
 La [auditoría de continuidad 2023–2026](validacion-historica.md#auditoría-de-continuidad-20232026-tras-la-pr-79) deja las limitaciones de descarga registradas. El siguiente bloque es el contraste entre fuentes de la fase 4.
 
 Fase 4. [Contraste del comprador PLACSP con BDGEL y CONPREL](contraste-local.md). Identidad fiscal y contexto de la liquidación separados de la atribución de gasto.
+
+El [contraste documental de convocatorias BDNS](contraste-bdns.md) de fase 4 cubre títulos de convenios y tablas del Tribunal de Cuentas con código explícito.

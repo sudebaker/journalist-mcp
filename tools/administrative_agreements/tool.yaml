@@ -5,6 +5,9 @@ description: >-
   no determina la figura jurídica. Distingue títulos, anexos y adendas. Importes
   previstos, no pagos. limit 1–5, offset desde 0 y next_offset solo si quedan fichas.
   Cita número, fecha de actualización y documento. Ausencia local no acredita inexistencia.
+  bdns_references muestra hasta diez códigos distintos. Para verificar una referencia usa solo number y bdns_call (código de convocatoria).
+  Solo referencias BDNS expresas en el título del registro.
+  No acredita concesión individual ni pago. Sin referencia no excluye ayudas.
 command: python3
 args: [main.py]
 timeout: 10s
@@ -12,7 +15,11 @@ input_schema:
   type: object
   additionalProperties: false
   anyOf: [{required: [year]}, {required: [number]}]
+  allOf:
+    - if: {required: [bdns_call]}
+      then: {required: [number], maxProperties: 2}
   properties:
+    bdns_call: {type: string, pattern: '^[1-9][0-9]{4,6}$', description: 'Código BDNS literal de convocatoria, de cinco a siete dígitos.'}
     number: {type: string, pattern: '^[0-9]{4}/(5|9|11|12)/[0-9]{1,8}$'}
     year: {type: integer, minimum: 1900, maximum: 2100}
     section: {type: string, enum: ['5', '9', '11', '12']}

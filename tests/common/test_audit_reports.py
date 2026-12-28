@@ -89,3 +89,48 @@ def test_rejections():
     for args in [{}, dict(number="123", cve=ID), dict(title="texto", term="agua"), dict(number="../1")]:
         with pytest.raises(ValueError):
             query(None, args)
+
+
+def test_call_table_and_reviewed_publication(tmp_path):
+    from common import bdns_contrast as calls
+
+    bodies = fixture()
+    bodies["resolution"] = bodies["resolution"].replace(b"20230110</", b"20230109</")
+    table = "CÓDIGO\n               CONCEDIDO\n BDNS\n123456  Primera\n\n234567  Segunda\nTOTAL\n345678  Otra"
+    cover = f"N.º 789 {TITLE}"
+    archive = tmp_path / "audit.db"
+
+    def review(day):
+        return admit(db, "789", lambda k, *_: bodies[k], reviewed_publication=day,
+                     reader=lambda _, r: headings([cover, table, table, "234567  Sin cabecera"], r))
+
+    with closing(sqlite3.connect(archive)) as db:
+        for day in [None, "2023-01-08"]:
+            with pytest.raises(ValueError):
+                review(day)
+        assert review("2023-01-09") == "accepted"
+        args = dict(number="789", bdns_call="234567")
+        row = query(archive, args)["results"][0]
+        assert row["publication_conflict"]["boe"] == "2023-01-09"
+        assert row["dates"]["published"] == "2023-01-10"
+        assert [c["page"] for c in row["bdns_contrast"]["citations"]] == [2, 3]
+        assert "bdns_columns" not in row["navigation"]
+        assert "345678" not in calls.table_refs([table])
+        assert calls.contrast(db, "234567", None)["matches"] is None
+        with pytest.raises(ValueError):
+            query(archive, dict(args, authority="madrid"))
+
+
+def test_upgrade_archived_tables_offline(tmp_path):
+    archive = tmp_path / "old.db"
+    with closing(sqlite3.connect(archive)) as db:
+        ingest(db, fixture())
+        for table in ("checks", "editions"):
+            db.execute(f"UPDATE {table} SET parser='tcu-1'")
+        db.commit()
+        assert query(archive, {"number": "789"})["results"][0]["edition_parser"] == "tcu-1"
+        assert ingest(db, {}) == "accepted"
+        row = query(archive, {"number": "789"})["results"][0]
+        assert row["edition_parser"] == "tcu-2"
+        assert row["bdns_references"]["sample"] == []
+        assert db.execute("SELECT COUNT(*) FROM editions").fetchone()[0] == 2

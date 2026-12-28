@@ -8,11 +8,16 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.release_archive import digest
+from common import bdns_contrast
 from administrative_agreements.source import SOURCE, VERSION, replay
 
 
 def query(path, args):
-    if not isinstance(args, dict) or set(args) - {"number", "year", "section", "offset", "limit"}:
+    if isinstance(args, dict) and "bdns_call" in args:
+        if set(args) != {"number", "bdns_call"}:
+            raise ValueError("Para el contraste indica solo number y bdns_call")
+        bdns_contrast.url(args["bdns_call"])
+    if not isinstance(args, dict) or set(args) - {"number", "year", "section", "offset", "limit", "bdns_call"}:
         raise ValueError("Filtros desconocidos")
     where = []
     params = []
@@ -67,6 +72,12 @@ def query(path, args):
                     return dict(result, status="integrity_error")
                 if "number" not in args:
                     record.pop("replay")
+                codes = bdns_contrast.references(record["title"])
+                record["bdns_references"] = bdns_contrast.hints(codes, "t_tol_conveni")
+                if "bdns_call" in args:
+                    code = args["bdns_call"]
+                    refs = [dict(field="t_tol_conveni", url=record["replay"])] if code in codes else []
+                    record["bdns_contrast"] = bdns_contrast.contrast(db, code, refs)
                 items.append(dict(record, sha256=sha, parser=parser, accepted_at=accepted,
                                   checked_at=checked, check_status=status,
                                   freshness="last_good" if status == "failed" else "snapshot"))
