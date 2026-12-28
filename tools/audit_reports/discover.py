@@ -38,6 +38,13 @@ def reviewed_urls(source):
 
 def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listing_root=None, reference=None):
     url, _ = listing(source, year, page)
+    department = source == "andalucia" and reference is not None
+    if department:
+        from . import andalucia
+        check(not snapshot and not year and page == 1 and listing_root
+              and re.fullmatch(andalucia.CATALOG, reference), "invalid_catalog")
+        url = reference
+        reference = None
     if source in SERIES:
         year = year or 2026
     covered = reviewed_urls(source)
@@ -59,7 +66,9 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listin
         result.update(page=page)
     sha = None
     try:
-        if reference:
+        if department:
+            body, _ = get(url, None, MAX_LIST)
+        elif reference:
             check(source in {"tacrc", "balears"} and not snapshot and not year and page == 1, "invalid_reference")
             link = quote(reference, safe=":/%._-?=")
             check(len(link) <= 1024 and admissible(source, link), "invalid_reference")
@@ -76,10 +85,13 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1, listin
             check(source not in CAPTURES or year and source in ANNUAL, "Se requiere captura")
             body = acquire(get, source, url, year, MAX_LIST)
         sha = digest(body)
-        links = {link: None} if reference else references(source, body, year=year, page=page, view=result)
+        if department:
+            links = dict.fromkeys(andalucia.links(body))
+        else:
+            links = {link: None} if reference else references(source, body, year=year, page=page, view=result)
         if listing_root is not None:
             from procurement_appeals import opaque
-            check(not snapshot and source in opaque.SOURCES, "unsupported_listing")
+            check(not snapshot and (source in opaque.SOURCES or source == "tacp_md" or department), "unsupported_listing")
             opaque.preserve(listing_root, sha, body)
         if result.get("directory_reports") == 0:
             mode = "empty_directory_view"
@@ -233,22 +245,27 @@ def main():
     parser.add_argument("--year", type=int, choices=YEARS, help="Ejercicio de la vista, consultar year_basis")
     parser.add_argument("--page", type=int, default=1, help="Página del listado, desde 1")
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--reference", help="Enlace oficial de ficha balear o PDF TACRC")
+    action.add_argument("--reference", help="Enlace oficial de ficha balear, PDF TACRC o catálogo departamental andaluz")
     parser.add_argument("--browser", action="store_true", help="Permite Chromium temporal para una ficha balear")
     action.add_argument("--snapshot", type=Path, help="HTML público histórico sin atribución automática de año")
     action.add_argument("--pending", action="store_true", help="Consultar cola sin red")
     action.add_argument("--stage-next", action="store_true", help="Preparar solo el siguiente original pendiente")
     action.add_argument("--stage", type=int, help="Identificador local de un candidato PDF")
     parser.add_argument("--root", type=Path)
-    parser.add_argument("--listing-root", type=Path, help="Conservar vista TACPA/TACGal en el archivo privado")
+    parser.add_argument("--listing-root", type=Path, help="Conservar vista TACPA/TACGal/TACP Madrid o departamento andaluz en el archivo privado")
     args = parser.parse_args()
     if args.browser and (args.source != "balears" or not args.root):
         parser.error("--browser solo al preparar una ficha balear")
-    if args.reference is not None and (not args.reference or args.source not in {"tacrc", "balears"}
+    if args.reference is not None and (not args.reference or args.source not in {"tacrc", "balears", "andalucia"}
                                        or args.year or args.page != 1):
-        parser.error("--reference requiere enlace de Baleares o TACRC")
-    if args.listing_root and (args.source not in {"tacpa", "tacgal"} or args.root or args.pending or args.snapshot):
-        parser.error("--listing-root solo en descubrimiento remoto TACPA/TACGal")
+        parser.error("--reference requiere enlace de Baleares, Andalucía o TACRC")
+    if args.source == "andalucia" and args.reference:
+        from .andalucia import CATALOG
+        if not args.listing_root or not re.fullmatch(CATALOG, args.reference):
+            parser.error("Se requiere listado departamental y --listing-root")
+    if args.listing_root and ((args.source == "andalucia" and not args.reference) or
+                              args.source not in {"tacpa", "tacgal", "tacp_md", "andalucia"} or args.root or args.pending or args.snapshot):
+        parser.error("--listing-root solo en descubrimiento remoto TACPA/TACGal/TACP Madrid o departamento andaluz")
     if args.snapshot and (args.source in SERIES or args.year):
         parser.error("Captura de HTML sin año y fuera de las series OARC y TARCCYL")
     if args.year and args.source not in SERIES | FILTERS.keys():

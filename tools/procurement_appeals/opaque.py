@@ -46,7 +46,7 @@ def witness(source, url, root, sha):
     key = url.split("=")[-1]
     chunks = body.decode("latin1").split('<h2 class="azul">')[1:]
     matches = [x for x in chunks if f"Abrirobjeto('MLKOB={key}')" in x]
-    check(len(matches) == 1 and matches[0].count("Abrirobjeto(") == 1, "ambiguous_listing")
+    check(len(matches) == 1 and matches[0].replace("function Abrirobjeto(urlobjeto)", "").count("Abrirobjeto(") == 1, "ambiguous_listing")
     row = text(matches[0])
     refs = re.findall(rf"numero: ({NUMBER}) \(recurso ({NUMBER})\)", row)
     dates = re.findall(r"fecha de adopcion del acuerdo: (\d\d/\d\d/\d\d)\b", row)

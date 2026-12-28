@@ -130,6 +130,6 @@ def query(path, args):
     rows, status, missing = reviewed.read(path, "ocex", VERSION, selected,
                                           cover_authority=authority if "title" in args else None)
     if any(row.get("verification") == "cover_only" for row in rows):
-        result["scope"] += " cover_only acredita solo portada y ejercicio. Comprueba el parser de cada fila."
+        result["scope"] += " cover_only acredita solo identificación documental y ejercicio si consta. Comprueba el parser de cada fila."
         result["parser"] = rows[0]["parser"] if all("parser" in r for r in rows) else "mixed"
     return reviewed.page(result, rows, status, missing, args.get("offset", 0))

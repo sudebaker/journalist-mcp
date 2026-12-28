@@ -39,7 +39,7 @@ def original(source, row, root):
         from . import balears
         check(resolved == link and card_sha, "invalid_card")
         balears.receipt(root, link, sha, card_sha)
-    elif source in {"oarc", "asturias"}:
+    elif source in {"oarc", "asturias", "cyl"}:
         check(resolved and re.fullmatch(attachment(source, link), resolved)
               and card_sha and re.fullmatch("[0-9a-f]{64}", card_sha), "invalid_attachment")
     else:
@@ -109,7 +109,7 @@ def tcu(db, path, url, sha, get):
 
 
 def process(source, row, root, db=None, get=None, review_orders=False):
-    report = source in covers.SOURCES or source == "balears"
+    report = source in covers.SOURCES or source in {"balears", "cyl"}
     version = covers.VERSION if report else bib.VERSION
     if not report and source not in opaque.SOURCES and source not in bib.FILES and source != "estado":
         return dict(status="review_required", reason="unsupported_layout")
@@ -144,7 +144,8 @@ def process(source, row, root, db=None, get=None, review_orders=False):
                 prior = existing_header(db, found[0], orders.VERSION)
                 check(prior and prior["url"] == url, "edition_conflict")
                 return dict(status="reused", key=found[0], finding=prior["finding"])
-    pages = cyl.pdf(path, sha, 8 if report else 81)
+    limit = {"clm": 12, "madrid": 10}.get(source, 8) if report else 81
+    pages = cyl.pdf(path, sha, limit)
     check(1 <= len(pages) <= 80 and pages[0].strip(), "unreadable_pdf")
     if review_orders and source == "tarc_an" and "rectific" in url.lower():
         data = orders.correction(url, pages)
@@ -152,10 +153,18 @@ def process(source, row, root, db=None, get=None, review_orders=False):
         status = admit_header(db, note) if db is not None else "eligible"
         return dict(status=status, key=note["key"], finding=data["finding"], page=data["page"])
     if record is None:
-        if source == "balears":
+        if source == "cyl":
+            from .historical import castile
+            check(all(url != v["report"]["url"] and sha != v["report"]["sha256"]
+                      for v in cyl.catalog().values()), "reserved_for_reviewed_catalog")
+            record = castile(url, pages)
+        elif source == "balears":
             from . import balears
-            record = balears.identify(root, url, sha, row[5], pages[0])
+            record = balears.identify(root, url, sha, row[5], pages[0], lambda: cyl.pdf(path, sha, 64))
             check("balears:"+record["report_reference"] not in manifest, "reserved_for_reviewed_catalog")
+        elif source == "andalucia" and "/sites/default/files/" in url and not url.endswith("-DEF.pdf"):
+            from . import andalucia
+            record = andalucia.identify(root, row[2], url, pages)
         elif report:
             record = covers.identify(source, url, pages)
         elif source in opaque.SOURCES:
@@ -165,7 +174,10 @@ def process(source, row, root, db=None, get=None, review_orders=False):
                           outcome=None, buyer=None, folder=None, lot=None,
                           limits="Ficha y cabecera. El sentido del listado no sustituye al fallo.")
         else:
-            record = bib.identify(source, url, pages[0], pages)
+            listed = None
+            if source == "tacp_md" and "/expte_" in url:
+                listed = bib.madrid_listing(root, row[2], url)
+            record = bib.identify(source, url, pages[0], pages, listed=listed)
             if source == "tccsp":
                 record["canonical_url"] = delivery(source, url)
         check(record["key"] not in manifest, "reserved_for_reviewed_catalog")
