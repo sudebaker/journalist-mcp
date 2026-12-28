@@ -6,9 +6,9 @@ timeout: 20s
 input_schema:
   type: object
   properties:
-    accounts_province: {type: string, enum: ['09', '47']}
-    accounts_year: {type: string, enum: ['2024']}
-    accounts_chapter: {type: string, pattern: '^[1-9]$'}
+    accounts_province: {description: 'Provincia registral BDGEL 09 o 47, independiente del lugar de ejecución.', type: string, enum: ['09', '47']}
+    accounts_year: {description: 'Ejercicio de liquidación 2024 contrastado con la fecha de adjudicación.', type: string, enum: ['2024']}
+    accounts_chapter: {description: 'Capítulo consolidado de gasto de 1 a 9, sin atribución al contrato.', type: string, pattern: '^[1-9]$'}
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]
