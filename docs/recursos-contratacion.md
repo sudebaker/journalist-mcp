@@ -22,3 +22,15 @@ PYTHONPATH=tools python3 -m audit_reports.reviewed appeals "$APPEALS_ARCHIVE" ta
 La primera admisión comprueba SHA-256 y estructura. Repetir reutiliza la edición. Añadir `--refresh` reproduce la extracción local, sin consultar posibles cambios en origen. Una revisión nueva exige revisar el manifiesto y conservar el PDF previo. El índice guarda referencias, localizadores y metadatos estructurados. Un fallo de reproducción mantiene la edición aceptada con `accepted_at`, `checked_at` y `check_status` separados.
 
 Siempre se trabaja con una muestra parcial. `not_in_sample` indica que el selector no figura en ella. `not_loaded` señala una referencia pendiente y `acquisition_failed` una comprobación fallida sin edición válida. `unavailable` e `integrity_error` impiden concluir ausencia. Revisar `missing_editions` incluso con resultados. Una página vacía no agota el universo oficial. No hay rastreo automático, seguimiento judicial ni inferencia de irregularidad.
+
+## Resoluciones en gallego, catalán y castellano
+
+Las siguientes claves usan el mismo operador de admisión y los PDF de `tools/procurement_appeals/references.yaml`. La revisión contrasta cabecera, tribunal, fecha, parte dispositiva y pie de recursos. `operative_pages` localiza el primer punto incluso si cruza una página. `notice_page` identifica el pie de recursos.
+
+| Clave | Consulta | Alcance verificado |
+|---|---|---|
+| `tacgal:33/2025` | `{"tribunal":"tacgal","folder":"AVS 05101 24/44","lot":"1"}` | Ferrol, recurso 26/2025. Desestimación y levantamiento de suspensión p. 11, pie p. 12. |
+| `tccsp:338/2025` | `{"tribunal":"tccsp","appeal":"N-2025-0395"}` | Desestimación del recurso contra el desistimiento, pp. 14–15. Expediente 2503OB03. Sin lote acreditado. |
+| `tacpn:135/2026` | `{"tribunal":"tacpn","appeal":"121/2026","lot":"1"}` | Tudela, p. 34. Estimación parcial con anulación, retroacción e inadmisión de algunas alegaciones. |
+
+En Navarra `appeal_kind=review_file` distingue el expediente del tribunal del expediente contractual, aquí desconocido. Las menciones de otros lotes en los antecedentes no amplían el fallo. La ausencia de mención de lote en Cataluña se devuelve como `unverified`. El estado administrativo no permite concluir que se ejecutó el fallo o que no hubo impugnación judicial.

@@ -86,3 +86,22 @@ PYTHONPATH=tools python3 -m audit_reports.reviewed ocex "$OCEX_ARCHIVE" madrid:4
 ```
 
 El lector usa el mismo índice OCEX que Castilla y León con claves separadas. Devuelve páginas físicas y referencias. La publicación de un informe no acredita cumplimiento de recomendaciones ni resolución parlamentaria. Las [reglas de revisión y cobertura](recursos-contratacion.md) son comunes a las dos nuevas selecciones y los recursos.
+
+## Informes por tema y ejercicios
+
+Para las cuatro autoridades siguientes, usar únicamente `authority` y `title`, además del desplazamiento opcional. Ejemplo `{"authority":"aragon","title":"subvenciones"}`. Los identificadores internos de admisión no son números oficiales de informe. Las URL y SHA-256 figuran en `tools/audit_reports/ocex.yaml`.
+
+| Clave del operador | Tema | Ejercicios | Aprobación y página física | Secciones |
+|---|---|---|---|---|
+| `andalucia:OE 07/2025` | Patrocinio de la empresa pública de turismo y deporte | 2022–2024 | 18/11/2026, p. 3 | Opinión con salvedades p. 10 y recomendaciones p. 18 |
+| `aragon:subvenciones-2023-2024` | Subvenciones nominativas | 2023–2024 | 12/11/2026, p. 2 | Conclusiones p. 20 y recomendaciones p. 68 |
+| `canarias:18/2025` | Cabildo de La Palma | 2024 | 24/09/2026, p. 2 | Conclusiones y recomendaciones p. 52 |
+| `valencia:consorcios-2025-V` | Consorcios de la Generalitat, volumen V | 2025 | 12/11/2026, p. 38 | Conclusiones de secciones distintas en pp. 21 y 31 |
+
+Ejemplo de admisión con el procedimiento anterior y clave entre comillas.
+
+```sh
+PYTHONPATH=tools python3 -m audit_reports.reviewed ocex "$OCEX_ARCHIVE" 'andalucia:OE 07/2025' "$PDF_ANDALUCIA"
+```
+
+El operador verifica el PDF revisado hasta 320 páginas para estos formatos, manteniendo el límite de 32 MiB y cuatro millones de bytes extraídos. Comprueba los anclajes revisados del periodo, aprobación y secciones. `years` conserva los ejercicios, `year` queda vacío si hay varios. Un único documento plurianual no genera varios informes. Las fechas sin verificar quedan vacías.

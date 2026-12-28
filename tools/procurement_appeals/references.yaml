@@ -55,3 +55,42 @@ tarc_an:544/2025:
   - licitación desierta
   folder: CONTR/2024/583724 – ADM-2024-02
   lot: '3'
+tacgal:33/2025:
+  layout: regional-disposition-v1
+  url: https://tacgal.xunta.gal/sixtacweb/resolucions/download/8963/
+  sha256: 612a7bb5bf6c50f06c5bcd676a659419a9127c024bf79ff961c706acfff901ab
+  buyer: Concello de Ferrol
+  subject: Infraestructuras y producción técnica de las fiestas
+  appeal: 26/2025
+  folder: AVS 05101 24/44
+  lot: '1'
+  challenged:
+  - adjudicación
+tccsp:338/2025:
+  layout: regional-disposition-v1
+  url: https://contractacio.gencat.cat/.content/contacte/tccsp/resolucions/2025/resolucio_num._338_2025.pdf
+  sha256: 6ce2c5655d6bf7740f1c3ce4dc1a7dc31626797bf56d0fc6885039ee516eb038
+  buyer: Corporació Catalana de Mitjans Audiovisuals, SA
+  subject: Servicio integral de producción para la Delegación de las Illes Balears
+  appeal: N-2025-0395
+  folder: 2503OB03
+  lot: null
+  challenged:
+  - desistimiento
+tacpn:135/2026:
+  layout: regional-disposition-v1
+  url: https://portalcontratacion.navarra.es/documents/880958/0/Acuerdo+135-2026.pdf/6a4a8ac0-eca9-dc1f-28a6-c4a457dc108a?t=1798040908286
+  sha256: 7e6af7817b4bb3822e20515d8e628a148d8946df2e209ec22a13c9e691867906
+  buyer: Ayuntamiento de Tudela
+  subject: Servicios de mantenimiento de instalaciones térmicas
+  appeal: 121/2026
+  folder: null
+  lot: '1'
+  challenged:
+  - adjudicación
+  effects:
+  - effect: Anulación y retroacción previa a la admisión de la oferta anormalmente baja. Inadmisión de alegaciones sobre importe y garantía.
+    anchors:
+    - anulando el acto objeto de impugnación
+    - retroacción de las actuaciones al momento anterior a la admisión de la oferta anormalmente baja
+    - inadmitiendo las alegaciones formuladas respecto al importe de la adjudicación y a la garantía

@@ -95,3 +95,15 @@ def test_metadata_adapters():
             check(row, session)
     with pytest.raises(ValueError):
         endpoint(dict(row, url="https://example.org/"))
+
+
+def test_regional_directory_is_not_document_coverage():
+    for topic, expected in (("fiscalización", 14), ("recursos contractuales", 11)):
+        result = query(topic=topic, limit=10)
+        assert result["total_sources"] == expected
+        rows = result["results"] + query(topic=topic, offset=result["next_offset"])["results"]
+        assert len({r["id"] for r in rows}) == expected
+        for row in rows:
+            if row["status"] == "selector":
+                assert row["measures"] == ["directorio"] and not row["related_tools"]
+                assert "example_query" not in row
