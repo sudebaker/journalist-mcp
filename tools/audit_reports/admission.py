@@ -1,0 +1,174 @@
+"""Review staged originals offline. Explicit publication into an operator-selected index."""
+import argparse
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+from time import monotonic
+
+import requests
+
+from common.release_archive import digest, initialize
+from procurement_appeals import bibliography as bib
+from . import cyl, ingest, reviewed
+from .listings import LISTINGS, admissible, attachment
+from .regional import log
+from .source import check, VERSION as TCU_VERSION
+from .sync import cached, fetcher
+
+
+def candidates(queue, source, after, limit):
+    return queue.execute("""SELECT s.rowid,s.url,s.listing_sha,c.status,r.url,r.sha,d.sha
+        FROM sightings s LEFT JOIN scans c ON c.source=s.source AND c.checked=s.first_seen
+          AND c.listing_sha=s.listing_sha
+        LEFT JOIN resolved r ON r.card=s.url
+        JOIN staged d ON d.url=coalesce(r.url,s.url)
+        WHERE s.source=? AND s.rowid>? ORDER BY s.rowid LIMIT ?""", (source, after, limit)).fetchall()
+
+
+def original(source, row, root):
+    _, link, listing_sha, origin, resolved, card_sha, sha = row
+    check(origin == "partial" and listing_sha and re.fullmatch("[0-9a-f]{64}", listing_sha), "portal_required")
+    check(admissible(source, link), "invalid_reference")
+    if source == "oarc":
+        check(resolved and re.fullmatch(attachment(source, link), resolved)
+              and card_sha and re.fullmatch("[0-9a-f]{64}", card_sha), "invalid_attachment")
+    else:
+        check(resolved is None, "unexpected_attachment")
+    check(isinstance(sha, str), "invalid_hash")
+    path = cached(root, sha)
+    check(path, "missing_original")
+    with path.open("rb") as stream:
+        check(stream.read(5) == b"%PDF-", "invalid_pdf")
+        stream.seek(max(0, path.stat().st_size - 2048))
+        check(b"%%EOF" in stream.read(2048), "invalid_pdf")
+    return path, resolved or link
+
+
+def admit_header(db, record):
+    key, sha = record["key"], record["sha256"]
+    initialize(db)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = bib.read(db, key)
+        if prior:
+            check(prior["sha256"] == sha and prior["url"] == record["url"], "edition_conflict")
+            return "reused"
+        check(not db.execute("SELECT 1 FROM editions WHERE scope=? OR (sha=? AND parser=?)",
+                             (key, sha, bib.VERSION)).fetchone(), "edition_conflict")
+        payload = json.dumps(record, sort_keys=True, ensure_ascii=False)
+        db.execute("INSERT INTO editions VALUES(?,?,?,?,?)", (key, sha, bib.VERSION, payload,
+                                                            digest(payload.encode())))
+        log(db, key, sha, "accepted", bib.VERSION)
+        return "accepted"
+
+
+def tcu(db, path, url, sha, get):
+    number = re.search(r"/I([1-9][0-9]*)\.pdf$", url)
+    check(number, "invalid_report")
+    key = number[1]
+    if db is None:
+        return dict(status="needs_official_card", key=key)
+    if get is None:
+        check(db.execute("SELECT 1 FROM sqlite_master WHERE name='checks'").fetchone()
+              and db.execute("SELECT 1 FROM checks WHERE scope=? AND parser=? AND status='accepted'",
+                             (key, TCU_VERSION)).fetchone(), "official_card_required")
+
+    def fetch(part, target, form=None):
+        if part == "report":
+            check(target == url, "report_url_mismatch")
+            body = path.read_bytes()
+            check(digest(body) == sha, "modified_original")
+            return body
+        check(get is not None, "official_card_required")
+        return get(target, None, ingest.LIMITS[part], form=form)[0]
+
+    return dict(status=ingest.admit(db, key, fetch, expected_report=(url, sha)), key=key, parser=TCU_VERSION)
+
+
+def process(source, row, root, db=None, get=None):
+    if source not in bib.FILES and source != "estado":
+        return dict(status="review_required", reason="unsupported_layout")
+    if db is not None:
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if tables:
+            check({"originals", "editions", "checks"} <= tables and "sightings" not in tables, "wrong_index")
+            prefix = "tcu-" if source == "estado" else "appeals-"
+            check(not db.execute("SELECT 1 FROM checks WHERE parser NOT LIKE ? LIMIT 1",
+                                 (prefix + "%",)).fetchone(), "wrong_index")
+    path, url = original(source, row, root)
+    sha = row[-1]
+    if source == "estado":
+        return tcu(db, path, url, sha, get)
+    manifest = reviewed.catalog("appeals")
+    if db is not None:
+        initialize(db)
+        existing = db.execute("SELECT scope FROM editions WHERE sha=? AND parser=?", (sha, bib.VERSION)).fetchone()
+        if existing:
+            prior = bib.read(db, existing[0])
+            check(prior and prior["url"] == url and existing[0] not in manifest, "edition_conflict")
+            return dict(status="reused", key=existing[0])
+    pages = cyl.pdf(path, sha, 81)
+    check(1 <= len(pages) <= 80 and pages[0].strip(), "unreadable_pdf")
+    record = bib.identify(source, url, pages[0])
+    check(record["key"] not in manifest and all(v["sha256"] != sha for v in manifest.values()),
+          "reserved_for_reviewed_catalog")
+    record.update(sha256=sha, listing_sha256=row[2], listing_reference=row[1], card_sha256=row[5])
+    status = admit_header(db, record) if db is not None else "eligible"
+    return dict(status=status, key=record["key"], verification="header_only")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", choices=LISTINGS)
+    parser.add_argument("queue", type=Path)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--admit", type=Path, help="Índice privado de destino. Por defecto solo revisar")
+    parser.add_argument("--after", type=int, default=0)
+    parser.add_argument("--limit", type=int, choices=range(1, 11), default=1)
+    parser.add_argument("--official-card", action="store_true", help="Permite consultar ficha TCu y XML BOE")
+    args = parser.parse_args()
+    if args.after < 0 or (args.official_card and (args.source != "estado" or not args.admit)):
+        parser.error("Revisa el cursor y el permiso de consulta")
+    if not args.root.is_dir() or args.root.is_symlink() or args.root.stat().st_mode & 0o077:
+        parser.error("Directorio privado requerido")
+    if args.admit and (args.admit.is_symlink() or args.admit.exists() and
+                       (args.admit.samefile(args.queue) or args.admit.stat().st_mode & 0o077)):
+        parser.error("Índice privado independiente requerido")
+    os.umask(0o077)
+    try:
+        with closing(sqlite3.connect(args.queue.resolve().as_uri() + "?mode=ro", uri=True)) as queue:
+            rows = candidates(queue, args.source, args.after, args.limit + 1)
+    except sqlite3.Error:
+        parser.error("Cola no disponible o incompatible. Ejecuta primero discover y --stage")
+    if not rows:
+        print(json.dumps(dict(status="no_staged_candidate", results=[], next_after=None)))
+        return 0
+    results = []
+    start = monotonic()
+    with requests.Session() as session, closing(sqlite3.connect(args.admit or ":memory:")) as db:
+        get = fetcher(session) if args.official_card else None
+        for row in rows[:args.limit]:
+            if monotonic() - start > 60:
+                break
+            try:
+                result = process(args.source, row, args.root, db if args.admit else None, get)
+            except requests.RequestException:
+                result = dict(status="failed", reason="official_source_error")
+            except ValueError as exc:
+                reason = str(exc)
+                result = dict(status="review_required", reason=reason if re.fullmatch(
+                    r"[a-z_]{1,60}", reason) else "verification_failed")
+            except (OSError, sqlite3.Error, subprocess.SubprocessError, KeyError):
+                result = dict(status="failed", reason="source_or_index_error")
+            results.append(dict(result, candidate=row[0], sha256=row[-1]))
+    print(json.dumps(dict(results=results, next_after=results[-1]["candidate"]
+                          if results and len(rows) > len(results) else None)))
+    return int(any(r["status"] in ("failed", "review_required") for r in results))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

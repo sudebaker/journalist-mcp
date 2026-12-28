@@ -37,7 +37,13 @@ def query(path, args):
                         "órgano, lote y versión. No equiparar con un identificador PLACSP. El fallo principal y "
                         "la pretensión subsidiaria se informan por separado. Levantar la suspensión no implica "
                         "estimar el recurso. Sin seguimiento judicial ni prueba de ejecución o adjudicación final.")
-    return reviewed.page(result, *reviewed.read(path, "appeals", VERSION, selected), args.get("offset", 0))
+    key = tribunal + ":" + value if field == "resolution" and "lot" not in args else None
+    rows, status, missing = reviewed.read(path, "appeals", VERSION, selected, header_key=key)
+    if rows and rows[0].get("verification") == "header_only":
+        result.update(parser=rows[0]["parser"], scope=rows[0]["limits"] + " Muestra parcial.")
+    elif key is None:
+        result["scope"] += " La búsqueda por lote, recurso o expediente excluye las cabeceras automáticas."
+    return reviewed.page(result, rows, status, missing, args.get("offset", 0))
 
 
 if __name__ == "__main__":

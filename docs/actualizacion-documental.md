@@ -146,3 +146,31 @@ El año de catálogo no determina el ejercicio fiscalizado, la fecha de aprobaci
 ### Validación en laboratorio
 
 Con vistas de 2025, dos páginas del Tribunal de Cuentas y bloques 4 y 5 del tribunal aragonés se observaron 576 candidatas pendientes en una cola aislada tras descartar referencias ya revisadas. Las páginas pueden cambiar. La [resolución R106/2025 de Extremadura](https://www.juntaex.es/documents/77055/33562668/R106-2025.pdf/df0f67d8-38c2-1b91-f7b3-06f5c36850aa?version=1.0&t=1768978305268&download=true) se preparó en 393.088 bytes y se reutilizó sin nueva transferencia. El directorio para Castilla-La Mancha en 2023 devolvió una vista vacía. Ninguno de estos ensayos certifica una serie completa ni incorpora automáticamente documentos al MCP.
+
+## Revisión automática y admisión al índice
+
+El operador `audit_reports.admission` trabaja con la cola privada de `discover` y los PDF ya preparados mediante `--stage` o `--stage-next`. No lo invoca el servidor. Usar una cola gestionada por el operador y un índice por familia, fuera de Git y en directorios privados. La verificación depende de la integridad de la cola local. No importar bases de terceros.
+
+```sh
+umask 077
+export PYTHONPATH="$PWD/tools"
+python3 -m audit_reports.admission cjex "$BASE/queue.db" "$BASE/pdf" --limit 5
+python3 -m audit_reports.admission cjex "$BASE/queue.db" "$BASE/pdf" --limit 5 --admit "$BASE/appeals.db"
+python3 -m audit_reports.admission estado "$BASE/queue.db" "$BASE/pdf" --admit "$BASE/audits.db" --official-card
+```
+
+Sin `--admit` se revisan archivos locales, sin red ni escritura del índice. Una candidatura por defecto, diez como máximo. Tras 60 segundos deja de iniciar documentos nuevos. Termina el documento en curso con los límites de cada operación. La unidad transaccional es un documento. `next_after` permite continuar con `--after` en la misma cola. Recorrer desde el inicio para procesar documentos preparados más tarde con identificadores anteriores. Las capturas locales, formatos sin adaptador y conflictos de versión requieren revisión. Los fallos no eliminan la última edición aceptada. Conservar el JSON de cada ejecución para contrastar candidatas pendientes.
+
+### Resoluciones
+
+En `APPEALS_ARCHIVE`, `cjex`, `oarc` y `tacpc` admiten una ficha bibliográfica cuando la huella coincide con el original, el enlace oficial identifica la resolución y la primera página confirma órgano, número único y fecha. Para OARC se exige correspondencia entre ficha y adjunto. En Canarias se comprueba también la referencia REMC. Si la cabecera solo da día y mes, `date_basis` explicita el uso del año del número de resolución. El límite es de 80 páginas con texto extraíble en portada.
+
+Consultar `procurement_appeals` por tribunal y `resolution` sin lote. Una ficha `header_only` cita la página física 1, con URL, huella y versión. No acredita fallo, contratante, lote, expediente ni vigencia. Se excluye de búsquedas por recurso, expediente o lote. Los registros del manifiesto editorial prevalecen y sus claves quedan reservadas. Otra huella con la misma identidad queda en revisión. El índice solo contiene metadatos de cabecera, sin copiar el texto del PDF.
+
+### Tribunal de Cuentas
+
+En `AUDIT_REPORTS_ARCHIVE`, la primera admisión de `estado` requiere `--official-card`. Se contrasta el número con la ficha oficial, su enlace con el PDF preparado y la portada con el título. Cuando corresponde, se valida el XML del BOE mediante el adaptador existente. El PDF se reutiliza sin descargarlo. Una repetición sin permiso de red puede reutilizar la edición comprobada. Consultar `audit_reports` por `number`. No mezclar estos dos índices ni montarlos con permisos de escritura en el MCP.
+
+### Alcance verificado
+
+Prueba autenticada en un servidor temporal con las cabeceras CJEx 106/2025, OARC 001/2024 y Canarias 366/2025, y el informe 1669 del Tribunal de Cuentas vinculado a BOE-A-2026-20887. No se modificaron los manifiestos ni los índices del piloto. La admisión automática de informes autonómicos, los demás formatos de resolución y la interpretación jurídica siguen pendientes de contraste.
