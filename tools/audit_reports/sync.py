@@ -36,7 +36,7 @@ def fetcher(session):
     session.headers.update({"User-Agent": new_user_agent(), "Accept-Encoding": "identity"})
     last = None
 
-    def get(url, tag, limit=MAX_PDF):
+    def get(url, tag, limit=MAX_PDF, *, form=None, same_session=False):
         nonlocal last
         target = urlsplit(url)
         check(target.scheme == "https" and target.netloc == target.hostname and not target.fragment,
@@ -44,9 +44,12 @@ def fetcher(session):
         if last is not None:
             sleep(max(0, last + 1 - monotonic()))
         last = monotonic()
-        session.cookies.clear()
+        if not same_session:
+            session.cookies.clear()
         headers = {"If-None-Match": tag} if tag else {}
-        with session.get(url, headers=headers, allow_redirects=False, stream=True, timeout=(5, 15)) as r:
+        request = session.get if form is None else session.post
+        options = {} if form is None else {"data": form}
+        with request(url, headers=headers, allow_redirects=False, stream=True, timeout=(5, 15), **options) as r:
             etag = r.headers.get("ETag", "")
             etag = etag if STRONG.fullmatch(etag) else None
             if r.status_code == 304:
@@ -65,6 +68,7 @@ def fetcher(session):
             check(body and size in (-1, len(body)), "Contenido truncado")
             return bytes(body), etag
 
+    get.clear_session = session.cookies.clear
     return get
 
 

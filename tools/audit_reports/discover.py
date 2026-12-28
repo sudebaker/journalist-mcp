@@ -13,7 +13,8 @@ import requests
 from common.release_archive import digest
 from . import cyl
 from .history import FILTERS, PAGED
-from .listings import (CAPTURES, CARDS, LISTINGS, MAX_LIST, SERIES, YEARS, admissible,
+from .archives import ANNUAL, acquire
+from .listings import (CAPTURES, is_card, LISTINGS, MAX_LIST, SERIES, YEARS, admissible,
                        attachment, card_url, document, listing, references)
 from .reviewed import catalog
 from .source import check
@@ -63,10 +64,12 @@ def discover(db, source, get, limit, snapshot=None, *, year=None, page=1):
             with snapshot.open("rb") as stream:
                 body = stream.read(MAX_LIST + 1)
         else:
-            check(source not in CAPTURES, "Se requiere captura")
-            body, _ = get(url, None, MAX_LIST)
+            check(source not in CAPTURES or year and source in ANNUAL, "Se requiere captura")
+            body = acquire(get, source, url, year, MAX_LIST)
         sha = digest(body)
         links = references(source, body, year=year, page=page, view=result)
+        if result.get("directory_reports") == 0:
+            mode = "empty_directory_view"
         if snapshot:
             result.pop("next_page", None)
         now = datetime.now(timezone.utc).isoformat()
@@ -131,7 +134,7 @@ def pending(db, source, limit, after=0, unstaged=False, year=None):
                 sample.append(dict(candidate=candidate, url=link, first_seen=seen, first_listing_sha=first_sha,
                                    origin="local_snapshot" if origin == "local_snapshot" else "portal",
                                    staged_sha256=staged, title_year_conflict=conflict,
-                                   manual=bool(conflict) or source in CARDS - {"oarc", "cyl"}))
+                                   manual=bool(conflict) or (is_card(source, link) and source not in {"oarc", "cyl"})))
     return dict(pending=count, sample=sample)
 
 
@@ -152,7 +155,7 @@ def stage(db, source, candidate, root, get, year=None):
         covered = reviewed_urls(source)
         check(url not in covered, "Usa sync para una edición revisada")
         extra = {}
-        if source in CARDS:
+        if is_card(source, url):
             card = url
             pattern = attachment(source, card)
             found = db.execute("SELECT sha,url FROM resolved WHERE card=?", (card,)).fetchone()
@@ -193,7 +196,7 @@ def main():
     parser.add_argument("queue", type=Path)
     parser.add_argument("--limit", type=int, default=5, choices=range(1, 21))
     parser.add_argument("--after", type=int, default=0, help="Continuar tras el candidato local indicado")
-    parser.add_argument("--year", type=int, choices=YEARS, help="Año de publicación en Navarra o de resolución en los tribunales compatibles")
+    parser.add_argument("--year", type=int, choices=YEARS, help="Ejercicio de la vista, consultar year_basis")
     parser.add_argument("--page", type=int, default=1, help="Página del listado, desde 1")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--snapshot", type=Path, help="HTML público histórico sin atribución automática de año")
@@ -213,7 +216,10 @@ def main():
         parser.error("--stage o --stage-next requieren --root")
     if args.after and (not (args.pending or args.stage_next) or args.after < 0):
         parser.error("--after requiere --pending o --stage-next y un identificador positivo")
-    if args.source in CAPTURES and not (args.pending or args.snapshot or args.stage or args.stage_next):
+    if args.source == "estado" and args.page > 1 and not args.year:
+        parser.error("Para paginar el Tribunal de Cuentas indica --year")
+    if args.source in CAPTURES and not (args.pending or args.snapshot or args.stage or args.stage_next
+                                       or (args.year and args.source in ANNUAL)):
         parser.error("Este portal requiere --snapshot con el HTML público renderizado")
     os.umask(0o077)
     with closing(sqlite3.connect(args.queue)) as db, requests.Session() as session:
