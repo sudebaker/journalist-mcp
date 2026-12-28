@@ -163,7 +163,7 @@ Sin `--admit` se revisan archivos locales, sin red ni escritura del índice. Una
 
 ### Resoluciones
 
-En `APPEALS_ARCHIVE`, `cjex`, `oarc` y `tacpc` admiten una ficha bibliográfica cuando la huella coincide con el original, el enlace oficial identifica la resolución y la primera página confirma órgano, número único y fecha. Para OARC se exige correspondencia entre ficha y adjunto. En Canarias se comprueba también la referencia REMC. Si la cabecera solo da día y mes, `date_basis` explicita el uso del año del número de resolución. El límite es de 80 páginas con texto extraíble en portada.
+En `APPEALS_ARCHIVE`, `cjex`, `oarc`, `tacpc`, `tacp_md`, `tarc_an`, `tarccyl` y `tacpn` admiten una ficha bibliográfica cuando la huella coincide con el original, el enlace oficial identifica la resolución y la primera página confirma órgano, número único y fecha. Para OARC se exige correspondencia entre ficha y adjunto. En Canarias se comprueba también la referencia REMC. Si la cabecera solo da día y mes, `date_basis` explicita el uso del año del número de resolución. El límite es de 80 páginas con texto extraíble en portada.
 
 Consultar `procurement_appeals` por tribunal y `resolution` sin lote. Una ficha `header_only` cita la página física 1, con URL, huella y versión. No acredita fallo, contratante, lote, expediente ni vigencia. Se excluye de búsquedas por recurso, expediente o lote. Los registros del manifiesto editorial prevalecen y sus claves quedan reservadas. Otra huella con la misma identidad queda en revisión. El índice solo contiene metadatos de cabecera, sin copiar el texto del PDF.
 
@@ -173,4 +173,27 @@ En `AUDIT_REPORTS_ARCHIVE`, la primera admisión de `estado` requiere `--officia
 
 ### Alcance verificado
 
-Prueba autenticada en un servidor temporal con las cabeceras CJEx 106/2025, OARC 001/2024 y Canarias 366/2025, y el informe 1669 del Tribunal de Cuentas vinculado a BOE-A-2026-20887. No se modificaron los manifiestos ni los índices del piloto. La admisión automática de informes autonómicos, los demás formatos de resolución y la interpretación jurídica siguen pendientes de contraste.
+Prueba autenticada en un servidor temporal con las cabeceras CJEx 106/2025, OARC 001/2024 y Canarias 366/2025, y el informe 1669 del Tribunal de Cuentas vinculado a BOE-A-2026-20887. No se modificaron los manifiestos ni los índices del piloto. La interpretación jurídica sigue requiriendo revisión.
+
+### Portadas autonómicas y cabeceras regionales
+
+Con originales preparados y permisos privados, revisar primero y después admitir en índices independientes. El MCP recibe los índices en modo de solo lectura.
+
+```sh
+python3 -m audit_reports.admission cataluna "$BASE/queue.db" "$BASE/pdf"
+python3 -m audit_reports.admission cataluna "$BASE/queue.db" "$BASE/pdf" --admit "$BASE/ocex.db"
+python3 -m audit_reports.admission tacpn "$BASE/queue.db" "$BASE/pdf" --admit "$BASE/appeals.db"
+```
+
+En `OCEX_ARCHIVE`, consultar `audit_reports` por `authority` y `title`. Las fichas `cover_only` distinguen el ejercicio explícito de la referencia del informe. Se comprueba el emisor en las primeras seis páginas físicas o la sede de verificación en Madrid. Se guarda el localizador de portada y la página de comprobación del emisor. Sin conclusiones, fechas de aprobación, secciones ni comprobación de integridad del contenido de todas las páginas. El índice puede combinar estas fichas con ediciones revisadas. Consultar la marca de cada fila.
+
+| Adaptador | Contraste mínimo con el localizador oficial | Ejemplo comprobado por MCP aislado |
+|---|---|---|
+| cataluna | Número y año en nombre de archivo y portada | Informe 19/2025, ejercicio 2023 |
+| andalucia | Código del informe definitivo | JA 01/2025, ejercicio 2024 |
+| madrid | Ejercicio en archivo y portada con sede de verificación | Remuneraciones de la Complutense, 2021 |
+| valencia | Volumen y ejercicio de cuenta general | Volumen IV, ejercicio 2024 |
+
+Para Madrid y Valencia la clave se deriva del título normalizado y ejercicio. Una reedición con igual clave o URL y distinta huella exige revisión. Una referencia bibliográfica no acredita la continuidad de la serie ni impide variantes editoriales de título.
+
+En recursos se verificaron Madrid 645/2026 y Andalucía 106/2026 con su recurso, Castilla y León 249/2025 con doble cabecera concordante y Navarra 134/2026 con expediente de revisión. La rectificación andaluza 6/2026 de la resolución 349/2026 queda en revisión. Los enlaces opacos sin referencia independiente, redirecciones rechazadas, portadas ambiguas y formatos distintos siguen fuera de la admisión automática. La ausencia de una ficha no acredita ausencia de un acto.

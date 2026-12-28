@@ -19,7 +19,22 @@ def catalog(name):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def read(path, name, version, selected, header_key=None):
+def verified_headers(db, version, pattern, kind):
+    records = db.execute("""SELECT e.scope,e.payload,e.checksum,e.sha,max(c.checked)
+        FROM editions e JOIN checks c USING(scope,sha,parser)
+        WHERE e.scope GLOB ? AND e.parser=? AND c.status='accepted'
+        GROUP BY e.scope,e.sha ORDER BY e.scope""", (pattern, version))
+    previous = None
+    for key, payload, checksum, sha, checked in records:
+        check(previous != key and digest(payload.encode()) == checksum, "Integridad de cabecera")
+        data = json.loads(payload)
+        check(data["key"] == key and data["sha256"] == sha and data["parser"] == version
+              and data["verification"] == kind, "Identidad de cabecera")
+        previous = key
+        yield dict(data, accepted_at=checked)
+
+
+def read(path, name, version, selected, header_key=None, cover_authority=None):
     if not path:
         return [], "unavailable", 0
     rows = []
@@ -31,9 +46,15 @@ def read(path, name, version, selected, header_key=None):
             manifest = catalog(name)
             if name == "appeals" and header_key and header_key not in manifest:
                 from procurement_appeals import bibliography
-                header = bibliography.read(db, header_key)
-                if header:
-                    rows.append(header)
+                rows.extend(verified_headers(db, bibliography.VERSION, header_key, "header_only"))
+            if name == "ocex" and cover_authority:
+                from . import covers
+                reserved = {v["sha256"] for v in manifest.values()}
+                reserved_urls = {v["url"] for v in manifest.values()}
+                for cover in verified_headers(db, covers.VERSION, cover_authority+":cover-*", "cover_only"):
+                    if (cover["sha256"] not in reserved and cover["url"] not in reserved_urls
+                            and selected(cover["key"], cover)):
+                        rows.append(cover)
             for key, meta in sorted(manifest.items()):
                 if not selected(key, meta):
                     continue

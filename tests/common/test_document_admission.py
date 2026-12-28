@@ -102,3 +102,70 @@ def test_cjex_requires_consistent_date():
     assert bib.identify("cjex", url, page)["decided"] == "2024-02-06"
     with pytest.raises(ValueError):
         bib.identify("cjex", url, page.replace("de 2024", "de 2023"))
+
+
+def test_cover_is_distinct_from_reviewed_report(tmp_path, monkeypatch):
+    from audit_reports import ocex
+    url = "https://www.sindicatura.cat/documents/36414/85841/2025_912_ca.pdf"
+    row = (1, url, "c"*64, "partial", None, None, digest(PDF))
+    (tmp_path / (digest(PDF)+".pdf")).write_bytes(PDF)
+    pages = ["INFORME 912/2025 INSTITUT DE PROVES EXERCICI 2023", ocex.BODIES["cataluna"]+" no indexar"]
+    monkeypatch.setattr(admission.cyl, "pdf", lambda *_: pages)
+    path = tmp_path / "indice"
+    with closing(sqlite3.connect(path)) as db:
+        with pytest.raises(ValueError, match="locator_mismatch"):
+            admission.process("cataluna", (1, url.replace("912", "911"), *row[2:]), tmp_path, db)
+        assert admission.process("cataluna", row, tmp_path, db)["status"] == "accepted"
+        monkeypatch.setattr(admission.cyl, "pdf", lambda *_: pytest.fail("second extraction"))
+        assert admission.process("cataluna", row, tmp_path, db)["status"] == "reused"
+        args = dict(authority="cataluna", title="proves")
+        result = ocex.query(path, args)
+        record, = result["results"]
+        assert result["status"] == "partial" and record["verification"] == "cover_only"
+        assert record["year"] == 2023 and record["report_reference"] == "912/2025"
+        assert record["issuer_page"] == 2 and record["citation"] == url+"#page=1"
+        assert "no indexar" not in str(record) and not any(record["dates"].values())
+        assert not ocex.query(path, dict(args, authority="madrid"))["results"]
+        with pytest.raises(ValueError, match="wrong_index"):
+            admission.process("tacpc", prepared(tmp_path), tmp_path, db)
+        with db:
+            db.execute("UPDATE editions SET checksum='damaged'")
+        assert ocex.query(path, args)["status"] == "integrity_error"
+
+
+@pytest.mark.parametrize("source,file,front", [
+    ("tacpn", "Acuerdo+87-2025.pdf/id", "{issuer} Sede Expediente 18/2024 ACUERDO 87/2025, de 4 de marzo, del {issuer},"),
+    ("tarccyl", "resoluciones-ano-2025/resolucion-87-2025.ficheros/12-Resolución%2087-2025.pdf",
+     "Recurso 18/2024 Resolución 87/2025 Resolución 87/2025, de 4 de marzo, del {issuer},"),
+    ("tacp_md", "Resolución 87-2025 Expediente 18-2024.pdf",
+     "Recurso nº 18/2024 Resolución nº 87/2025 Resolución del {issuer} En Madrid, a 4 de marzo de 2025"),
+    ("tarc_an", "Resolución_87_2025_Recurso_18_2024.pdf",
+     "Recurso 18/2024 Resolución 87/2025 Sección Primera Resolución del {issuer} Sevilla, 4 de marzo de 2025"),
+])
+def test_regional_decisions(source, file, front):
+    url = "https://example.invalid/"+file
+    page = front.format(issuer=BODIES[source])
+    hit = bib.identify(source, url, page)
+    assert hit["decided"] == "2025-03-04" and hit["appeal"] == "18/2024"
+    assert hit["resolution"] == "87/2025" and hit["outcome"] is None
+    with pytest.raises(ValueError):
+        bib.identify(source, url, page.replace("87/2025", "88/2025"))
+    with pytest.raises(ValueError):
+        bib.identify(source, url, "Resolución de rectificación 2/2025 "+page)
+    with pytest.raises(ValueError):
+        bib.identify(source, url, page.replace("4 de marzo", "31 de febrero"))
+
+
+def test_cover_privacy_and_extent():
+    from audit_reports import covers, ocex
+    for source, file, page in [
+        ("valencia", "volumen_ii_prueba_2022_es.pdf", ocex.BODIES["valencia"].upper()+
+         " INFORME DE FISCALIZACIÓN DE ENTIDADES LOCALES Ejercicio 2022 VOLUMEN II. Informes de fiscalización de entidades"),
+        ("andalucia", "AA-03-2025-DEF.pdf", "FISCALIZACIÓN DE ENTIDADES LOCALES. EJERCICIO 2022 (AA 03/2025) Firmado: excluir"),
+        ("madrid", "if-2022.pdf", "EJERCICIO 2022 URL de verificación: https://sede.camaradecuentasmadrid.org "
+         "CÓDIGO SEGURO DE VERIFICACIÓN (CSV): excluir INFORME DE LA FISCALIZACIÓN DE ENTIDADES LOCALES"),
+    ]:
+        result = covers.identify(source, file, [page, ocex.BODIES[source]])
+        assert result["year"] == 2022 and "excluir" not in str(result)
+        with pytest.raises(ValueError):
+            covers.identify(source, file, [page+" EJERCICIO 2021", ocex.BODIES[source]])

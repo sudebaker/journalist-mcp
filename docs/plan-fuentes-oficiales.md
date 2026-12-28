@@ -81,3 +81,5 @@ Tras #71 (2409e98), [ampliación territorial del histórico](actualizacion-docum
 Tras #72 (d95871e), [archivos de fiscalización y recursos](actualizacion-documental.md#archivos-de-fiscalización-y-recursos) para catorce organismos más. El descubrimiento histórico abarca 24 de 25 organismos con alcance parcial. TACRC mantiene verificación humana. Quedan la validación del resultado renderizado de ese buscador, la continuidad de las series y el contraste de los documentos antes de la admisión.
 
 Tras #73 (a89b539), primera [admisión automática](actualizacion-documental.md#revisión-automática-y-admisión-al-índice) desde originales preparados. Tribunal de Cuentas mediante su ficha oficial y tres formatos de cabecera de resolución. Quedan los informes autonómicos, otros formatos y la revisión de fallos y excepciones.
+
+Tras #74 (5ba4236), [admisión de portadas y cabeceras regionales](actualizacion-documental.md#portadas-autonómicas-y-cabeceras-regionales) para cuatro formatos OCEX y cuatro de recursos adicionales. Pendientes las demás plantillas, la asociación verificable de fichas con identificadores opacos y el contraste de rectificaciones y fallos.
