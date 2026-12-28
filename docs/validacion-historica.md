@@ -86,3 +86,49 @@ python3 -m audit_reports.admission andalucia vista.db originales --candidate "$C
 Para el otro listado usar [Corporaciones locales](https://www.ccuentas.es/corporaciones-locales?field_ejercicio_year_inf_value=2023). Para el tribunal madrileño, conservar el listado con `--listing-root` en la misma raíz que el PDF desde el primer descubrimiento. Si falta la captura original, usar una nueva cola y verificar URL completa y huella. No modificar la primera observación. En la prueba se reutilizó el PDF conservado tras comprobar el enlace exacto de la nueva vista.
 
 Quedan sin ficha cinco cortes de los 50. Asturias bloqueó una redirección, Baleares devolvió otra ficha, el tribunal andaluz presentó referencias en conflicto y Valencia superó el límite de tamaño. El listado de Castilla-La Mancha de 2023 no ofreció candidata. No se suprimieron estas salvaguardas ni se sustituyeron las muestras por otros informes.
+
+## Auditoría de continuidad 2023–2026 tras la PR 79
+
+Corte del 28 de diciembre de 2026. Se reutilizaron las colas privadas y se limitaron las nuevas consultas a 76 vistas de catálogo (14.108.408 bytes de respuestas, sin contar la revisión de los cinco incidentes). El tope de vistas es operativo. No corresponde a un límite del editor. No se repitieron descargas fallidas.
+
+De 19 organismos con filtro anual y cuatro años por organismo, hay 74 primeras vistas con candidatas, una vista de directorio vacía y un último control fallido. En 51 casos solo consta la vista anual sin paginación corroborada. En ocho se siguió la paginación hasta dejar de observar enlace siguiente (Tribunal de Cuentas y Navarra). En 15 queda una continuación pendiente. Estos resultados no certifican un histórico completo. Las capturas son de momentos diferentes, 2026 es provisional y las páginas pueden desplazarse.
+
+La tabla indica páginas consecutivas observadas / apariciones de enlaces en cada corte. La misma referencia puede aparecer varias veces. El asterisco indica continuación sin revisar. El guion indica que el último chequeo de la primera página falló. El criterio ASOCEX o de listado indica el filtro del catálogo, sin atribuir al informe ese ejercicio fiscal.
+
+| Código | Criterio | 2023 | 2024 | 2025 | 2026 |
+|---|---|---:|---:|---:|---:|
+| andalucia | ASOCEX | 1/34 | 1/23 | 1/31 | 1/18 |
+| aragon | ASOCEX | 1/17 | 1/8 | 1/14 | 1/11 |
+| asturias | ASOCEX | 1/10 | 1/11 | 1/7 | 1/9 |
+| balears | ASOCEX | 1/3 | 1/38 | 1/10 | 1/11 |
+| canarias | ASOCEX | 1/15 | 1/19 | 1/24 | 1/7 |
+| cataluna | ASOCEX | 1/70 | 1/63 | 1/39 | 1/46 |
+| cjex | Resolución | 1/20 | 1/20 | 1/20 | 1/19 |
+| clm | ASOCEX | 1/0 | 1/3 | 1/9 | 1/10 |
+| estado | Listado TCu | 3/48 | 3/51 | 3/56 | 3/51 |
+| euskadi | Publicación | 1/17 | 1/12 | 1/14 | 1/7 |
+| madrid | Listado cámara | 1/14 | 1/11 | 1/16 | 1/14 |
+| navarra | Publicación | 3/24 | 3/23 | 3/21 | 2/18 |
+| oarc | Resolución | 1/234 | 1/236 | 1/189 | 1/209 |
+| tacp_md | Resolución | 4/40\* | 4/40\* | 4/40\* | 4/40\* |
+| tacpc | Resolución | 1/198 | 1/200 | 1/197 | 1/200 |
+| tarc_an | Resolución | 4/40\* | 3/30\* | 3/29\* | 3/28\* |
+| tarccyl | Resolución | 4/40\* | 4/40\* | 4/40\* | — |
+| tccsp | Resolución | 4/40\* | 4/40\* | 4/37\* | 4/39\* |
+| valencia | ASOCEX | 1/34 | 1/55 | 1/37 | 1/38 |
+
+Otros cinco organismos solo ofrecen paginación en el adaptador. Se observaron tres páginas en cada uno de Castilla y León (60 apariciones), Galicia (33), TACGal (60) y TACPN (60), y cinco en TACPA (291). Queda paginación en los cinco. El TACRC requiere búsqueda manual. Sus PDF directos no acreditan el inventario del buscador.
+
+En las 149 páginas consecutivas se contabilizaron 3.930 apariciones. Se detectaron al menos 14 repeticiones dentro de un mismo organismo y año (13 en TCCSP y una en Madrid) y dos discrepancias de año en títulos del tribunal andaluz (2023 y 2025). Algunas colas antiguas solo guardaron recuentos. No se deduce un número de documentos únicos, faltantes o retirados de estas cifras. Las 45 fichas contrastadas en el ensayo anterior no constituyen una muestra aleatoria. No procede dividirlas por el número de enlaces.
+
+Los cinco incidentes se cierran como limitaciones conocidas tras una sola comprobación. Asturias mantiene la redirección. Baleares vuelve a devolver una ficha incompatible. Valencia declara 62.930.055 bytes, fuera de los 32 MiB autorizados. En la primera vista de 2023 del tribunal andaluz se mantiene una resolución de 2024. En ASOCEX para Castilla-La Mancha 2023 el directorio devuelve cero candidatas. Esto no demuestra ausencia de informes. Por separado, para TARCCYL 2026 existe una primera página anterior con diez enlaces y una comprobación fallida posterior. No se utiliza la segunda página para salvar ese hueco.
+
+### Reproducir sin red
+
+Pasar únicamente las colas de descubrimiento del ensayo, no los índices de documentos. El operador abre SQLite en lectura y no descarga ficheros.
+
+```sh
+PYTHONPATH=tools python3 -m audit_reports.coverage --start 2023 --end 2026 primera.db segunda.db
+```
+
+Por cada organismo y año se conserva el último intento por página con su huella y la fecha y huella del último éxito si lo hubo. El recuento parte de la página 1 y sigue exclusivamente enlaces de continuación registrados. Se detiene ante un salto, fallo, huella repetida o límite. Las capturas locales y URL aportadas a mano no cuentan como vistas remotas. Un valor nulo en enlaces distintos indica que falta detalle. Una vista vacía confirmada solo describe el directorio consultado. El estado permanece parcial o desconocido incluso al alcanzar el final observado. Para acreditar exhaustividad haría falta conciliar un inventario oficial estable, todas sus páginas y revisiones con las ediciones admitidas.

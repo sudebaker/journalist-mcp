@@ -89,3 +89,5 @@ Tras #74 (5ba4236), [admisión de portadas y cabeceras regionales](actualizacion
 28/12/2026 · #76 integrada (491907e). [Baleares y TACRC](estado-admision-documental.md#actualización-posterior-a-76--baleares-y-tacrc) en rama separada. Seis PDF oficiales comprobados mediante MCP aislado y reutilizados sin red. Pendiente el resultado interactivo del buscador del TACRC. Fase 3 abierta.
 
 Véase la [validación histórica de los 25 organismos](validacion-historica.md) con los criterios de selección, resultados por fuente y límites.
+
+La [auditoría de continuidad 2023–2026](validacion-historica.md#auditoría-de-continuidad-20232026-tras-la-pr-79) deja las limitaciones de descarga registradas. El siguiente bloque es el contraste entre fuentes de la fase 4.
