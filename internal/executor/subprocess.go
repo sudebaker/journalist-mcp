@@ -587,7 +587,9 @@ func buildEnvironment(envMap map[string]string, toolName string) []string {
 		delete(merged, "AUDIT_REPORTS_ARCHIVE")
 		delete(merged, "OCEX_ARCHIVE")
 	}
-	if toolName != "local_accounts" {
+	localContrast := toolName == "procurement_party" && strings.Contains(sets, ",procurement-research,") &&
+		strings.Contains(sets, ",local-accounts,")
+	if toolName != "local_accounts" && !localContrast {
 		delete(merged, "LOCAL_ACCOUNTS_ARCHIVE")
 		delete(merged, "BDGEL_ARCHIVE")
 	}

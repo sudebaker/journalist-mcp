@@ -118,3 +118,16 @@ func TestCatalanRegisterScope(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalAccountContrastScope(t *testing.T) {
+	for _, sets := range []string{"procurement-research", "local-accounts", "procurement-research,local-accounts"} {
+		t.Setenv("MCP_TOOLSET", sets)
+		for _, name := range []string{"procurement_party", "procurement_search", "local_accounts"} {
+			env := buildEnvironment(map[string]string{"LOCAL_ACCOUNTS_ARCHIVE": "accounts", "BDGEL_ARCHIVE": "registry"}, name)
+			want := name == "local_accounts" || (name == "procurement_party" && sets == "procurement-research,local-accounts")
+			if slices.Contains(env, "LOCAL_ACCOUNTS_ARCHIVE=accounts") != want || slices.Contains(env, "BDGEL_ARCHIVE=registry") != want {
+				t.Fatalf("unexpected access for %s in %s", name, sets)
+			}
+		}
+	}
+}

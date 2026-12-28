@@ -1,11 +1,14 @@
 name: procurement_party
-description: "Observaciones por dataset, scheme e identifier exactos y period o periods. role buyer, winner o both. Mantén separadas etiquetas fiscales distintas. limit 1–50 por página. Si necesitas más usa next_arguments con cursor y los mismos filtros, sin offset. No extrapoles la muestra."
+description: "Observaciones por dataset, scheme e identifier exactos y period o periods. role buyer, winner o both. Mantén separadas etiquetas fiscales distintas. limit 1–50 por página. Si necesitas más usa next_arguments con cursor y los mismos filtros, sin offset. No extrapoles la muestra. Contraste opcional con BDGEL y CONPREL solo para buyer NIF tipo P oficial. Indica juntos accounts_province 09/47, accounts_year 2024 y accounts_chapter 1–9 como texto. El capítulo consolidado no acredita pagos del contrato."
 command: python3
 args: [main.py]
 timeout: 20s
 input_schema:
   type: object
   properties:
+    accounts_province: {description: 'Provincia registral BDGEL 09 o 47, independiente del lugar de ejecución.', type: string, enum: ['09', '47']}
+    accounts_year: {description: 'Ejercicio de liquidación 2024 contrastado con la fecha de adjudicación.', type: string, enum: ['2024']}
+    accounts_chapter: {description: 'Capítulo consolidado de gasto de 1 a 9, sin atribución al contrato.', type: string, pattern: '^[1-9]$'}
     dataset:
       type: string
       enum: [placsp_profiles, placsp_aggregated, placsp_minor]
