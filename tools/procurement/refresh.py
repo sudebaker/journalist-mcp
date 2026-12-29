@@ -50,7 +50,10 @@ def previous_row(cur, dataset, period):
         AND (c.dataset_id,c.period,c.source_url)=(b.dataset_id,b.period,b.source_url)
       WHERE b.dataset_id=%s AND b.period=%s AND b.source_url=%s
         AND b.acquisition_mode='official' AND b.status='processed'
-      ORDER BY c.check_id DESC NULLS LAST,b.observed_at DESC,b.batch_id DESC LIMIT 1
+        AND NOT EXISTS (SELECT 1 FROM procurement.batch newer
+                        WHERE newer.supersedes_batch_id=b.batch_id AND newer.status='processed')
+      ORDER BY (b.supersedes_batch_id IS NOT NULL) DESC, c.check_id DESC NULLS LAST,
+               b.observed_at DESC,b.batch_id DESC LIMIT 1
     """, (dataset.key, period, dataset.package(period)))
     row = cur.fetchone()
     if row and re.fullmatch("[0-9a-f]{64}", row[0]):
@@ -58,8 +61,8 @@ def previous_row(cur, dataset, period):
     return None
 
 
-def check_monthly_continuity(cur, previous_id, candidate_id):
-    """Compare distinct Atom versions before publishing a changed monthly batch.
+def check_package_continuity(cur, previous_id, candidate_id):
+    """Compare distinct Atom versions before publishing a changed package.
 
     Member names, order and pagination can change. Match unchanged versions first,
     then pair replacements newest-first per Atom ID. An explicit tombstone has
@@ -110,9 +113,9 @@ def check_monthly_continuity(cur, previous_id, candidate_id):
     """, {"old": previous_id, "new": candidate_id})
     incomplete, reverted = cur.fetchone()
     if incomplete:
-        raise AcquisitionError("PACKAGE_INCOMPLETE", "missing or regressed monthly observations")
+        raise AcquisitionError("PACKAGE_INCOMPLETE", "missing or regressed package observations")
     if reverted:
-        raise AcquisitionError("PACKAGE_REVERTED", "superseded monthly observation reappeared")
+        raise AcquisitionError("PACKAGE_REVERTED", "superseded package observation reappeared")
 
 
 def save_check(cur, dataset, period, outcome, batch_id=None, etag=None):

@@ -93,3 +93,35 @@ class AnnualTests(unittest.TestCase):
         with conn, conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM procurement.package_check WHERE dataset_id=%s", (self.ds.key,))
             self.assertEqual(cur.fetchone(), (0,))
+
+    def test_explicit_decision_requires_pinned_matching_sources(self):
+        from annual_fixtures import approval, edition, write_decision
+        from procurement.annual_review import load
+
+        original = edition(self, self.ds, 1, "100.10")
+        revision = edition(self, self.ds, 2, "110.00")
+        _, log, pin, sha, _ = revision
+        proof = a.receipt(self.ds, "2024", log, pin)
+        evidence, decision = self.root / "notice", self.root / "decision"
+        evidence.write_bytes(b"Synthetic publisher correction")
+        doc = approval(self.ds, original, revision, evidence)
+
+        def validate(data, trusted=None):
+            digest = write_decision(decision, data)
+            return load(self.ds, "2024", sha, proof, log, pin, decision, trusted or digest, evidence)
+
+        self.assertEqual(validate(doc).previous, original[3])
+        with self.assertRaises(ValueError):
+            validate(doc, "0" * 64)
+        for change in (dict(action="isolated_review_only"), dict(period="2023"),
+                       dict(dataset="placsp_minor"), dict(previous_sha256=sha),
+                       dict(candidate_sha256="0" * 64), dict(receipt_sha256=original[2]),
+                       dict(parser_version="unknown"), dict(reviewer=" "), dict(reason=""),
+                       dict(evidence_url="https://example.org/notice"),
+                       dict(reviewed_at="2024-01-01T00:00:00Z"),
+                       dict(reviewed_at="2999-01-01T00:00:00Z")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate(dict(doc, **change))
+        evidence.write_bytes(b"Changed after approval")
+        with self.assertRaises(ValueError):
+            validate(doc)

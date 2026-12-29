@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Rectificación anual verificada en revisión aislada](r2/placsp.md#revisión-de-una-rectificación-anual). Pendiente la aceptación revisada en el mismo índice. |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. Pendientes cobertura, vigencia y conservación. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -128,3 +128,9 @@ Coste de ensayos sintéticos en PostgreSQL 16, HTTP y MCP aislados, sin descarga
 Sobre d8c53ed, el [ensayo de perfiles y menores](r2/placsp.md#revisión-de-una-rectificación-anual) contrastó dos ediciones sintéticas de 2024 por canal. La candidata fue admitida en un índice de ensayo independiente. Se recuperaron los dos ZIP por huella y se readmitieron con sus recibos. Se mantuvieron la referencia y la cita MCP del original. El índice original siguió rechazando la segunda huella.
 
 Coste de dos ejecuciones aisladas con PostgreSQL 16 y MCP local, sin descargas oficiales ni despliegue. Los informes coincidieron y pasaron 83 pruebas y 46 subpruebas. R2 sigue en PLACSP. Pendiente vincular la evidencia del editor y la decisión de aceptación a ambas versiones en el mismo índice. No se aprobó una rectificación real ni se cambió la aplicación.
+
+### R2 · 29/12/2026 · Aceptación anual explícita en el mismo índice
+
+Sobre a6a2f06 se implementó la [aceptación revisada de perfiles y menores](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual). La decisión y la evidencia se vinculan al ZIP vigente y al revisado. Cuatro combinaciones sintéticas de 2024 acreditan recuperación tras fallo, conservación de las dos ediciones, citas MCP y repetición sin duplicados. La descarga directa no aprueba rectificaciones.
+
+Coste de ensayos aislados en PostgreSQL 16, HTTP y MCP. Pasaron 84 pruebas y 58 subpruebas. La migración se probó dos veces con datos sintéticos del esquema anterior. Sin despliegue, descargas oficiales ni aceptación de ediciones reales. R2 sigue en PLACSP. Próximo punto, contrastar los huecos por periodo y los límites de vigencia y conservación sin cargas masivas.

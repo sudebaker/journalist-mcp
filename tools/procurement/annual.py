@@ -10,9 +10,10 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 import zlib
 
+from . import annual_review
 from .archive import AcquisitionError, Limits, archive_local, observations, stage, strong_etag, validate_zip
 from .catalog import DATASETS
-from .storage import annual_admission, connect, ingest
+from .storage import annual_admission, connect, ingest, protected_annual
 
 ANNUAL = Limits(expanded=20 * 1024**3, members=4096)
 
@@ -97,22 +98,39 @@ def progress(records):
         raise ValueError("empty package")
 
 
-def admit(conn, ds, period, file, log, pin, directory):
+def admit(conn, ds, period, file, log, pin, directory, *, decision=None, decision_pin=None,
+          evidence=None):
     proof = receipt(ds, period, log, pin)
     if file.is_symlink() or not file.is_file() or file.stat().st_size != proof["size"]:
         raise ValueError("invalid original")
     with stage(ds, period, file, ANNUAL) as (path, sha, size, url):
         if (sha, size) != (proof["sha256"], proof["size"]):
             raise ValueError("acquisition mismatch")
-        with annual_admission(conn, ds, period, sha):
+        review = None
+        if any(v is not None for v in (decision, decision_pin, evidence)):
+            review = annual_review.load(ds, period, sha, proof, log, pin, decision, decision_pin,
+                                        evidence)
+        with annual_admission(conn, ds, period, sha, review):
+            if review:
+                annual_review.verify_file(directory / review.previous, review.previous, ANNUAL.archive)
             members, expanded = preflight(path)
             locator = archive_local(path, sha, size, directory)
             with (directory / sha).open("rb") as stored:
                 if hashlib.file_digest(stored, "sha256").hexdigest() != sha:
                     raise ValueError("archive mismatch")
+            receipt_pin = pin if protected_annual(ds, period, "official") else None
+            if receipt_pin:
+                annual_review.preserve(directory, log, receipt_pin)
+            if review:
+                annual_review.preserve(directory, evidence, review.evidence)
+                annual_review.preserve(directory, decision, review.decision)
             # No remote request, so no new package_check. Preserve the original receipt.
             result = ingest(conn, ds, period, sha, size, locator, url, "official",
-                            progress(observations(path, ds, sha, ANNUAL)))
+                            progress(observations(path, ds, sha, ANNUAL)), review=review,
+                            annual_receipt=receipt_pin)
+            if review:
+                result.update(previous_sha256=review.previous, review_sha256=review.decision,
+                              evidence_sha256=review.evidence)
             return dict(result, dataset=ds.key, period=period, sha256=sha, archive_bytes=size,
                         log_sha256=pin, acquired_at=proof["time"], freshness="not_checked",
                         members=members, expanded=expanded, coverage_status="unknown")
@@ -125,11 +143,15 @@ def main(argv=None):
     for arg in ("original", "log", "archive-dir"):
         p.add_argument("--" + arg, type=Path, required=True)
     p.add_argument("--trusted-log-sha256", required=True)
+    p.add_argument("--accept-correction", type=Path, help="reviewed annual decision JSON")
+    p.add_argument("--trusted-review-sha256")
+    p.add_argument("--publisher-evidence", type=Path)
     a = p.parse_args(argv)
     try:
         with closing(connect()) as conn:
             print(json.dumps(admit(conn, DATASETS[a.dataset], a.year, a.original, a.log,
-                                   a.trusted_log_sha256, a.archive_dir)))
+                                   a.trusted_log_sha256, a.archive_dir, decision=a.accept_correction,
+                                   decision_pin=a.trusted_review_sha256, evidence=a.publisher_evidence)))
         return 0
     except Exception as exc:
         failure = dict(status="failed", error_kind=type(exc).__name__)

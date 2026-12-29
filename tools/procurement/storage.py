@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 from . import PARSER_VERSION
-from .refresh import check_monthly_continuity, lock_key, package_lock, previous_row, save_check
+from .refresh import check_package_continuity, lock_key, package_lock, previous_row, save_check
 from .archive import AcquisitionError
 
 def connect():
@@ -64,15 +64,19 @@ def check_annual_history(cur, dataset, period, sha, *, allow_existing=True):
 
 
 @contextmanager
-def annual_admission(conn, dataset, period, sha):
+def annual_admission(conn, dataset, period, sha, review=None):
     """Reject conflicts before storing bytes. Hold the lock through ingestion."""
     with package_lock(conn, dataset, period):
         with conn, conn.cursor() as cur:
-            check_annual_history(cur, dataset, period, sha)
+            if review is None:
+                check_annual_history(cur, dataset, period, sha)
+            else:
+                review.check(cur, dataset, period, sha)
         yield
 
 
-def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, validation=None):
+def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, validation=None, review=None,
+           annual_receipt=None):
     """Atomic per package. A failed parse rolls back records AND coverage success."""
     with conn:
         with conn.cursor() as cur:
@@ -80,13 +84,19 @@ def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, val
                        and dataset.key in ("placsp_profiles", "placsp_minor"))
             baseline = None
             annual = protected_annual(dataset, period, mode)
+            parent_id = None
+            if review is not None and (not annual or validation is not None or
+                                       url != dataset.package(period) or annual_receipt != review.receipt):
+                raise AcquisitionError("INVALID_REVIEW", "annual operator admission required")
             if monthly or annual:
                 # The transaction also protects callers outside either CLI.
                 cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))",
                             (lock_key(dataset, period),))
                 if not cur.fetchone()[0]:
                     raise AcquisitionError("PACKAGE_BUSY", "package refresh already running")
-                if annual:
+                if review is not None:
+                    parent_id = review.check(cur, dataset, period, sha)
+                elif annual:
                     check_annual_history(cur, dataset, period, sha, allow_existing=validation is None)
                 else:
                     baseline = previous_row(cur, dataset, period)
@@ -120,15 +130,21 @@ def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, val
             if monthly and validation is not None and not seen:
                 raise AcquisitionError("PACKAGE_INCOMPLETE", "empty monthly package")
             if baseline and baseline.sha != sha:
-                check_monthly_continuity(cur, baseline.batch_id, batch_id)
+                check_package_continuity(cur, baseline.batch_id, batch_id)
+            if parent_id is not None:
+                check_package_continuity(cur, parent_id, batch_id)
+                cur.execute("""UPDATE procurement.batch SET supersedes_batch_id=%s,
+                               review_sha256=%s,evidence_sha256=%s,
+                               accepted_at=clock_timestamp() WHERE batch_id=%s""",
+                            (parent_id, review.decision, review.evidence, batch_id))
             if validation is not None:
                 if mode != "official" or url != dataset.package(period):
                     raise ValueError("validation requires the official source")
                 save_check(cur, dataset, period, validation["outcome"], batch_id, validation.get("etag"))
             if status == "processed":
                 return {"batch_id": batch_id, "status": "already_processed", "rows_seen": seen, "rows_warned": warned}
-            cur.execute("""UPDATE procurement.batch SET status='processed',error_kind=NULL,rows_seen=%s,rows_warned=%s
-                        WHERE batch_id=%s""", (seen, warned, batch_id))
+            cur.execute("""UPDATE procurement.batch SET status='processed',error_kind=NULL,rows_seen=%s,rows_warned=%s,
+                        receipt_sha256=%s WHERE batch_id=%s""", (seen, warned, annual_receipt, batch_id))
             return {"batch_id": batch_id, "status": "processed", "rows_seen": seen, "rows_warned": warned}
 
 def record_failure(conn, dataset, period, sha, size, locator, url, mode, kind):

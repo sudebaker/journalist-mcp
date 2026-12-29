@@ -52,3 +52,14 @@ CREATE TABLE IF NOT EXISTS procurement.package_check (
 );
 CREATE INDEX IF NOT EXISTS package_check_latest_idx
     ON procurement.package_check(dataset_id, period, check_id DESC);
+
+-- Reviewed annual PLACSP corrections form a chain. Existing batches are immutable.
+-- Only hashes of private supporting documents are exposed to batch readers.
+ALTER TABLE procurement.batch
+    ADD COLUMN IF NOT EXISTS supersedes_batch_id bigint REFERENCES procurement.batch(batch_id),
+    ADD COLUMN IF NOT EXISTS review_sha256 text,
+    ADD COLUMN IF NOT EXISTS receipt_sha256 text,
+    ADD COLUMN IF NOT EXISTS evidence_sha256 text,
+    ADD COLUMN IF NOT EXISTS accepted_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS procurement_annual_successor_idx
+    ON procurement.batch(supersedes_batch_id) WHERE supersedes_batch_id IS NOT NULL;

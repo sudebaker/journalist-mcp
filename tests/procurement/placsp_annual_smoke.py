@@ -6,40 +6,16 @@ import io
 import json
 import os
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import psycopg2
 
 from dossier_mcp_smoke import ROOT, server
-from test_acquisition import DATASETS, entry, feed
+from test_acquisition import DATASETS
+from annual_fixtures import approval, edition, write_decision
 from test_annual import AnnualTests
 from test_refresh import RefreshTests
 from procurement import __main__ as cli, annual, refresh
 from procurement.archive import AcquisitionError
-
-
-def edition(fixture, dataset, revision, amount):
-    root = fixture.root
-    fixture.ds = dataset
-    fixture.file = root / f"{revision}.zip"
-    fixture.log = root / f"{revision}.jsonl"
-    row = entry(identifier=f"fixture:{dataset.key}", amount=amount)
-    row = row.replace("2025-01-02", f"2024-12-{20 + revision}")
-    with ZipFile(fixture.file, "w", ZIP_DEFLATED) as z:
-        # Fixed member metadata makes the synthetic archive fingerprints reproducible.
-        member = ZipInfo("first.atom", (2025, 1, revision, 0, 0, 0))
-        z.writestr(member, feed(row), compress_type=ZIP_DEFLATED)
-    fixture.record()
-    events = [json.loads(line) for line in fixture.log.read_text().splitlines()]
-    for event in events:
-        event["time"] = f"2025-01-{revision:02d}T00:00:00+00:00"
-    events[1]["validation"]["etag"] = f'"v{revision}"'
-    fixture.log.write_text("\n".join(map(json.dumps, events)))
-    pin = hashlib.sha256(fixture.log.read_bytes()).hexdigest()
-    proof = annual.receipt(dataset, "2024", fixture.log, pin)
-    assert annual.preflight(fixture.file)[0] == 1
-    (_, _, record), = annual.observations(fixture.file, dataset, proof["sha256"], annual.ANNUAL)
-    return fixture.file, fixture.log, pin, proof["sha256"], record["version_sha256"]
 
 
 def check(fixture, http, dataset, call, prior_check):
@@ -118,6 +94,92 @@ def check(fixture, http, dataset, call, prior_check):
     assert refresh.previous(conn, dataset, "2024") == baseline
     verify_original()
     print(dataset.key, "previous check", prior_check, "direct conflict, original replay and MCP evidence OK")
+
+    # Review the exact same candidate explicitly, without changing either
+    # the MCP reader or the database used for the rejection tests.
+    evidence_file = fixture.root / "publisher.txt"
+    evidence_file.write_text(f"Synthetic correction {dataset.key} 2024, lot 1: 100.10 -> 110.00 EUR")
+    decision = fixture.root / "decision.json"
+    document = approval(dataset, original, revision, evidence_file)
+    def reviewed(item, doc):
+        pin = write_decision(decision, doc)
+        return annual.admit(conn, dataset, "2024", *item[:3], archive, decision=decision,
+                            decision_pin=pin, evidence=evidence_file)
+
+    # Even a pinned review cannot admit a replacement that drops the known ID.
+    incomplete = edition(fixture, dataset, 3, "120.00", identifier="fixture:other")
+    with fixture.assertRaises(AcquisitionError) as partial:
+        reviewed(incomplete, approval(dataset, original, incomplete, evidence_file))
+    assert partial.exception.code == "PACKAGE_INCOMPLETE"
+    assert refresh.previous(conn, dataset, "2024") == baseline
+    with conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM procurement.record_version WHERE dataset_id=%s", (dataset.key,))
+        assert cur.fetchone() == (1,)
+    verify_original()
+
+    pin = write_decision(decision, document)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = annual.main([dataset.key, "2024", "--original", str(revision[0]),
+                          "--log", str(revision[1]), "--trusted-log-sha256", revision[2],
+                          "--archive-dir", str(archive), "--accept-correction", str(decision),
+                          "--trusted-review-sha256", pin, "--publisher-evidence", str(evidence_file)])
+    assert rc == 0
+    accepted = json.loads(out.getvalue())
+    assert accepted["status"] == "processed" and accepted["freshness"] == "not_checked"
+    current = refresh.previous(conn, dataset, "2024")
+    assert current.sha == revision[3] and current.checked_at is None and current.etag is None
+    assert row["receipt_sha256"] == original[2]
+    corrected, = evidence(revision)
+    assert corrected["archive_sha256"] == revision[3]
+    assert corrected["previous_archive_sha256"] == original[3]
+    assert corrected["receipt_sha256"] == revision[2] and corrected["review_sha256"] == pin
+    assert corrected["evidence_sha256"] == document["evidence_sha256"] and corrected["accepted_at"]
+    assert not evidence(revision, "2024-01")
+    response = call(dict(dataset=dataset.key, period="2024", limit=2), "procurement_coverage")
+    coverage = json.loads(response["content"][0]["text"])
+    versions = {r["archive_sha256"]: r for r in coverage["rows"]}
+    assert set(versions) == {original[3], revision[3]} and not coverage["has_more"]
+    assert versions[original[3]]["superseded_by_sha256"] == revision[3]
+    assert versions[revision[3]]["previous_archive_sha256"] == original[3]
+    assert versions[revision[3]]["superseded_by_sha256"] is None
+    assert coverage["coverage_summary"]["recommended_imported_periods"] == ["2024"]
+    verify_original()
+
+    # A decision issued against v1 cannot replace v2. A second decision
+    # for the same bytes must not rewrite the recorded reason or reviewer.
+    later = edition(fixture, dataset, 4, "130.00")
+    stale_file = fixture.root / "stale.json"
+    stale = approval(dataset, original, later, evidence_file)
+    with fixture.assertRaises(AcquisitionError) as obsolete:
+        annual.admit(conn, dataset, "2024", *later[:3], archive, decision=stale_file,
+                     decision_pin=write_decision(stale_file, stale), evidence=evidence_file)
+    assert obsolete.exception.code == "STALE_REVIEW"
+    with fixture.assertRaises(AcquisitionError):
+        reviewed(revision, dict(document, reason="different reason"))
+    assert not (archive / later[3]).exists()
+    assert evidence(revision) == [corrected]
+
+    # Retain both receipts and all supporting bytes by digest, independent of input files.
+    for path in (revision[0], revision[1], evidence_file, decision):
+        path.unlink()
+    for digest in (original[2], original[3], revision[2], revision[3], pin, document["evidence_sha256"]):
+        assert hashlib.sha256((archive / digest).read_bytes()).hexdigest() == digest
+    repeat = annual.admit(conn, dataset, "2024", archive / revision[3], archive / revision[2],
+                          revision[2], archive, decision=archive / pin, decision_pin=pin,
+                          evidence=archive / document["evidence_sha256"])
+    assert repeat["status"] == "already_processed" and repeat["batch_id"] == current.batch_id
+    assert admit(replay)["batch_id"] == baseline.batch_id
+    assert refresh.previous(conn, dataset, "2024") == current
+    assert evidence(revision) == [corrected]
+    verify_original()
+    with conn, conn.cursor() as cur:
+        cur.execute("""SELECT count(*) FROM procurement.batch WHERE dataset_id=%s
+                       AND period='2024' AND status='processed'""", (dataset.key,))
+        assert cur.fetchone() == (2,)
+        cur.execute("SELECT count(*) FROM procurement.package_check WHERE dataset_id=%s", (dataset.key,))
+        assert cur.fetchone() == (int(prior_check),)
+    print(dataset.key, "explicit approval, two MCP citations and idempotent replay OK")
 
 
 if __name__ == "__main__":

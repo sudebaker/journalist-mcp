@@ -231,12 +231,21 @@ def build(tool,q,index=None):
     if tool=="coverage":
         # Include failed and local batches for transparency, regardless of search availability.
         return ("""SELECT period, status, acquisition_mode, parser_version, archive_sha256,
-             rows_seen, rows_warned, error_kind, observed_at FROM procurement.batch
-             WHERE dataset_id=%s AND period=ANY(%s) ORDER BY observed_at DESC,batch_id DESC LIMIT %s OFFSET %s""",
+             rows_seen, rows_warned, error_kind, observed_at,
+             (SELECT prior.archive_sha256 FROM procurement.batch prior
+              WHERE prior.batch_id=b.supersedes_batch_id) AS previous_archive_sha256,
+             (SELECT newer.archive_sha256 FROM procurement.batch newer
+              WHERE newer.supersedes_batch_id=b.batch_id AND newer.status='processed') AS superseded_by_sha256,
+             review_sha256, receipt_sha256, evidence_sha256, accepted_at
+             FROM procurement.batch b WHERE dataset_id=%s AND period=ANY(%s)
+             ORDER BY observed_at DESC,batch_id DESC LIMIT %s OFFSET %s""",
                 [q["dataset"],q["inspected_periods"],q["limit"]+1,q["offset"]])
     if tool=="evidence":
         return ("""SELECT b.period,b.source_url,b.archive_sha256,b.archive_size,b.acquisition_mode,
-                 b.parser_version,o.member,o.ordinal,b.observed_at
+                 b.parser_version,o.member,o.ordinal,b.observed_at,
+                 (SELECT prior.archive_sha256 FROM procurement.batch prior
+                  WHERE prior.batch_id=b.supersedes_batch_id) AS previous_archive_sha256,
+                 b.review_sha256,b.receipt_sha256,b.evidence_sha256,b.accepted_at
                  FROM procurement.occurrence o JOIN procurement.batch b ON b.batch_id=o.batch_id
                  WHERE """+cond+""" AND o.dataset_id=b.dataset_id AND o.parser_version=b.parser_version
                  AND o.source_id=%s AND o.content_sha256=%s

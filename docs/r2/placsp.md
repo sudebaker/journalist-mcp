@@ -2,7 +2,7 @@
 
 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql)
 
-**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [admisión anual unificada](#admisión-anual-unificada) conserva el original y permite volver a admitirlo en ambos canales. La [revisión de una rectificación](#revisión-de-una-rectificación-anual) permite ensayar la candidata por separado. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
+**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [admisión anual unificada](#admisión-anual-unificada) conserva el original y permite volver a admitirlo en ambos canales. La [aceptación explícita](#aceptación-explícita-de-una-rectificación-anual) permite conservar las dos ediciones en el mismo índice. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
 
 ## Qué se pudo adquirir
 
@@ -152,7 +152,7 @@ La [prueba con descarga directa inicial](../../tests/procurement/test_refresh.py
 
 29/12/2026 · MCP d8c53ed · Perfiles 643 y menores 1143
 
-**Se puede admitir y citar la candidata en un índice de ensayo independiente. En el índice que contiene el original sigue sin existir una operación para aprobar su sustitución.** El [recibo](../../tools/procurement/annual.py) vincula los bytes con una adquisición de confianza. Por sí solo no demuestra que el editor haya rectificado un dato ni qué versión debe prevalecer. El [control de historial](../../tools/procurement/storage.py) devuelve `ANNUAL_CONFLICT` ante una huella nueva aunque el recibo sea válido.
+**En d8c53ed se podía admitir y citar la candidata en un índice de ensayo independiente. Faltaba la aceptación explícita en el índice original.** El [recibo](../../tools/procurement/annual.py) vincula los bytes con una adquisición de confianza. Por sí solo no demuestra que el editor haya rectificado un dato ni qué versión debe prevalecer. El [control de historial](../../tools/procurement/storage.py) devuelve `ANNUAL_CONFLICT` ante una huella nueva aunque el recibo sea válido.
 
 ### Procedimiento verificado en aislamiento
 
@@ -185,4 +185,74 @@ cmp docs/r2/placsp-rectificacion-sintetica.json /tmp/placsp-revision.json
 
 Dos ejecuciones con bases nuevas produjeron informes idénticos byte a byte en el mismo entorno. Pasó también el contraste anual con control previo y la selección de 83 pruebas y 46 subpruebas. Se descartaron las bases y los ZIP sintéticos.
 
-**Carencia pendiente de R2.** Antes de aceptar una rectificación real en el mismo índice hace falta poder vincular la evidencia del editor y la decisión revisada con las dos huellas, comprobar que el original sigue siendo la referencia al aceptar y mantener ambas versiones citables. Ninguna de las vías actuales registra esa decisión. La prueba aislada no autoriza sustituir la base ni cambiar permisos.
+**Carencia detectada en d8c53ed.** Antes de aceptar una rectificación real en el mismo índice hace falta poder vincular la evidencia del editor y la decisión revisada con las dos huellas, comprobar que el original sigue siendo la referencia al aceptar y mantener ambas versiones citables. En ese corte ninguna vía registraba esa decisión. La prueba aislada no autoriza sustituir la base ni cambiar permisos.
+
+## Aceptación explícita de una rectificación anual
+
+29/12/2026 · Base a6a2f06 · Perfiles 643 y menores 1143
+
+**El operador puede aceptar una edición revisada en el mismo índice.** Conserva el lote anterior, enlaza el nuevo con su predecesor y permite citar ambos. La descarga directa y la admisión ordinaria siguen devolviendo `ANNUAL_CONFLICT` ante una huella nueva para el mismo canal y año.
+
+### Preparación
+
+Antes de usar esta versión, aplicar el [esquema](../../tools/procurement/schema.sql) con la cuenta de migraciones autorizada mediante `PYTHONPATH=tools python -m procurement init-db`. La actualización añade cinco columnas opcionales a `procurement.batch` y un índice que impide dos sucesores del mismo lote. Los lectores de cobertura y evidencia necesitan el esquema actualizado. No se asignan permisos ni se rellenan retroactivamente los recibos de lotes anteriores.
+
+Trabajar con un directorio privado que contenga el ZIP vigente bajo su SHA-256. Conservar los dos recibos de adquisición disponibles, sus huellas de confianza y la evidencia del editor. La vía explícita usa el [operador anual](../../tools/procurement/annual.py) y originales locales. No descarga, publica ni comprueba en red el aviso del editor.
+
+La persona revisora debe comprobar la procedencia del aviso, el alcance exacto de la rectificación, el canal, el ejercicio y las diferencias entre ambas ediciones. Una nueva descarga o un ETag diferente son insuficientes para justificar el cambio. Puede usar la [revisión aislada](#revisión-de-una-rectificación-anual) antes de aprobar. El operador necesita una decisión en JSON y su huella de confianza obtenida de la revisión. Una huella verifica la integridad de los bytes. La identificación del revisor y la autenticidad del aviso dependen del procedimiento humano y del control de acceso al operador.
+
+### Decisión y ejecución
+
+Ejemplo ilustrativo para perfiles. Sustituir los valores entre ángulos. En menores usar `placsp_minor` y las huellas y el aviso de ese canal.
+
+```json
+{
+  "action": "accept_annual_correction",
+  "dataset": "placsp_profiles",
+  "period": "2024",
+  "parser_version": "3",
+  "previous_sha256": "<SHA-256 del ZIP vigente>",
+  "candidate_sha256": "<SHA-256 del ZIP revisado>",
+  "receipt_sha256": "<SHA-256 del recibo de la candidata>",
+  "evidence_url": "https://www.hacienda.gob.es/<ruta-del-aviso>",
+  "evidence_sha256": "<SHA-256 de la copia del aviso>",
+  "reviewer": "<identificador de revisión>",
+  "reason": "<qué corrige el editor y qué se contrastó>",
+  "reviewed_at": "<fecha y hora ISO 8601 con zona>"
+}
+```
+
+El [validador](../../tools/procurement/annual_review.py) exige las claves exactas, sin duplicados. Admite un JSON de hasta 64 KiB, recibo de hasta 1 MiB y evidencia local de hasta 64 MiB. La URL debe ser HTTPS de contrataciondelsectorpublico.gob.es, contrataciondelestado.es o www.hacienda.gob.es. Las huellas se expresan en hexadecimal minúsculo. La revisión debe ser posterior o simultánea a la adquisición de la candidata y no estar en el futuro.
+
+Con la conexión de escritura autorizada en `PROCUREMENT_DATABASE_URL`, desde la raíz y con las variables de rutas y huellas ya preparadas, ejecutar una vez por decisión.
+
+```bash
+PYTHONPATH=tools python -m procurement.annual "$CANAL" "$ANIO" \
+  --original "$ZIP_REVISADO" --archive-dir "$ARCHIVO" \
+  --log "$RECIBO" --trusted-log-sha256 "$SHA_RECIBO" \
+  --accept-correction "$DECISION" --trusted-review-sha256 "$SHA_DECISION" \
+  --publisher-evidence "$AVISO"
+```
+
+- El bloqueo por canal y año protege la comparación con la referencia vigente. `STALE_REVIEW` exige contrastar de nuevo la edición de partida. `INVALID_REVIEW` impide admitir una decisión que no coincide con los documentos o un historial previo ambiguo. No se permite reactivar por esta vía una huella ya superada.
+- La [transacción](../../tools/procurement/storage.py) comprueba de nuevo la referencia y aplica el control de continuidad de observaciones. Una omisión sin sustitución admisible o la reaparición de una versión superada interrumpen la operación. Quedan fuera las bajas sin evidencia explícita. Si falla la transacción, los bytes privados ya archivados por huella pueden permanecer para revisión, sin convertirse en filas consultables.
+- En una aceptación correcta se conservan ambos ZIP, el recibo de cada nueva admisión anual con recibo, la decisión y el aviso por sus huellas. Conservar los recibos de admisiones antiguas por separado. El lote nuevo registra su predecesor, las huellas de la revisión, el recibo y la evidencia, y el instante local de aceptación. No se inventa una comprobación remota. El reintento de la misma decisión vigente reutiliza el lote. Releer el original tampoco lo vuelve a situar como vigente.
+- `procurement_coverage` muestra los enlaces `previous_archive_sha256` y `superseded_by_sha256`. Las dos ediciones pertenecen al mismo periodo y no deben sumarse. Para citar una versión usar `procurement_evidence` con canal, año, identificador Atom y huella de la versión. El [lector](../../tools/procurement/query.py) conserva miembro, ordinal y URL y muestra las huellas de procedencia disponibles. El texto de la decisión y el identificador de revisión permanecen en el archivo privado.
+
+### Resultado de la prueba en el mismo índice
+
+El [ensayo anual actualizado](../../tests/procurement/placsp_annual_smoke.py) usa las [dos variantes de ejecución](#reproducción-del-contraste-anual) con y sin control previo. Cada variante comparte un único índice entre las dos ediciones. La prueba simula el aviso del editor y la aprobación. No se aprobó ninguna rectificación real.
+
+| Comprobación | Perfiles | Menores |
+|---|---|---|
+| Segunda huella sin decisión | Rechazada | Rechazada |
+| Candidata aprobada pero incompleta | Transacción revertida | Transacción revertida |
+| Aceptación explícita del cambio revisado | Dos lotes, un periodo | Dos lotes, un periodo |
+| Nueva referencia con control previo del original | Candidata, sin control remoto inventado | Candidata, sin control remoto inventado |
+| Cita MCP original y nueva, y negativa para enero | Verificadas | Verificadas |
+| Decisión antigua o intento de cambiar el motivo | Rechazados | Rechazados |
+| Reintento desde el archivo y reproducción del original | Sin duplicar ni revertir | Sin duplicar ni revertir |
+
+Pasaron las cuatro combinaciones y las 84 pruebas con 58 subpruebas de la selección de regresión. El ensayo mensual siguió pasando y la revisión independiente reprodujo el informe sintético anterior. Se aplicó dos veces la migración a una base de prueba poblada con el esquema anterior, conservando el lote y su control. Se utilizaron PostgreSQL 16, HTTP y MCP aislados.
+
+**R2 sigue abierta.** Quedan por contrastar la cobertura efectiva por periodo, la vigencia y las condiciones de conservación. No se ha ampliado el recuento de 50 paquetes.

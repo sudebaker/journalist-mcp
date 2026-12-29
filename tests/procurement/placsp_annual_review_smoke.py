@@ -11,7 +11,7 @@ from unittest.mock import patch
 import psycopg2
 
 from dossier_mcp_smoke import ROOT, server
-from placsp_annual_smoke import edition
+from annual_fixtures import edition
 from test_annual import AnnualTests
 from procurement import annual, refresh
 from procurement.archive import AcquisitionError
