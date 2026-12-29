@@ -1,5 +1,5 @@
 name: procurement_search
-description: "Versiones PLACSP por dataset y period o periods. Exige winner_name, title literal, folder_id, execution_nuts o modifications_only=true (un paquete oficial indexado). limit 1–50 por página. Si necesitas más usa next_arguments con cursor y los mismos filtros, sin offset. No extrapoles la muestra."
+description: "Versiones PLACSP por dataset y period o periods. Exige geo_role con geo_area, winner_name, title literal, folder_id, execution_nuts o modifications_only=true (un paquete oficial indexado). limit 1–50 por página. Si necesitas más usa next_arguments con cursor y los mismos filtros, sin offset. No extrapoles la muestra."
 command: python3
 args: [main.py]
 timeout: 20s
@@ -45,5 +45,8 @@ input_schema:
     winner_name: {type: string, minLength: 3, maxLength: 120, description: "Palabras completas contiguas de adjudicataria SA/SL con un único NIF o CIF publicado. Un paquete, sin modifications_only. matched_winners son candidatas, no identidad verificada."}
     title: {type: string, description: "Fragmento literal, hasta 200 caracteres."}
     folder_id: {type: string, description: "Expediente, hasta 200 caracteres."}
+    geo_role: {type: string, enum: [execution, buyer], description: "execution usa NUTS del proyecto o lote. buyer usa la dirección postal española del comprador. Un paquete, sin execution_nuts ni modifications_only."}
+    geo_area: {type: string, description: "Con geo_role. Comunidad NUTS 2 española o provincia INE de dos cifras. Revisa matched_locations y los lotes."}
+    geo_city: {type: string, maxLength: 100, description: "Localidad publicada exacta en la misma ubicación. Requiere provincia. Los datos ausentes no coinciden."}
     execution_nuts: {type: string, description: 'Código NUTS exacto del lugar de ejecución; ES412 = Burgos. Omitir solo si no se restringe por geografía.'}
   required: [dataset]
