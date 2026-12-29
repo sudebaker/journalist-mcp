@@ -8,6 +8,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.documents import project
 from budget_execution.store import VERSION, key, load, releases
 
 
@@ -75,7 +76,7 @@ def query(db, args):
 if __name__ == "__main__":
     request = json.load(sys.stdin)
     try:
-        result = query(os.environ.get("BUDGET_ARCHIVE"), request["arguments"])
+        result = project("budget_execution", lambda a: query(os.environ.get("BUDGET_ARCHIVE"), a), request["arguments"])
         response = dict(success=True, content=[dict(type="text", text=json.dumps(result, ensure_ascii=False))])
     except ValueError as exc:
         response = dict(success=False, error=dict(code="INVALID_ARGUMENT", message=str(exc)))

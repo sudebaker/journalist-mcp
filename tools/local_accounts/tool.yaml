@@ -23,6 +23,7 @@ input_schema:
       oneOf: [{required: [code]}, {required: [name]}, {required: [cif]}]
       not: {anyOf: [{required: [year]}, {required: [chapter]}]}
   properties:
+    include_documents: {type: boolean, description: "Añade documentary v1 con referencias, alcance de huellas y límites de esta página. Sin descargas."}
     view: {type: string, enum: [registry]}
     province: {type: string, enum: ['09', '47']}
     cif: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-Z]$'}

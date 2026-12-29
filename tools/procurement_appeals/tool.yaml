@@ -30,6 +30,7 @@ input_schema:
         - properties: {tribunal: {enum: [tacpc]}, appeal: {pattern: '^[1-9][0-9]{0,5}-[0-9]{4}$'}}
         - properties: {tribunal: {not: {enum: [tccsp, oarc, tacpc]}}, appeal: {pattern: '^[1-9][0-9]{0,5}/[0-9]{4}$'}}
   properties:
+    include_documents: {type: boolean, description: "Añade documentary v1 con referencias, alcance de huellas y límites de esta página. Sin descargas."}
     tribunal: {type: string, enum: [tacrc, tacp_md, tarc_an, tacgal, tccsp, tacpn, tacpa, tacpc, tarccyl, oarc, cjex]}
     resolution: {type: string, pattern: '^([1-9][0-9]{0,5}|[0-9]{3})/[0-9]{4}$'}
     appeal: {type: string, pattern: '^([1-9][0-9]{0,5}[-/][0-9]{4}|N-[0-9]{4}-[0-9]{4}|EB [0-9]{4}/[0-9]{1,6})$'}

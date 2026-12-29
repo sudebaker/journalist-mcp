@@ -19,6 +19,7 @@ input_schema:
     - if: {required: [bdns_call]}
       then: {required: [number], maxProperties: 2}
   properties:
+    include_documents: {type: boolean, description: "Añade documentary v1 con referencias, alcance de huellas y límites de esta página. Sin descargas."}
     bdns_call: {type: string, pattern: '^[1-9][0-9]{4,6}$', description: 'Código BDNS literal de convocatoria, de cinco a siete dígitos.'}
     number: {type: string, pattern: '^[0-9]{4}/(5|9|11|12)/[0-9]{1,8}$'}
     year: {type: integer, minimum: 1900, maximum: 2100}

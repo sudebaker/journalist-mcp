@@ -2,6 +2,7 @@ version: '2.1'
 checked: '2026-12-28'
 entries:
 - id: navarra.gastos.2026
+  link_kind: original
   territory: Navarra
   publisher: Gobierno de Navarra
   topic: presupuestos
@@ -22,6 +23,7 @@ entries:
   resource: 2854dc94-aa45-4ba9-91e8-95d9f27a83b1
   metadata_version: '2026-06-10T12:15:23.117108'
 - id: canarias.consolidado.2023
+  link_kind: original
   territory: Canarias
   publisher: Gobierno de Canarias
   topic: presupuestos
@@ -67,6 +69,7 @@ entries:
   resource: 70bd7608-5812-4229-af77-574632ffea35
   metadata_version: '2026-04-08T11:13:53.672293'
 - id: cataluna.convenios
+  link_kind: card
   related_tools: [administrative_agreements]
   cadence: diaria
   currency: EUR
@@ -97,6 +100,7 @@ entries:
   keys:
   - n_mero_conveni_definitiu
 - id: cataluna.publicidad
+  link_kind: card
   multi_period: true
   territory: Cataluña
   publisher: Generalitat de Catalunya
@@ -122,6 +126,7 @@ entries:
   related_tools:
   - institutional_ads
 - id: hacienda.cimca
+  link_kind: directory
   multi_period: true
   territory: CCAA
   publisher: Ministerio de Hacienda
@@ -223,6 +228,7 @@ entries:
   - territory: Comunitat Valenciana
     period: 2026-10
 - id: igae.estado.2025
+  link_kind: directory
   territory: Estado
   publisher: IGAE
   topic: presupuestos
@@ -257,6 +263,7 @@ entries:
   - territory: Estado
     period: 2025-12
 - id: hacienda.bdgel
+  link_kind: directory
   territory: Entidades locales
   publisher: Ministerio de Hacienda
   topic: entidades
@@ -272,6 +279,7 @@ entries:
   resource: GetInventario y GetEmpresas
   related_tools: [local_accounts, procurement_party]
 - id: hacienda.conprel.definitiva
+  link_kind: directory
   territory: Entidades locales
   publisher: Ministerio de Hacienda
   topic: presupuestos
@@ -287,6 +295,7 @@ entries:
   resource: Liquidaciones2024.zip
   related_tools: [local_accounts, procurement_party]
 - id: hacienda.conprel.liquidacion
+  link_kind: directory
   territory: Entidades locales
   publisher: Ministerio de Hacienda
   topic: presupuestos
@@ -302,6 +311,7 @@ entries:
   dataset: hacienda.conprel.liquidacion
   resource: hacienda.conprel.liquidacion
 - id: hacienda.conprel.presupuesto
+  link_kind: directory
   territory: Entidades locales
   publisher: Ministerio de Hacienda
   topic: presupuestos
@@ -317,6 +327,7 @@ entries:
   dataset: hacienda.conprel.presupuesto
   resource: hacienda.conprel.presupuesto
 - id: igae.invente
+  link_kind: directory
   territory: España
   publisher: IGAE
   topic: entidades
@@ -336,6 +347,7 @@ entries:
   dataset: igae.invente
   resource: igae.invente
 - id: estado.placsp
+  link_kind: directory
   territory: España
   publisher: Ministerio de Hacienda
   topic: contratación
@@ -355,6 +367,7 @@ entries:
   - procurement_coverage
   - procurement_search
 - id: estado.bdns
+  link_kind: directory
   territory: España
   publisher: IGAE
   topic: subvenciones
@@ -372,6 +385,7 @@ entries:
   related_tools:
   - bdns_search
 - id: estado.borme
+  link_kind: directory
   territory: España
   publisher: BOE
   topic: sociedades
@@ -389,6 +403,7 @@ entries:
   related_tools:
   - borme_search
 - id: clm.educacion.2022
+  link_kind: directory
   territory: Castilla-La Mancha
   publisher: Junta de Comunidades de Castilla-La Mancha
   topic: estadística
@@ -410,6 +425,7 @@ entries:
   dataset: clm.educacion.2022
   resource: clm.educacion.2022
 - id: cyl.fiscalizacion
+  link_kind: directory
   territory: Castilla y León
   publisher: Consejo de Cuentas de Castilla y León
   topic: fiscalización
@@ -425,6 +441,7 @@ entries:
   resource: informes y resoluciones de la Comisión de Economía y Hacienda
   related_tools: [audit_reports]
 - id: estado.fiscalizacion
+  link_kind: directory
   territory: España
   publisher: Tribunal de Cuentas
   topic: fiscalización
@@ -442,6 +459,7 @@ entries:
   dataset: estado.fiscalizacion
   resource: estado.fiscalizacion
 - id: estado.convenios
+  link_kind: directory
   territory: Estado
   publisher: Portal de Transparencia AGE
   topic: convenios
@@ -458,6 +476,7 @@ entries:
   dataset: estado.convenios
   resource: estado.convenios
 - id: estado.ine
+  link_kind: directory
   territory: España
   publisher: INE
   topic: estadística
@@ -473,6 +492,7 @@ entries:
   dataset: estado.ine
   resource: estado.ine
 - id: an.registro.convenios
+  link_kind: directory
   territory: Andalucía
   publisher: Junta de Andalucía
   topic: convenios
@@ -488,6 +508,7 @@ entries:
   dataset: an.registro.convenios
   resource: an.registro.convenios
 - id: as.registro.convenios
+  link_kind: directory
   territory: Asturias
   publisher: Principado de Asturias
   topic: convenios
@@ -503,6 +524,7 @@ entries:
   dataset: as.registro.convenios
   resource: as.registro.convenios
 - id: cm.registro.convenios
+  link_kind: directory
   territory: Castilla-La Mancha
   publisher: Junta de Comunidades de Castilla-La Mancha
   topic: convenios
@@ -518,6 +540,7 @@ entries:
   dataset: cm.registro.convenios
   resource: cm.registro.convenios
 - id: ga.registro.convenios
+  link_kind: directory
   territory: Galicia
   publisher: Xunta de Galicia
   topic: convenios
@@ -533,6 +556,7 @@ entries:
   dataset: ga.registro.convenios
   resource: ga.registro.convenios
 - id: md.registro.convenios
+  link_kind: directory
   territory: Comunidad de Madrid
   publisher: Comunidad de Madrid
   topic: convenios
@@ -548,6 +572,7 @@ entries:
   dataset: md.registro.convenios
   resource: md.registro.convenios
 - id: mu.registro.convenios
+  link_kind: directory
   territory: Región de Murcia
   publisher: Servicio Murciano de Salud
   topic: convenios
@@ -563,6 +588,7 @@ entries:
   dataset: mu.registro.convenios
   resource: mu.registro.convenios
 - id: ex.registro.convenios
+  link_kind: directory
   territory: Extremadura
   publisher: Junta de Extremadura
   topic: convenios
@@ -578,6 +604,7 @@ entries:
   dataset: ex.registro.convenios
   resource: ex.registro.convenios
 - id: me.registro.convenios
+  link_kind: directory
   territory: Melilla
   publisher: Ciudad Autónoma de Melilla
   topic: convenios
@@ -593,6 +620,7 @@ entries:
   dataset: me.registro.convenios
   resource: me.registro.convenios
 - id: navarra.fiscalizacion
+  link_kind: card
   territory: Navarra
   publisher: Cámara de Comptos de Navarra
   topic: fiscalización
@@ -611,6 +639,7 @@ entries:
   related_tools:
   - audit_reports
 - id: madrid.fiscalizacion
+  link_kind: card
   territory: Comunidad de Madrid
   publisher: Cámara de Cuentas de Madrid
   topic: fiscalización
@@ -629,6 +658,7 @@ entries:
   related_tools:
   - audit_reports
 - id: tacrc.recursos
+  link_kind: original
   territory: España
   publisher: Tribunal Administrativo Central de Recursos Contractuales
   topic: recursos contractuales
@@ -647,6 +677,7 @@ entries:
   related_tools:
   - procurement_appeals
 - id: tacp_md.recursos
+  link_kind: original
   territory: Comunidad de Madrid
   publisher: Tribunal Administrativo de Contratación Pública de la Comunidad de Madrid
   topic: recursos contractuales
@@ -665,6 +696,7 @@ entries:
   related_tools:
   - procurement_appeals
 - id: tarc_an.recursos
+  link_kind: original
   territory: Andalucía
   publisher: Tribunal Administrativo de Recursos Contractuales de la Junta de Andalucía
   topic: recursos contractuales
@@ -683,6 +715,7 @@ entries:
   related_tools:
   - procurement_appeals
 - id: cataluna.fiscalizacion
+  link_kind: original
   territory: Cataluña
   publisher: Sindicatura de Comptes de Catalunya
   topic: fiscalización
@@ -704,6 +737,7 @@ entries:
     authority: cataluna
     title: Consorcio para la Formación Continua de Cataluña
 - id: galicia.fiscalizacion
+  link_kind: original
   territory: Galicia
   publisher: Consello de Contas de Galicia
   topic: fiscalización
@@ -725,6 +759,7 @@ entries:
     authority: galicia
     title: Investigación
 - id: euskadi.fiscalizacion
+  link_kind: original
   territory: Euskadi
   publisher: Tribunal Vasco de Cuentas Públicas
   topic: fiscalización
@@ -746,6 +781,7 @@ entries:
     authority: euskadi
     title: Cuenta General del Ayuntamiento de Zamudio
 - id: balears.fiscalizacion
+  link_kind: card
   territory: Illes Balears
   publisher: Sindicatura de Comptes de les Illes Balears
   topic: fiscalización
@@ -767,6 +803,7 @@ entries:
     authority: balears
     title: Cuentas anuales del Instituto Mallorquín de Asuntos Sociales
 - id: asturias.fiscalizacion
+  link_kind: original
   territory: Asturias
   publisher: Sindicatura de Cuentas del Principado de Asturias
   topic: fiscalización
@@ -788,6 +825,7 @@ entries:
     authority: asturias
     title: Contratación del sector público local de Asturias
 - id: clm.fiscalizacion
+  link_kind: original
   territory: Castilla-La Mancha
   publisher: Cámara de Cuentas de Castilla-La Mancha
   topic: fiscalización
@@ -813,6 +851,7 @@ entries:
   - {territory: Castilla-La Mancha, period: '2023'}
   - {territory: Castilla-La Mancha, period: '2024'}
 - id: andalucia.fiscalizacion
+  link_kind: original
   territory: Andalucía
   publisher: Cámara de Cuentas de Andalucía
   topic: fiscalización
@@ -833,6 +872,7 @@ entries:
     authority: andalucia
     title: Contratación pública de patrocinio de la Empresa Pública par
 - id: aragon.fiscalizacion
+  link_kind: original
   territory: Aragón
   publisher: Cámara de Cuentas de Aragón
   topic: fiscalización
@@ -853,6 +893,7 @@ entries:
     authority: aragon
     title: Procedimientos de adjudicación de las subvenciones nominativ
 - id: canarias.fiscalizacion
+  link_kind: original
   territory: Canarias
   publisher: Audiencia de Cuentas de Canarias
   topic: fiscalización
@@ -873,6 +914,7 @@ entries:
     authority: canarias
     title: Cuenta general, contratación, control interno y convenios de
 - id: valencia.fiscalizacion
+  link_kind: original
   territory: Comunitat Valenciana
   publisher: Sindicatura de Comptes de la Comunitat Valenciana
   topic: fiscalización
@@ -893,6 +935,7 @@ entries:
     authority: valencia
     title: Cuenta General de la Generalitat, volumen V, consorcios adsc
 - id: tacpa.recursos
+  link_kind: original
   territory: Aragón
   publisher: Tribunal Administrativo de Contratos Públicos de Aragón
   topic: recursos contractuales
@@ -915,6 +958,7 @@ entries:
     tribunal: tacpa
     resolution: 135/2026
 - id: oarc.recursos
+  link_kind: original
   territory: Euskadi
   publisher: Órgano Administrativo de Recursos Contractuales de la Comunidad Autónoma de Euskadi
   topic: recursos contractuales
@@ -937,6 +981,7 @@ entries:
     tribunal: oarc
     resolution: 001/2025
 - id: tarccyl.recursos
+  link_kind: original
   territory: Castilla y León
   publisher: Tribunal Administrativo de Recursos Contractuales de Castilla y León
   topic: recursos contractuales
@@ -959,6 +1004,7 @@ entries:
     tribunal: tarccyl
     resolution: 249/2026
 - id: tacpc.recursos
+  link_kind: original
   territory: Canarias
   publisher: Tribunal Administrativo de Contratos Públicos de la Comunidad Autónoma de Canarias
   topic: recursos contractuales
@@ -981,6 +1027,7 @@ entries:
     tribunal: tacpc
     resolution: 382/2026
 - id: cjex.recursos
+  link_kind: original
   territory: Extremadura
   publisher: Comisión Jurídica de Extremadura
   topic: recursos contractuales
@@ -1003,6 +1050,7 @@ entries:
     tribunal: cjex
     resolution: 103/2025
 - id: tacgal.recursos
+  link_kind: original
   territory: Galicia
   publisher: Tribunal Administrativo de Contratación Pública da Comunidade Autónoma de Galicia
   topic: recursos contractuales
@@ -1024,6 +1072,7 @@ entries:
     tribunal: tacgal
     resolution: 33/2025
 - id: tccsp.recursos
+  link_kind: original
   territory: Cataluña
   publisher: Tribunal Català de Contractes del Sector Públic
   topic: recursos contractuales
@@ -1045,6 +1094,7 @@ entries:
     tribunal: tccsp
     resolution: 338/2025
 - id: tacpn.recursos
+  link_kind: original
   territory: Navarra
   publisher: Tribunal Administrativo de Contratos Públicos de Navarra
   topic: recursos contractuales

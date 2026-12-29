@@ -13,6 +13,7 @@ input_schema:
   additionalProperties: false
   required: [territory, period]
   properties:
+    include_documents: {type: boolean, description: "Añade documentary v1 con referencias, alcance de huellas y límites de esta página. Sin descargas."}
     territory: {type: string, enum: [Estado, Andalucía, Aragón, Asturias, Illes Balears, Canarias, Cantabria, Castilla y León, Castilla-La Mancha, Cataluña, Comunitat Valenciana, Extremadura, Galicia, Comunidad de Madrid, Región de Murcia, Navarra, Euskadi, La Rioja]}
     period: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
     chapter: {type: string, enum: [total, '1', '2', '3', '4', '5', '6', '7', '8', '9']}

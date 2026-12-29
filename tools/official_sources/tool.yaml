@@ -12,6 +12,7 @@ input_schema:
   type: object
   additionalProperties: false
   properties:
+    include_documents: {type: boolean, description: "Añade documentary v1 con referencias, alcance de huellas y límites de esta página. Sin descargas."}
     topic: {type: string, minLength: 1, maxLength: 80, description: "Materia, p. ej. presupuestos o convenios."}
     territory: {type: string, minLength: 1, maxLength: 80, description: "Comunidad, ciudad autónoma, España, Estado o Entidades locales."}
     period: {type: string, minLength: 1, maxLength: 80, description: "Periodo de referencia exacto, p. ej. 2026 o 2022/23."}
