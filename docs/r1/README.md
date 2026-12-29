@@ -4,6 +4,8 @@ Corte del 29/12/2026. **R1 sigue abierta.** Este anexo usa el resumen del plan d
 
 [Inventario histórico y acceso efectivo](historicos.md) · 72 enlaces PLACSP y 19 herramientas anunciadas en la sesión local.
 
+[Pruebas de acceso en Chiqui](acceso.md) · [Procedimiento para Matón](maton.md)
+
 ## Qué se puede acreditar ahora
 
 Se descargaron y verificaron por SHA-256 cuatro libros de ejecución de Hacienda, los de Andalucía y Aragón de septiembre y octubre de 2026. En las dos solicitudes de IGAE de noviembre y diciembre de 2025 la conexión se reinició antes de recibir datos. Se desconoce la causa. Ninguna de estas seis pruebas escribe en el archivo de Journalist.
