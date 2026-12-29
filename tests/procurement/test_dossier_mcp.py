@@ -30,6 +30,18 @@ class DossierBoundaryTests(unittest.TestCase):
         self.assertIsNone(guide["BDNS_concesion_nacional"])
         self.assertEqual(guide["BDNS_fecha_concesion"], [args["award_from"], args["award_to"]])
 
+    def test_partial_online_grants_reach_reading_guide(self):
+        def answer(tool, *args, **kwargs):
+            if tool == "bdns_search":
+                return dict(results=[], coverage_status="partial", pages_verified=1, interruption="deadline"), None
+            return None, "deadline_exceeded"
+
+        with patch.object(adapter.company, "call_tool", side_effect=answer):
+            result = adapter.respond({"arguments": self.args})["structured_content"]
+        item = next(x for x in result["reading_guide"]["cobertura"] if x["source"] == "bdns_search")
+        self.assertEqual((item["outcome"], item["status"], item["interruption"]),
+                         ("inconclusive", "partial", "deadline"))
+
     def test_invalid_scope_never_calls_tools(self):
         with patch.object(adapter.company, "call_tool") as call:
             for change in ({"limit": True}, {"limit": 6}, {"periods": ["2025", "2025-01"]},

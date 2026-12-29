@@ -30,7 +30,9 @@ from typing import Any
 from urllib.parse import urlencode
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from common.http import request_with_retry, REQUESTS_AVAILABLE
+from common.http import REQUESTS_AVAILABLE
+from common.source_read import SourceError, deadline, interrupted, read
+from common.user_agent import new_user_agent
 from common.evidence import build_evidence
 from common.entity_normalizer import normalize_for_match
 from common.structured_logging import get_logger
@@ -43,10 +45,8 @@ BDNS_URL = f"{BDNS_API}/concesiones/busqueda"
 MAX_PAGES = 20  # anti-infinite-loop
 PAGE_SIZE_CAP = 100
 DEFAULT_COUNT = 10
-# La búsqueda por texto (descripcion) escanea ~28M de registros del lado del
-# servidor para calcular totalElements; puede tardar 15-40s. 45s da margen de
-# seguridad sin superar el límite de proceso de 120s con reintentos.
-PAGE_TIMEOUT = 45
+# El plazo compartido incluye paginación y esperas entre intentos.
+PAGE_TIMEOUT = 15
 
 
 def _fmt_bdns_date(date_str: str) -> str | None:
@@ -166,7 +166,8 @@ def search_bdns(
     date_from: str,
     date_to: str,
     count: int,
-) -> tuple[list[dict], str | None]:
+    coverage: dict | None = None,
+) -> tuple[list[dict] | None, str | None]:
     """Busca concesiones en BDNS.
 
     Devuelve (results, error). Si error es None, results es una lista de Evidence.
@@ -189,83 +190,48 @@ def search_bdns(
     page = 0
     pages_fetched = 0
 
+    end = deadline()
+    profile = new_user_agent()
+    seen = set()
+    expected = None
     while pages_fetched < MAX_PAGES:
-        params["page"] = page
-        params["pageSize"] = page_size
-
-        logger.info(
-            "Petición BDNS",
-            extra_data={"url": BDNS_URL, "page": page, "pageSize": page_size},
-        )
-
+        params.update(page=page, pageSize=page_size)
         try:
-            resp = request_with_retry(
-                "GET",
-                BDNS_URL,
-                params=params,
-                headers={"Accept": "application/json"},
-                timeout=PAGE_TIMEOUT,
-                max_retries=1, allow_redirects=False,
-            )
-        except Exception as exc:
-            return None, f"error de red al consultar BDNS: {exc}"
-
-        # CRITICAL: si la API devuelve 400 (p.ej. params equivocados), registrar
-        # la URL efectiva y el cuerpo para poder adaptar los nombres de parámetro.
-        if resp.status_code != 200:
-            body = resp.text[:1000]
-            logger.error(
-                "Error de la API BDNS",
-                extra_data={
-                    "status_code": resp.status_code,
-                    "effective_url": resp.url,
-                    "body": body,
-                    "sent_params": params,
-                },
-            )
-            return None, (
-                f"la API de BDNS devolvió estado {resp.status_code}. "
-                f"URL efectiva: {resp.url}. Cuerpo: {body[:200]}"
-            )
-
-        try:
-            data = resp.json()
-        except ValueError:
-            logger.error(
-                "Respuesta BDNS no JSON",
-                extra_data={
-                    "status_code": resp.status_code,
-                    "effective_url": resp.url,
-                    "body": resp.text[:1000],
-                    "sent_params": params,
-                },
-            )
-            return None, "la API de BDNS devolvió una respuesta que no es JSON"
-
-        content = data.get("content") or []
-        if isinstance(content, dict):
-            content = [content]
-
-        for item in content:
-            results.append(
-                _item_to_evidence(item, query_label, norm_target, target_type)
-            )
-            if len(results) >= count:
-                break
-
+            raw = read(BDNS_URL, end, 2 * 1024 * 1024, params=params, timeout=PAGE_TIMEOUT, profile=profile)
+            data = json.loads(raw)
+            rows = data["content"]
+            total = data["totalElements"]
+            if expected is None:
+                expected = total
+            if (not isinstance(rows, list) or type(total) is not int or total < 0 or total != expected
+                    or data["number"] != page or data["size"] != page_size
+                    or data["totalPages"] != (total+page_size-1)//page_size
+                    or data["numberOfElements"] != len(rows)
+                    or len(rows) != min(page_size, total-page*page_size)
+                    or data["last"] is not (page+1 >= data["totalPages"])):
+                raise SourceError("inconsistent_page")
+            if any(not df <= datetime.strptime(row["fechaConcesion"], "%Y-%m-%d").date().isoformat() <= dt
+                   for row in rows):
+                raise SourceError("date_outside_scope")
+            ids = [str(row["id"]) for row in rows]
+            if (not all(x.isascii() and x.isdigit() for x in ids) or len(set(ids)) != len(rows)
+                    or seen.intersection(ids)):
+                raise SourceError("ambiguous_records")
+            batch = [_item_to_evidence(item, query_label, norm_target, target_type) for item in rows]
+        except SourceError as exc:
+            return interrupted(coverage, results, pages_fetched, str(exc))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return interrupted(coverage, results, pages_fetched, "invalid_page")
+        seen.update(ids)
+        results.extend(batch[:count-len(results)])
         pages_fetched += 1
-
-        if len(results) >= count:
-            break
-        # Parada: última página o sin contenido
-        if data.get("last") is True or not content:
-            break
-        total_pages = data.get("totalPages", 0)
-        if total_pages and page >= total_pages - 1:
-            break
+        if coverage is not None:
+            coverage.update(pages_verified=pages_fetched, coverage_status="partial" if (
+                len(results) < total or pages_fetched > 1) else "complete")
+        if len(results) >= count or data["last"]:
+            return results, None
         page += 1
-
-    return results, None
+    return interrupted(coverage, results, pages_fetched, "page_limit")
 
 
 def write_response(data: dict[str, Any]) -> None:
@@ -309,8 +275,11 @@ def main() -> None:
                     code="LOCAL_UNAVAILABLE", message="Consulta local inválida o índice BDNS no disponible. Sin consulta remota.")))
             return
 
-        results, error = search_bdns(target, target_type, date_from, date_to, count)
+        coverage = {}
+        results, error = search_bdns(target, target_type, date_from, date_to, count, coverage)
         if error:
+            if error.startswith("Fuente no verificable"):
+                error += " Con NIF de SA o SL e índice autorizado, consulta mode=local con fechas explícitas y revisa la cobertura."
             write_response({
                 "success": False,
                 "request_id": request_id,
@@ -328,6 +297,8 @@ def main() -> None:
             else "Consulta por texto libre: puede coincidir con la descripción de la ayuda, no necesariamente con el beneficiario. Identidad fiscal no confirmada.",
             f"Resultados devueltos: {len(results)} (límite solicitado: {count}); no es un censo ni un total de ayudas.",
         ]
+        if coverage.get("coverage_status") == "partial":
+            lines.append("Cobertura parcial: " + coverage.get("coverage_warning", "Muestra limitada o sin revisión común entre páginas."))
         if not results:
             lines.append("No se encontraron concesiones que coincidan con los criterios.\n")
         else:
@@ -356,6 +327,7 @@ def main() -> None:
             "request_id": request_id,
             "content": [{"type": "text", "text": "\n".join(lines)}],
             "structured_content": {
+                **coverage,
                 "source": "BDNS",
                 "target": target,
                 "official": True,

@@ -95,6 +95,10 @@ def source_summary(section):
                     province=section["arguments"]["borme_province"])
     if error:
         return dict(summary, outcome="failed", error_code=error)
+    if section["tool"] == "bdns_search" and data.get("coverage_status") == "partial":
+        return dict(summary, coverage_status="partial", shown=len(data.get("results", [])),
+                    pages_verified=data.get("pages_verified"), interruption=data.get("interruption"),
+                    outcome=section["outcome"])
     if data.get("mode") == "archive":
         return dict(summary, **{k: data.get(k) for k in (
             "mode", "province", "section", "start", "end", "days", "coverage", "outcome", "truncated", "count")})

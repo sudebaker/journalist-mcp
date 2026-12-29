@@ -1,5 +1,5 @@
 name: bdns_search
-description: "Concesiones BDNS por target y target_type nif, cif o name. mode online por defecto. Para local usa NIF de SA o SL y ambas fechas de concesión (hasta 366 días). count limita la muestra sin paginación. Revisa cobertura antes de interpretar ausencias. Cita código y fecha de concesión. Ni nombre acredita identidad ni bases reguladoras prueban concesión individual o pago."
+description: "Concesiones BDNS por target y target_type nif, cif o name. mode online por defecto. Para local usa NIF de SA o SL y ambas fechas de concesión (hasta 366 días). count limita la muestra sin paginación. Revisa cobertura antes de interpretar ausencias. Cita código y fecha de concesión. Ni nombre acredita identidad ni bases reguladoras prueban concesión individual o pago. En vivo revisa coverage_status e interruption. Una consulta interrumpida no acredita ausencia."
 command: python3
 args:
   - main.py

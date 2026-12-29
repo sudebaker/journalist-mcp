@@ -4,29 +4,14 @@ from datetime import datetime, timezone
 import json
 import os
 import sqlite3
-from time import monotonic
-
-import requests
 
 from common.release_archive import digest, initialize
-from common.user_agent import new_user_agent
-from .source import MAX_BYTES, VERSION, parse, replay
+from .source import MAX_BYTES, VERSION, parse, replay, reconcile
 
 
 def download(number):
-    start = monotonic()
-    with requests.Session() as session:
-        session.trust_env = False
-        with session.get(replay(number), headers={"User-Agent": new_user_agent()}, stream=True,
-                         timeout=(4, 8), allow_redirects=False) as response:
-            if response.status_code != 200:
-                raise ValueError(f"HTTP {response.status_code}")
-            body = bytearray()
-            for chunk in response.iter_content(8192):
-                body.extend(chunk)
-                if len(body) > MAX_BYTES or monotonic() - start > 20:
-                    raise ValueError("Límite de adquisición")
-            return bytes(body)
+    from common.source_read import deadline, read
+    return read(replay(number), deadline(20), MAX_BYTES, timeout=8)
 
 
 def admit(db, number, refresh=False, fetch=download):
@@ -39,9 +24,10 @@ def admit(db, number, refresh=False, fetch=download):
     sha = ""
     try:
         prior = db.execute("""SELECT a.sha,a.parser,o.body,e.payload,e.checksum FROM agreements a
-            JOIN originals o ON o.sha=a.sha JOIN editions e ON e.scope=a.number AND e.sha=a.sha
+            LEFT JOIN originals o ON o.sha=a.sha LEFT JOIN editions e ON e.scope=a.number AND e.sha=a.sha
             AND e.parser=a.parser WHERE number=?""", (number,)).fetchone()
-        if prior and (digest(prior[2]) != prior[0] or digest(prior[3].encode()) != prior[4]):
+        if prior and (not prior[2] or not prior[3] or digest(prior[2]) != prior[0]
+                      or digest(prior[3].encode()) != prior[4]):
             raise ValueError("Archivo previo inconsistente")
         if prior and prior[1] == VERSION and not refresh:
             db.commit()
@@ -52,12 +38,14 @@ def admit(db, number, refresh=False, fetch=download):
         sha = digest(body)
         record = parse(body, number)
         payload = json.dumps(record, sort_keys=True, ensure_ascii=False)
+        rekeyed = False
         if prior and refresh:
             previous = json.loads(prior[3])
             new_time = datetime.fromisoformat(record["source_updated"])
             old_time = datetime.fromisoformat(previous["source_updated"])
-            if new_time < old_time or (record["row_id"] != previous["row_id"]):
+            if new_time < old_time:
                 raise ValueError("Revisión anterior o cambio de identidad")
+            rekeyed = reconcile(previous, record, prior[2], body)
             if prior[1] == VERSION and record != previous:
                 if new_time == old_time or record["version"] == previous["version"]:
                     raise ValueError("Revisión contradictoria")
@@ -74,13 +62,15 @@ def admit(db, number, refresh=False, fetch=download):
         db.execute("INSERT OR REPLACE INTO agreements VALUES(?,?,?,?,?)",
                    (number, record["signed"], record["section"], sha, VERSION))
         status = "refreshed" if refresh else ("replayed" if prior else "accepted")
+        if rekeyed:
+            status = "reconciled"
+        audit(db, number, status, sha)
+        db.commit()
     except Exception:
         db.rollback()
         with db:
             audit(db, number, "failed", sha)
         raise
-    with db:
-        audit(db, number, status, sha)
     return status
 
 

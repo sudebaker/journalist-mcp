@@ -4,6 +4,7 @@ description: >-
   exacto para obtener URL de reproducción o year de firma. section es registral,
   no determina la figura jurídica. Distingue títulos, anexos y adendas. Importes
   previstos, no pagos. limit 1–5, offset desde 0 y next_offset solo si quedan fichas.
+  reconciliation indica republicación equivalente con nueva fila. Con last_good no confirmes vigencia.
   Cita número, fecha de actualización y documento. Ausencia local no acredita inexistencia.
   bdns_references muestra hasta diez códigos distintos. Para verificar una referencia usa solo number y bdns_call (código de convocatoria).
   Solo referencias BDNS expresas en el título del registro.

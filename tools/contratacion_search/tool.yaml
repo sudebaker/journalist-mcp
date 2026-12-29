@@ -1,5 +1,5 @@
 name: contratacion_search
-description: "Busca licitaciones y contratos en la Plataforma de Contratación del Sector Público (PLACSP) por NIF/CIF de adjudicatario o nombre de entidad. Estrategia híbrida: feed ATOM CODICE en vivo para rangos <=90 días y descargas ZIP anuales para rangos mayores."
+description: "Busca licitaciones y contratos en la Plataforma de Contratación del Sector Público (PLACSP) por NIF/CIF de adjudicatario o nombre de entidad. Estrategia híbrida: feed ATOM CODICE en vivo para rangos <=90 días y descargas ZIP anuales para rangos mayores. En vivo revisa coverage_status e interruption. Una consulta interrumpida no acredita ausencia."
 command: python3
 args:
   - main.py

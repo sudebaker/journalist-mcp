@@ -69,6 +69,16 @@ def query(path, args):
                 accepted = db.execute("SELECT checked FROM checks WHERE scope=? AND sha=? AND status!='failed' "
                                       "ORDER BY seq DESC LIMIT 1", (number, sha)).fetchone()[0]
                 record = json.loads(item[0])
+                transition = db.execute("""SELECT seq FROM checks WHERE scope=? AND sha=? AND status='reconciled'
+                    ORDER BY seq DESC LIMIT 1""", (number, sha)).fetchone()
+                if transition:
+                    previous = db.execute("""SELECT sha FROM checks WHERE scope=? AND seq<? AND status!='failed'
+                        ORDER BY seq DESC LIMIT 1""", (number, transition[0])).fetchone()
+                    if not previous:
+                        return dict(result, status="integrity_error")
+                    record["reconciliation"] = dict(kind="equivalent_republication", previous_sha256=previous[0])
+                if status == "reconciled":
+                    status = "refreshed"
                 if record["number"] != number:
                     return dict(result, status="integrity_error")
                 if "number" not in args:

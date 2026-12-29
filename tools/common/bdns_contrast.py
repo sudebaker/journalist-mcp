@@ -5,7 +5,6 @@ from datetime import date, datetime, timezone
 import json
 import re
 import sqlite3
-from time import monotonic
 
 from common.release_archive import digest
 
@@ -61,21 +60,8 @@ def project(body, code):
 
 
 def download(code):
-    import requests
-    from common.user_agent import new_user_agent
-    start = monotonic()
-    with requests.Session() as session:
-        session.trust_env = False
-        with session.get(url(code), headers={"User-Agent": new_user_agent()}, stream=True,
-                         timeout=(4, 8), allow_redirects=False) as response:
-            if response.status_code != 200:
-                raise ValueError(f"HTTP {response.status_code}")
-            body = bytearray()
-            for chunk in response.iter_content(8192):
-                body.extend(chunk)
-                if len(body) > 262144 or monotonic() - start > 20:
-                    raise ValueError("Límite de adquisición")
-            return bytes(body)
+    from common.source_read import deadline, read
+    return read(url(code), deadline(20), 262144, timeout=8)
 
 
 def admit(db, code, refresh=False, fetch=download):
