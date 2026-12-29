@@ -108,6 +108,41 @@ class RefreshTests(unittest.TestCase):
                         (self.dataset.package("2025-01"),))
             self.assertEqual([r[0] for r in cur], ["downloaded", "revalidated", "downloaded", "failed"])
 
+    def test_monthly_continuity_both_channels(self):
+        from placsp_continuity_smoke import check_month
+        for key in ("placsp_profiles", "placsp_minor"):
+            with self.subTest(dataset=key):
+                check_month(self, DATASETS[key])
+
+    def test_renewal_retains_alert_until_coherent_response(self):
+        from datetime import datetime, timezone, timedelta
+        from placsp_continuity_smoke import package as pages
+        import maintenance
+
+        for key in ("placsp_profiles", "placsp_minor"):
+            period = "2025-02"
+            dataset = DATASETS[key]
+            job = dict(source=key, start=period, end=period, max_age_hours=24,
+                       renewal="existing", archive=str(self.root), min_free_mib=1)
+            with self.subTest(dataset=key), patch("procurement.inventory.catalogue",
+                                                   return_value={dataset.package(period)}):
+                self.origin.body, self.origin.tag = pages("a", "b"), '"full"'
+                first = backfill.import_month(self.conn, dataset, period, self.root, backfill.Limits())
+                now = datetime.now(timezone.utc)
+                state, _ = maintenance.evaluate(job, {}, False, now)
+                self.origin.body, self.origin.tag = pages("a"), '"partial"'
+                for attempt in range(2):
+                    state, report = maintenance.evaluate(job, state, True, now + timedelta(days=2))
+                    self.assertEqual(report["alerts"], {"refresh_failed": 1, "update_failed": 1})
+                    self.assertEqual(state["versions"][period], first["sha256"])
+                    self.assertEqual(len(report["events"]), 0 if attempt else 2)
+                self.origin.body, self.origin.tag = pages("a", "b", "c"), '"complete"'
+                state, report = maintenance.evaluate(job, state, True, datetime.now(timezone.utc))
+                self.assertEqual(report["alerts"], {})
+                self.assertNotEqual(state["versions"][period], first["sha256"])
+                self.assertEqual({e["code"] for e in report["events"] if e["event"] == "resolved"},
+                                 {"refresh_failed", "update_failed"})
+
     def test_scheduled_refresh_one_validated_month(self):
         import maintenance
         from datetime import datetime, timezone, timedelta

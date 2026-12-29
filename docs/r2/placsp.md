@@ -2,7 +2,7 @@
 
 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql)
 
-**Adquisición histórica acreditada para 50 paquetes. Continuidad pendiente en los dos canales.** El sistema admite paquetes anuales y mensuales. En una renovación mensual acepta un ZIP válido que omite una página o mezcla versiones y lo toma como nueva referencia sin alerta. El fallo se reprodujo con entradas sintéticas. No hay evidencia de que los originales del editor hayan sufrido esas anomalías.
+**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
 
 ## Qué se pudo adquirir
 
@@ -29,9 +29,9 @@ Se contrastó el [registro de ensayos](placsp.sql) en lectura con el calendario 
 - Las cuatro solicitudes HEAD a 2024 y enero de 2025, una por frecuencia y canal, terminaron con conexión reiniciada. No se pudo cotejar tamaño o fecha actual del editor. No se descargaron cuerpos ZIP ni se renovó la vigencia de ningún paquete.
 - Se preservan localizadores y metadatos técnicos sin nombres de personas, expedientes, credenciales ni rutas privadas. La licencia, retirada y plazo de conservación de originales siguen por verificar. Las copias temporales de prueba se descartaron. No se amplió la retención del archivo.
 
-## Comportamiento ante cambios
+## Ensayo inicial antes de la corrección
 
-Se usaron PostgreSQL 16 desechable y un servidor HTTP local con dos páginas Atom sintéticas. El [ensayo reproducible](../../tests/procurement/placsp_continuity_smoke.py) ejecuta cada caso en ambos canales.
+Se usaron PostgreSQL 16 desechable y un servidor HTTP local con dos páginas Atom sintéticas. El [ensayo inicial en af38896](https://github.com/sudebaker/journalist-mcp/blob/af38896/tests/procurement/placsp_continuity_smoke.py) ejecutó cada caso en ambos canales.
 
 | Prueba | Resultado en perfiles y menores |
 |---|---|
@@ -49,7 +49,7 @@ PYTHONPATH=tools python -m pytest -q -rs --tb=short tests/procurement/test_{acqu
 PYTHONPATH=tools python tests/procurement/placsp_continuity_smoke.py
 ```
 
-La primera selección superó 54 pruebas y 12 subpruebas, incluidas repetición local, bloqueo, respuesta 304, reintento tras interrupción y cambio de versión. El ensayo adicional devuelve código 1 por los cuatro casos de pérdida o mezcla silenciosa. No se declara superado.
+En af38896 la primera selección superó 54 pruebas y 12 subpruebas. El ensayo adicional devolvió código 1 por los cuatro casos de pérdida o mezcla silenciosa.
 
 ## Lectura MCP aislada
 
@@ -59,4 +59,35 @@ Se copiaron únicamente los metadatos de los 50 lotes a otra base temporal y se 
 - Enero de 2024 devuelve cero lotes mensuales pese al anual disponible. Enero de 2025 y diciembre de 2026 devuelven un lote cada uno. Se mantuvo coverage_status en unknown.
 - Las dos solicitudes que combinaron 2025 y 2025-01 se rechazaron con INVALID_ARGUMENTS. La prueba cubre la consulta de metadatos. No acredita lectura de expedientes ni permisos individuales del periodista.
 
-**Siguiente comprobación de R2.** Separar la detección de una edición de su aceptación mensual, conservar la referencia anterior y mantener la alerta ante pérdida o mezcla hasta recuperación coherente. Repetir el ensayo anterior. Quedan abiertos el tratamiento de rectificaciones anuales, la vigencia de los originales y los huecos identificados. No iniciar cargas masivas.
+## Protección de la renovación mensual
+
+29/12/2026 · Revisión sobre af38896 · Perfiles 643 y menores 1143
+
+La [ingesta oficial mensual](../../tools/procurement/storage.py) compara el lote candidato con la última referencia procesada del mismo canal, periodo y URL antes de confirmar la transacción. La comprobación se aplica incluso si el ZIP recibido ya se procesó en el pasado. Una huella idéntica a la vigente permite reutilizar el análisis. El [control de continuidad](../../tools/procurement/refresh.py) usa identificador Atom y huella de contenido, independientemente de las páginas y su orden.
+
+- `PACKAGE_INCOMPLETE` indica una renovación vacía o la pérdida de una versión sin sustitución admisible. Tras descontar las versiones idénticas se emparejan las restantes por identificador, de más reciente a más antigua. La sustitución exige fechas comparables y no puede retroceder. Una baja Atom explícita con fecha válida puede sustituir la publicación. Un identificador nuevo no compensa la desaparición de otro.
+- `PACKAGE_REVERTED` indica que reaparece una versión ya superada de ese mismo paquete. La comprobación alcanza correcciones con igual fecha y distingue los lotes oficiales aceptados de los intentos fallidos. Una reversión legítima a contenido antiguo requiere revisión.
+- El [operador mensual](../../tools/procurement/backfill.py) registra el intento fallido. El ZIP candidato puede quedar archivado por huella. Sus nuevas filas no se publican y se mantienen el lote, SHA-256, ETag y fecha de control de la última edición válida. La reproducción local no actualiza la comprobación remota ni resuelve la alerta.
+
+### Verificación posterior
+
+En dos bases PostgreSQL 16 desechables independientes, con HTTP local y sin contactar con PLACSP, ejecutar los siguientes comandos desde la raíz con `PROCUREMENT_TEST_DATABASE_URL` apuntando en cada caso a una base nueva terminada en `_test`.
+
+```bash
+PYTHONPATH=tools python tests/procurement/placsp_continuity_smoke.py
+PYTHONPATH=tools python -m pytest -q -rs --tb=short tests/procurement/test_{acquisition,annual,backfill,refresh,inventory,postgres,query,maintenance,maintenance_schedule,session_headers,temporal,pagination,analytics,download_diagnostics}.py
+```
+
+El [ensayo actualizado](../../tests/procurement/placsp_continuity_smoke.py) terminó con código 0 en ambos canales. La selección ampliada superó 82 pruebas y 44 subpruebas, incluido el mismo ensayo mensual. No sumar los dos recuentos.
+
+| Caso por canal | Resultado observado |
+|---|---|
+| Primera respuesta vacía, ZIP truncado y posterior corrección | Sin referencia inicial vacía. Se mantiene la edición anterior ante truncamiento y se admite la corrección coherente. |
+| Página omitida, sustitución por otro identificador, fecha anterior, ZIP antiguo completo y página antigua mezclada | Rechazo consecutivo sin cambiar la referencia ni publicar filas de lotes fallidos. Una sola apertura de refresh_failed. |
+| Reproducción sin red y posterior edición completa reordenada con un alta | La reproducción usa la referencia anterior y mantiene la alerta. La renovación completa actualiza la referencia y resuelve la alerta. La revalidación 304 no duplica el aviso. |
+| Baja Atom explícita posterior | Admitida con el resto de la edición en una sola página. |
+| [Mantenimiento con renovación activa](../../tests/procurement/test_refresh.py) | Dos intentos incompletos mantienen refresh_failed y update_failed sin duplicar avisos. Ambas incidencias se resuelven cuando se recibe la edición coherente. |
+
+**Límite.** El control protege las observaciones conocidas. Sin inventario independiente del editor no detecta filas nunca observadas ni toda mezcla de versiones inéditas. Tampoco acredita que una primera edición no vacía sea exhaustiva. No se revalidaron archivos reales ni se modificó la vía anual.
+
+**Siguiente punto de R2 en PLACSP.** Revisar el tratamiento de rectificaciones anuales sin sustituir el original admitido. Siguen abiertos la vigencia, las condiciones de conservación y los huecos del calendario.

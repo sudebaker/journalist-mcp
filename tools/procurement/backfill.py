@@ -52,7 +52,8 @@ def _update(conn, dataset, period, directory, limits, mode, report):
             batch = ingest(conn, dataset, period, sha, size, locator, url, "official",
                            observations(path, dataset, sha, limits), validation=validation)
         except Exception as exc:
-            record_failure(conn, dataset, period, sha, size, locator, url, "official", type(exc).__name__)
+            kind = exc.code if isinstance(exc, AcquisitionError) else type(exc).__name__
+            record_failure(conn, dataset, period, sha, size, locator, url, "official", kind)
             raise
         report.update(batch, outcome=outcome, freshness="not_checked" if replay else "verified",
                       content_changed=None if replay or not old else sha != old.sha)
@@ -75,7 +76,7 @@ def import_month(conn, dataset, period, archive_dir, limits, mode="refresh"):
                 raise
     except Exception as exc:
         report.update(status="failed", freshness="unknown", error_kind=type(exc).__name__)
-        if report.get("phase") == "acquisition":
+        if report.get("phase") == "acquisition" or isinstance(exc, AcquisitionError):
             report.update(acquisition_error(exc))
         if isinstance(getattr(exc, "code", None), int):
             report["http_status"] = exc.code

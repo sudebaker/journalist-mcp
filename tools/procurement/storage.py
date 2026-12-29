@@ -4,7 +4,8 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 from . import PARSER_VERSION
-from .refresh import save_check
+from .refresh import check_monthly_continuity, lock_key, previous_row, save_check
+from .archive import AcquisitionError
 
 def connect():
     import psycopg2
@@ -46,6 +47,16 @@ def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, val
     """Atomic per package. A failed parse rolls back records AND coverage success."""
     with conn:
         with conn.cursor() as cur:
+            monthly = (mode == "official" and len(period) == 7
+                       and dataset.key in ("placsp_profiles", "placsp_minor"))
+            baseline = None
+            if monthly:
+                # Also serialize one-off imports with the refresh session lock.
+                cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))",
+                            (lock_key(dataset, period),))
+                if not cur.fetchone()[0]:
+                    raise AcquisitionError("PACKAGE_BUSY", "package refresh already running")
+                baseline = previous_row(cur, dataset, period)
             cur.execute("""INSERT INTO procurement.dataset VALUES (%s,%s,%s,%s)
                         ON CONFLICT(dataset_id) DO NOTHING""",
                         (dataset.key, dataset.kind, dataset.documentation, dataset.earliest))
@@ -58,24 +69,31 @@ def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, val
               WHERE dataset_id=%s AND period=%s AND archive_sha256=%s AND parser_version=%s AND acquisition_mode=%s FOR UPDATE""",
                         (dataset.key, period, sha, PARSER_VERSION, mode))
             batch_id, status, seen, warned = cur.fetchone()
+            if status != "processed":
+                seen = warned = 0
+                for member, position, record in records:
+                    cur.execute("""INSERT INTO procurement.record_version
+                        (dataset_id,source_id,content_sha256,parser_version,source_updated_at,folder_id,status_code,payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
+                        (dataset.key, record["source_id"], record["version_sha256"], PARSER_VERSION,
+                         record.get("updated"), record.get("folder_id"), record.get("status"), json.dumps(record, ensure_ascii=False)))
+                    cur.execute("""INSERT INTO procurement.occurrence VALUES (%s,%s,%s,%s,%s,%s,%s)
+                                ON CONFLICT DO NOTHING""",
+                                (batch_id, member, position, dataset.key, record["source_id"], record["version_sha256"], PARSER_VERSION))
+                    seen += 1
+                    warned += bool(record["warnings"])
+            # This also runs for a previously processed ZIP returned by the
+            # publisher. A cached parse is not permission to roll back.
+            if monthly and validation is not None and not seen:
+                raise AcquisitionError("PACKAGE_INCOMPLETE", "empty monthly package")
+            if baseline and baseline.sha != sha:
+                check_monthly_continuity(cur, baseline.batch_id, batch_id)
             if validation is not None:
                 if mode != "official" or url != dataset.package(period):
                     raise ValueError("validation requires the official source")
                 save_check(cur, dataset, period, validation["outcome"], batch_id, validation.get("etag"))
             if status == "processed":
                 return {"batch_id": batch_id, "status": "already_processed", "rows_seen": seen, "rows_warned": warned}
-            seen = warned = 0
-            for member, position, record in records:
-                cur.execute("""INSERT INTO procurement.record_version
-                    (dataset_id,source_id,content_sha256,parser_version,source_updated_at,folder_id,status_code,payload)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING""",
-                    (dataset.key, record["source_id"], record["version_sha256"], PARSER_VERSION,
-                     record.get("updated"), record.get("folder_id"), record.get("status"), json.dumps(record, ensure_ascii=False)))
-                cur.execute("""INSERT INTO procurement.occurrence VALUES (%s,%s,%s,%s,%s,%s,%s)
-                            ON CONFLICT DO NOTHING""",
-                            (batch_id, member, position, dataset.key, record["source_id"], record["version_sha256"], PARSER_VERSION))
-                seen += 1
-                warned += bool(record["warnings"])
             cur.execute("""UPDATE procurement.batch SET status='processed',error_kind=NULL,rows_seen=%s,rows_warned=%s
                         WHERE batch_id=%s""", (seen, warned, batch_id))
             return {"batch_id": batch_id, "status": "processed", "rows_seen": seen, "rows_warned": warned}

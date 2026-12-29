@@ -33,7 +33,7 @@ class InventoryTests(unittest.TestCase):
     def test_failed_attempt_preserves_validation_and_parser_replay(self):
         versions = [("official", "processed", "old", self.sha, True),
                     ("local_unverified", "processed", inventory.PARSER_VERSION, self.sha, True)]
-        old = (self.sha, 3, '"etag"', self.checked)
+        old = (self.sha, 3, '"etag"', self.checked, 1)
         row = self.classify(old, versions, ("failed", self.checked))
         self.assertEqual(row["last_verified_at"], self.checked.isoformat())
         self.assertEqual(row["remote_validation"], "unknown")

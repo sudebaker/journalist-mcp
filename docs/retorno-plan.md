@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Pendiente la protección contra ediciones mensuales incompletas o mezcladas. |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. Pendientes las rectificaciones anuales. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -104,3 +104,9 @@ Coste de esta revisión adicional, cotejo documental y 27 pruebas locales supera
 Sobre MCP c78dfc0 se contrastaron dos directorios oficiales con [72 paquetes](r2/placsp.csv) y el registro de ensayos. Adquisición acreditada en 2 de 24 anuales y 48 de 48 mensuales. Solo 25 de los 50 lotes tienen control de descarga registrado. Cuatro comprobaciones HEAD no pudieron verificar la edición actual. Sin descargas de ZIP ni cambios de servicios.
 
 [Informe y criterios pendientes](r2/placsp.md). Coste de dos lecturas HTML, cuatro HEAD y pruebas locales con PostgreSQL desechable y MCP autenticado. Pasaron 54 pruebas y 12 subpruebas. El ensayo adicional detectó que los dos canales aceptan tanto una página omitida como una edición mezclada sin alerta. R2 permanece en PLACSP hasta proteger la referencia mensual y verificar la recuperación. No se declara continuidad anual ni mensual.
+
+### R2 · 29/12/2026 · Protección mensual de PLACSP
+
+Sobre af38896 se reprodujeron los cuatro fallos de pérdida y mezcla de páginas. La [comprobación transaccional y su ensayo](r2/placsp.md#protección-de-la-renovación-mensual) conservan la última referencia válida en perfiles y menores. Se verificaron rechazo, reproducción local, persistencia de las alertas y recuperación con una edición coherente.
+
+Coste de pruebas en PostgreSQL 16 desechable y HTTP local, sin descargas oficiales ni despliegue. El ensayo pasó de código 1 a 0 y la selección ampliada superó 82 pruebas y 44 subpruebas. No se acredita exhaustividad de una primera edición ni se detectan todas las mezclas inéditas. R2 sigue en PLACSP. Siguiente punto pendiente, rectificaciones anuales y conservación del original.
