@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. [18 huecos de canal y año](r2/placsp-cobertura.md). Pendientes vigencia remota y tratamiento de bajas y caducidad. |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. [18 huecos de canal y año](r2/placsp-cobertura.md). [Caducidad y bajas mensuales](r2/placsp-cobertura.md#caducidad-y-retiradas-en-aislamiento) verificadas en aislamiento. Pendientes integridad histórica y vigencia remota. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -140,3 +140,9 @@ Coste de ensayos aislados en PostgreSQL 16, HTTP y MCP. Pasaron 84 pruebas y 58 
 Sobre 541924c, el [contraste por canal y año](r2/placsp-cobertura.md) distingue 18 años sin lote entre ambos canales y cuatro anuales solapados con meses procesados. Los 216 meses que MCP marca como ausentes en esos 18 casos carecen de enlace mensual en los directorios. Se documentaron las condiciones de reutilización y los límites de conservación.
 
 Coste de consulta documental, dos directorios, dos HEAD sin respuesta HTTP y 24 consultas anuales y dos negativas en MCP y PostgreSQL 16 aislados. Sin cuerpos ZIP, cambios de aplicación ni despliegue. Los 50 lotes siguen sin revalidación acreditada. R2 sigue en PLACSP. Próximo contraste en aislamiento, caducidad y retirada en ambos canales, incluidas las copias y referencias históricas.
+
+### R2 · 29/12/2026 · Caducidad y retiradas de PLACSP
+
+Sobre fb4c354, el [ensayo mensual de perfiles y menores](r2/placsp-cobertura.md#caducidad-y-retiradas-en-aislamiento) distinguió vencimiento, fallo de origen y baja explícita. La adjudicación retirada quedó excluida del análisis y se conservaron ambos originales y citas. La auditoría detectó la pérdida o corrupción de la copia vigente, pero dejó sin comprobar la histórica.
+
+Coste de PostgreSQL 16, HTTP y MCP aislados. Pasaron ambos canales y 84 pruebas con 58 subpruebas de regresión. Sin descargas oficiales, cambios de aplicación, despliegue ni purga real. R2 sigue en PLACSP. Siguiente punto, comprobar la integridad y recuperación de originales históricos sujetos a conservación sin reactivar versiones retiradas.

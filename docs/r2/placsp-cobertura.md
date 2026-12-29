@@ -35,4 +35,37 @@ El [artículo 63.1 de la LCSP](https://www.boe.es/buscar/act.php?id=BOE-A-2017-1
 
 Para el contraste se mantienen los localizadores, huellas, versiones, fechas y referencias de fila ya documentados. El [lector Atom](../../tools/procurement/parser.py) distingue retiradas explícitas. La ausencia de un enlace no prueba una retirada. Si se autoriza conservar originales y rectificaciones, restringir el acceso y distinguir la edición histórica de la vigente. Aplicar [minimización y limitación del plazo de conservación](https://www.aepd.es/derechos-y-deberes/cumple-tus-deberes/principios) cuando haya datos personales.
 
-**R2 sigue abierta.** Falta comprobar en aislamiento la caducidad, la retirada y el tratamiento de las copias y referencias tras una baja en ambos canales. No se ha fijado un plazo de conservación de originales ni ampliado la retención. La disponibilidad de los anuales pendientes y la vigencia remota requieren nueva evidencia antes de repetir los controles fallidos.
+**Situación antes del ensayo.** Faltaba comprobar en aislamiento la caducidad, la retirada y el tratamiento de las copias y referencias tras una baja en ambos canales. No se ha fijado un plazo de conservación de originales ni ampliado la retención. La disponibilidad de los anuales pendientes y la vigencia remota requieren nueva evidencia antes de repetir los controles fallidos.
+
+## Caducidad y retiradas en aislamiento
+
+29/12/2026 · Base fb4c354 · [Ensayo reproducible](../../tests/procurement/placsp_withdrawal_smoke.py)
+
+**La auditoría mensual comprueba solo el ZIP de referencia.** En los dos canales se pudo apartar o corromper la copia histórica sin que se abriera una alerta. MCP siguió devolviendo su localizador. Una cita acredita la procedencia registrada, pero para reproducirla hay que comprobar también los bytes conservados.
+
+Se usó enero de 2025 sintético, con una adjudicación computable por canal. Las 24 horas son un umbral de prueba de renovación. Se simuló la hora de auditoría respecto al primer control, sin alterar el reloj de PostgreSQL. El vencimiento no borró datos ni fijó un plazo de conservación.
+
+| Prueba | Perfiles 643 | Menores 1143 |
+|---|---|---|
+| Un microsegundo antes del límite y en el límite | Sin aviso, luego `refresh_due` | Igual |
+| Relectura local y posterior HTTP 304 | La relectura mantuvo el aviso. El 304 renovó el control y resolvió el aviso | Igual |
+| HTTP 404, sustitución por otro identificador y retirada anterior a la publicación | Se mantuvieron el lote y la adjudicación con `refresh_failed` | Igual |
+| Retirada Atom posterior para el mismo identificador | Se admitió la baja y se resolvió el fallo. De una adjudicación a cero en el análisis | Igual |
+| Reaparición del original tras la baja | Rechazo. La relectura mantuvo la baja y la alerta hasta revalidar la edición con la retirada | Igual |
+| ZIP vigente apartado o alterado sin cambiar el tamaño | `archive_missing` o `archive_corrupt`. Relectura bloqueada | Igual |
+| ZIP histórico apartado o alterado sin cambiar el tamaño | Sin aviso | Igual |
+
+El [análisis de concentración](../../tools/procurement/analytics.py) contabilizó una exclusión por `withdrawn_latest_source`. La consulta MCP de contrato devolvió primero la retirada y después el contrato previo. Se recuperaron ambas citas por versión, con resultado vacío al buscar en febrero. Al apartar o alterar cada ZIP, la consulta de evidencia siguió devolviendo la misma referencia. Tras restaurarlos se verificaron los bytes, SHA-256, miembro Atom, ordinal e identidad de cada versión, sin reactivar la adjudicación.
+
+### Reproducción
+
+Usar una base PostgreSQL 16 desechable vacía terminada en `_test`, con el [esquema](../../tools/procurement/schema.sql) inicializado. Definir `PROCUREMENT_TEST_DATABASE_URL` para el escritor y `PROCUREMENT_READ_DATABASE_URL` para un lector de la misma base, con uso del esquema y lectura de `batch`, `occurrence` y `record_version`. Activar el entorno Python del proyecto también para el servidor. Desde la raíz, sin desactivar las aserciones, ejecutar
+
+```sh
+go build -o /tmp/jm-r2-server ./cmd/server
+PYTHONPATH=tools python tests/procurement/placsp_withdrawal_smoke.py /tmp/jm-r2-server
+```
+
+El ensayo terminó con código 0 en ambos canales. HTTP y MCP se limitaron a la máquina local. El servidor rechazó la petición sin autenticar. En otra base pasaron 84 pruebas y 58 subpruebas de regresión. Las copias sintéticas se descartaron al terminar.
+
+**Pendiente de R2.** Verificar la integridad de los originales históricos que se deban conservar y distinguir su ausencia o corrupción de una supresión autorizada. Mantener la referencia y el estado de la retirada durante el fallo y comprobar la recuperación. Este ensayo mensual no prueba la caducidad de anuales, una baja entre periodos distintos ni una política de purga de datos personales. No hubo descargas oficiales ni cambios de retención.
