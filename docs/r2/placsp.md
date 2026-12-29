@@ -2,7 +2,7 @@
 
 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql)
 
-**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
+**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [verificación anual](#rectificaciones-anuales) confirma la conservación del original y detecta un conflicto de readmisión. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
 
 ## Qué se pudo adquirir
 
@@ -90,4 +90,41 @@ El [ensayo actualizado](../../tests/procurement/placsp_continuity_smoke.py) term
 
 **Límite.** El control protege las observaciones conocidas. Sin inventario independiente del editor no detecta filas nunca observadas ni toda mezcla de versiones inéditas. Tampoco acredita que una primera edición no vacía sea exhaustiva. No se revalidaron archivos reales ni se modificó la vía anual.
 
-**Siguiente punto de R2 en PLACSP.** Revisar el tratamiento de rectificaciones anuales sin sustituir el original admitido. Siguen abiertos la vigencia, las condiciones de conservación y los huecos del calendario.
+## Rectificaciones anuales
+
+29/12/2026 · Revisión sobre 53d2713 · Perfiles 643 y menores 1143
+
+**El original se conservó en los cuatro casos. La readmisión del original falló en los cuatro después de la descarga directa de la rectificación.** La [prueba de rectificaciones](../../tests/procurement/placsp_annual_smoke.py) distingue conservación del ZIP, consulta de la evidencia, selección de referencia y repetición de la admisión.
+
+Se usó un paquete sintético de 2024 por canal con una sola fila Atom. La segunda edición conservó el identificador, miembro y ordinal. Cambiaron la fecha de actualización, el importe de 100,10 a 110,00, la huella y el ETag. Ambas ediciones superaron la comprobación de recibo y la validación del ZIP. Se retiró la copia de entrada del primer ZIP tras archivarlo. El ensayo guardó aparte el recibo original y su huella, necesarios para volver a admitirlo.
+
+### Resultado por vía
+
+1. **[Admisión con recibo](../../tools/procurement/annual.py).** Dos intentos con la segunda edición devolvieron `conflicting annual history`. El archivo de originales no recibió el segundo ZIP. La referencia permaneció intacta y la segunda versión no apareció en MCP. La readmisión desde el ZIP archivado y el recibo devolvió `already_processed` con el mismo lote.
+2. **[Descarga directa](../../tools/procurement/__main__.py) con `ingest --download`.** Un servidor HTTP local entregó el mismo segundo ZIP. La orden terminó con código 0 y agregó otro lote oficial. La [ingesta común](../../tools/procurement/storage.py) aplica la protección de continuidad a los meses y aquí no ejecuta la comprobación anual de conflictos. Ambas versiones resultaron consultables por huella. No se añadió un control remoto en `package_check`.
+3. **Repetición tras la descarga directa.** Al existir dos huellas oficiales procesadas para un mismo canal y año, la comprobación anual encontró una huella distinta de la original y rechazó la readmisión del primer ZIP. Se pudo seguir leyendo y citando el original.
+
+La [selección de referencia](../../tools/procurement/refresh.py) prioriza el último control satisfactorio. Si no hay ninguno, utiliza el lote procesado más reciente. Se ensayaron los dos estados en ambos canales. En el [registro histórico de 2024](placsp.csv) perfiles figura sin control y menores con descarga registrada.
+
+| Canal | Control previo simulado del original | Referencia tras descarga directa | ZIP y cita originales | Readmisión del original |
+|---|---|---|---|---|
+| Perfiles | Ninguno | Rectificación | Intactos | Conflicto |
+| Perfiles | Descarga | Original | Intactos | Conflicto |
+| Menores | Ninguno | Rectificación | Intactos | Conflicto |
+| Menores | Descarga | Original | Intactos | Conflicto |
+
+Se compararon los bytes y el SHA-256 del archivo, la huella del recibo y la respuesta completa de [procurement_evidence](../../tools/procurement_evidence/tool.yaml) para la versión original, incluido `first.atom` en la posición 1. El [servidor MCP aislado](../../tests/procurement/dossier_mcp_smoke.py) rechazó la petición sin credencial con HTTP 401. Con credencial temporal y límite de una fila, enero de 2024 no devolvió la evidencia anual. No se consultaron expedientes reales ni se atribuye al editor una rectificación concreta.
+
+### Reproducción del contraste anual
+
+Compilar el servidor con `go build -o /tmp/jm-r2-server ./cmd/server`. Ejecutar cada variante en una base PostgreSQL 16 desechable distinta, vacía, con nombre terminado en `_test` y el [esquema de contratación](../../tools/procurement/schema.sql) inicializado. Definir `PROCUREMENT_TEST_DATABASE_URL` con el escritor de prueba y `PROCUREMENT_READ_DATABASE_URL` con un lector de la misma base con uso del esquema y lectura de `procurement.batch` y `procurement.occurrence`. Usar el entorno Python del proyecto también en el PATH del servidor.
+
+```bash
+PYTHONPATH=tools python tests/procurement/placsp_annual_smoke.py /tmp/jm-r2-server
+# Cambiar ambas conexiones a la segunda base de prueba.
+PYTHONPATH=tools python tests/procurement/placsp_annual_smoke.py /tmp/jm-r2-server --prior-check
+```
+
+Ambas variantes devolvieron código 1 por la discrepancia entre vías. El ensayo de continuidad anterior y la selección de 82 pruebas con 44 subpruebas siguieron pasando. Los ensayos se limitaron a PostgreSQL y HTTP locales. Se descartaron las bases y los originales sintéticos. No se repitieron descargas oficiales ni se modificaron los 50 lotes documentados.
+
+**Siguiente punto pendiente de R2.** Unificar el tratamiento del conflicto anual para que una descarga directa no cambie la referencia sin revisión ni impida reproducir la edición admitida. Mantener separada la aceptación de una rectificación legítima. Siguen abiertos la vigencia, las condiciones de conservación y los huecos del calendario.

@@ -105,3 +105,5 @@ El [contraste documental de convocatorias BDNS](contraste-bdns.md) de fase 4 cub
 29/12/2026 · R2, fase nacional 3. [PLACSP por canal y periodo](r2/placsp.md) acredita 50 paquetes sobre 72 enlaces, con 22 anuales pendientes de contraste. La prueba aislada detecta aceptación silenciosa de ediciones mensuales incompletas o mezcladas en ambos canales. Pendiente proteger la última referencia válida.
 
 29/12/2026 · R2, fase nacional 3. [Protección mensual de PLACSP](r2/placsp.md#protección-de-la-renovación-mensual) verificada en perfiles y menores con PostgreSQL aislado. Los cuatro casos de pérdida o mezcla conservan la referencia y la alerta hasta la recuperación. Siguen pendientes las rectificaciones anuales y la continuidad real por periodo.
+
+29/12/2026 · R2, fase nacional 3. [Rectificaciones anuales de PLACSP](r2/placsp.md#rectificaciones-anuales) sobre 53d2713. El ZIP y la cita originales se conservaron en los cuatro casos aislados. En ambos canales la descarga directa admitió una segunda versión y la vía con recibo dejó de admitir la primera. Pendiente resolver la discrepancia antes de cerrar esta distribución.
