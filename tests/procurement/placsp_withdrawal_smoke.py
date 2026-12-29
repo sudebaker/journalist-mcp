@@ -135,29 +135,53 @@ def check(http, dataset, call):
     assert latest.sha == removal[1]["archive_sha256"]
     print(dataset.key, "withdrawal, analytical exclusion, two original ZIPs and MCP citations OK")
 
-    # Temporarily move each ZIP out of its expected location, without deleting it.
-    for digest, reference, issue in [(old.sha, citation, None), (latest.sha, removal, "archive_missing")]:
+    # A missing original is not an Atom withdrawal or an authorized disposal.
+    requests = len(origin.requests)
+    for digest, reference, prefix in [(old.sha, citation, "historical_"), (latest.sha, removal, "archive_")]:
         path = root / digest
         held = path.rename(root / "held")
         try:
-            audit(deadline, issue)
-            if issue:
-                assert update("replay")["error_code"] == "NO_OFFICIAL_ARCHIVE"
+            missing, corrupt = prefix + "missing", prefix + "corrupt"
+            assert audit(deadline, missing) == [dict(code=missing, event="opened")]
+            assert not audit(deadline, missing)
             assert read("evidence", version_sha256=reference[0]) == [reference[1]]
+            assert current() == latest and not awards()[0]
+            if digest == latest.sha:
+                assert update("replay")["error_code"] == "NO_OFFICIAL_ARCHIVE"
+            else:
+                assert update("replay")["sha256"] == latest.sha
+                assert not audit(deadline, missing)
+                # Independent job with a synthetic disposal declaration.
+                decision = dict(period=period, sha256=digest, decision_sha256="a"*64)
+                declared = dict(job, historical_removals=[decision])
+                maintenance.validate(declared)
+                _, report = maintenance.evaluate(declared, {}, False, deadline)
+                assert not report["alerts"]
+                item, = report["details"]["packages"][0]["historical_archives"]
+                assert item == dict(sha256=digest, archive="declared_removed", decision_sha256="a"*64)
+
             # Same length, wrong content. Keep the intact ZIP aside for restoration.
             body = held.read_bytes()
             path.write_bytes(bytes([body[0] ^ 1]) + body[1:])
-            audit(deadline, "archive_corrupt" if issue else None)
+            events = audit(deadline, corrupt)
+            assert dict(code=missing, event="resolved") in events
+            assert dict(code=corrupt, event="opened") in events
             assert read("evidence", version_sha256=reference[0]) == [reference[1]]
-            if issue:
+            assert current() == latest and not awards()[0]
+            if digest == latest.sha:
                 assert update("replay")["error_code"] == "ARCHIVE_INTEGRITY"
+            else:
+                _, report = maintenance.evaluate(declared, {}, False, deadline)
+                assert report["alerts"] == {"historical_removal_mismatch": 1, corrupt: 1}
         finally:
             held.rename(path)
-        audit(deadline)
-    assert current() == latest and awards()[0] == []
-    assert verify(original, old.sha, "contract") == citation
-    assert verify(withdrawn, latest.sha, "withdrawal") == removal
-    print(dataset.key, "missing/corrupt current ZIP detected, historical ZIP outside audit, references retained")
+        assert audit(deadline) == [dict(code=corrupt, event="resolved")]
+        assert state["versions"][period] == latest.sha and current() == latest
+        assert awards() == ([], {"withdrawn_latest_source": 1}, 1)
+        assert verify(original, old.sha, "contract") == citation
+        assert verify(withdrawn, latest.sha, "withdrawal") == removal
+    assert len(origin.requests) == requests
+    print(dataset.key, "current and historical integrity, offline restoration and withdrawal preserved")
 
 
 if __name__ == "__main__":

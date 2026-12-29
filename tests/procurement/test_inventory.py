@@ -31,8 +31,8 @@ class InventoryTests(unittest.TestCase):
         return inventory.classify(row, self.root, links)
 
     def test_failed_attempt_preserves_validation_and_parser_replay(self):
-        versions = [("official", "processed", "old", self.sha, True),
-                    ("local_unverified", "processed", inventory.PARSER_VERSION, self.sha, True)]
+        versions = [("official", "processed", "old", self.sha, True, 3, True),
+                    ("local_unverified", "processed", inventory.PARSER_VERSION, self.sha, True, 3, True)]
         old = (self.sha, 3, '"etag"', self.checked, 1)
         row = self.classify(old, versions, ("failed", self.checked))
         self.assertEqual(row["last_verified_at"], self.checked.isoformat())
@@ -52,13 +52,34 @@ class InventoryTests(unittest.TestCase):
         for status, mode, expected in [
             ("failed", "official", "failed"), ("processing", "official", "pending"),
             ("processed", "local_unverified", "local_unverified_only")]:
-            row = self.classify(batches=[(mode, status, "3", self.sha, True)])
+            row = self.classify(batches=[(mode, status, "3", self.sha, True, 3, True)])
             self.assertEqual(row["state"], expected)
             self.assertIsNone(row["url"])
             self.assertEqual(row["replay"], "blocked")
         self.assertEqual(self.classify(check=("failed", self.checked))["state"], "failed")
         self.assertEqual(self.classify(links=set())["refresh"], "confirm_listing")
         self.assertIsNone(self.classify(links={self.url})["estimated_full_download_bytes"])
+
+    def test_only_distinct_accepted_local_history_for_exact_url(self):
+        old = ("a"*64, 3, None, self.checked, 1)
+        batches = [
+            ("official", "processed", "3", old[0], True, 3, True),
+            ("official", "processed", "2", self.sha, True, 3, True),
+            ("official", "processed", "3", self.sha, True, 3, True),
+            ("official", "failed", "3", "b"*64, True, 3, True),
+            ("local_unverified", "processed", "3", "c"*64, True, 3, True),
+            ("official", "processed", "3", "d"*64, False, 3, True),
+            ("official", "processed", "3", "e"*64, True, 3, False),
+        ]
+        row = self.classify(old, batches)
+        self.assertEqual(row["archive"], "missing")
+        self.assertEqual(row["historical_archives"], [dict(sha256=self.sha, archive="verified")])
+        self.file.unlink()
+        self.file.symlink_to(self.root / "absent")
+        self.assertEqual(self.classify(old, batches)["historical_archives"][0]["archive"], "unsafe")
+        batches.append(("official", "processed", "1", self.sha, True, 4, True))
+        self.assertEqual(self.classify(old, batches)["historical_archives"][0]["archive"], "inconsistent")
+        self.assertEqual(inventory.integrity(self.root, "../invalid", 3), "unsafe")
 
     def test_exact_html_links_only(self):
         with patch.object(inventory, "build_opener") as build:

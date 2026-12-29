@@ -97,6 +97,28 @@ class Maintenance(unittest.TestCase):
             _, out = m.evaluate(job, state, False, self.now + timedelta(days=1))
             self.assertEqual([e["period"] for e in out["events"]], ["2025-01"])
 
+    def test_declared_removals_only_cover_exact_missing_historical_object(self):
+        decision = dict(period="2025-01", sha256="a"*64, decision_sha256="b"*64)
+        job = dict(source="placsp_profiles", start="2025-01", end="2025-02",
+                   max_age_hours=24, archive=str(self.root), min_free_mib=1,
+                   historical_removals=[decision])
+        m.validate(job)
+        for invalid in ([decision, decision], [dict(decision, period="2025-13")],
+                        [dict(decision, sha256="*")], [dict(decision, decision_sha256="")]):
+            with self.assertRaises(ValueError):
+                m.validate(dict(job, historical_removals=invalid))
+        base = dict(state="processed", archive="missing", replay="blocked",
+                    last_verified_at=None, sha256="a"*64, refresh="download")
+        history = [dict(sha256=sha, archive="missing") for sha in ("a"*64, "c"*64)]
+        rows = [dict(base, period="2025-01", sha256="d"*64, historical_archives=history),
+                dict(base, period="2025-02", sha256="d"*64, historical_archives=history)]
+        with patch("procurement.inventory.inventory", return_value={"datasets": [{"packages": rows}]}):
+            _, out = m.evaluate(job, {}, False, self.now)
+            self.assertEqual(out["alerts"], {"archive_missing": 2, "historical_missing": 3})
+            rows[0] = dict(base, period="2025-01")
+            _, out = m.evaluate(job, {}, False, self.now)
+            self.assertEqual(out["alerts"], {"archive_missing": 2, "historical_missing": 2})
+
     def test_borme_rotates_and_skips_accounted_days(self):
         job = dict(source="borme", start="2025-01-02", end="2025-01-05",
                    province="09", archive=str(self.root), min_free_mib=1, offline=True)

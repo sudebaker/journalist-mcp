@@ -141,6 +141,13 @@ class Schedule(unittest.TestCase):
             catalogue.assert_not_called()
             _, alerts = m.inspect(dict(job, renewal="extend"), {}, True, self.now)
             self.assertIn("listing_unconfirmed", alerts)
+            catalogue.reset_mock()
+            row["issues"] = ["historical_missing"]
+            m.inspect(job, {}, True, self.now)
+            catalogue.assert_not_called()
+            row["issues"].append("refresh_due")
+            m.inspect(job, {}, True, self.now)
+            catalogue.assert_called_once()
             row["issues"] = ["local_unverified_only"]
             m.inspect(dict(job, renewal="extend"), {}, True, self.now)
             download.assert_not_called()

@@ -1,6 +1,8 @@
 """Read-only monthly operator plan. Catalogue HTML is strictly opt-in."""
 from collections import Counter
 import hashlib
+import re
+import stat
 from html.parser import HTMLParser
 from urllib.request import build_opener, Request
 from http.client import HTTPException
@@ -56,7 +58,8 @@ def months(dataset, start, end):
 def metadata(cur, dataset, period):
     url = dataset.package(period)
     old = previous_row(cur, dataset, period)
-    cur.execute("""SELECT acquisition_mode,status,parser_version,archive_sha256,source_url=%s
+    cur.execute("""SELECT acquisition_mode,status,parser_version,archive_sha256,source_url=%s,
+                          archive_size,archive_locator='local:sha256:' || archive_sha256
                    FROM procurement.batch WHERE dataset_id=%s AND period=%s
                    ORDER BY observed_at DESC,batch_id DESC""", (url, dataset.key, period))
     rows = cur.fetchall()
@@ -67,7 +70,12 @@ def metadata(cur, dataset, period):
     official = [r for r in rows if r[0] == "official" and r[4]]
     current = any(r[1] == "processed" and r[2] == PARSER_VERSION and old and r[3] == old.sha
                   for r in official)
-    return dict(dataset=dataset.key, period=period, old=old, current_parser_processed=current,
+    # A parser replay can create another batch for the same stored object.
+    history = {}
+    for _, status, _, sha, _, size, local in official:
+        if status == "processed" and local and (not old or sha != old.sha):
+            history.setdefault(sha, set()).add(size)
+    return dict(dataset=dataset.key, period=period, old=old, history=history, current_parser_processed=current,
                 official_batches=dict(Counter(r[1] for r in official)),
                 other_url_official_batches=sum(r[0] == "official" and not r[4] for r in rows),
                 local_unverified=dict(Counter(r[1] for r in rows if r[0] == "local_unverified")),
@@ -76,21 +84,20 @@ def metadata(cur, dataset, period):
                 last_verified_at=old.checked_at.isoformat() if old and old.checked_at else None)
 
 
-def integrity(directory, old):
-    if not old:
-        return "no_processed_official"
-    path = directory / old.sha
+def integrity(directory, sha, size):
+    if not re.fullmatch("[0-9a-f]{64}", sha):
+        return "unsafe"
+    path = directory / sha
     try:
-        if path.is_symlink():
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or not 0 < size <= Limits().archive:
             return "unsafe"
-        if not path.exists():
-            return "missing"
-        if not path.is_file() or not 0 < old.size <= Limits().archive:
-            return "unsafe"
-        if path.stat().st_size != old.size:
+        if info.st_size != size:
             return "corrupt"
         with path.open("rb") as src:
-            return "verified" if hashlib.file_digest(src, "sha256").hexdigest() == old.sha else "corrupt"
+            return "verified" if hashlib.file_digest(src, "sha256").hexdigest() == sha else "corrupt"
+    except FileNotFoundError:
+        return "missing"
     except OSError:
         return "unreadable"
 
@@ -100,7 +107,12 @@ def classify(row, directory, links):
     dataset = DATASETS[row["dataset"]]
     url = dataset.package(row["period"])
     listed = links is not None and url in links
-    archive = integrity(directory, old)
+    archive = integrity(directory, old.sha, old.size) if old else "no_processed_official"
+    history = []
+    for sha, sizes in row.pop("history").items():
+        status = integrity(directory, sha, next(iter(sizes))) if len(sizes) == 1 else "inconsistent"
+        history.append(dict(sha256=sha, archive=status))
+    row["historical_archives"] = history
     valid = archive == "verified"
     statuses = row["official_batches"]
     if old:
@@ -162,11 +174,13 @@ def inventory(keys, start, end, directory, check_catalogue):
 def human(plan):
     lines = [plan["note"]]
     for g in plan["datasets"]:
-        lines.append(f"\n{g['dataset']}   {g['verified_archives']}/{len(g['packages'])} ZIP verificados   "
+        lines.append(f"\n{g['dataset']}   {g['verified_archives']}/{len(g['packages'])} ZIP vigentes verificados   "
                      f"catálogo {g['catalogue_check']}   {g['documentation']}")
         lines.append("Mes | catálogo | lote | locales sin verificar | archivo | último intento | última validación | refresh | replay | bytes estimados")
         for r in g["packages"]:
             lines.append(" | ".join(str(v) if v is not None else "?" for v in (
                 r["period"], r["catalogue"], r["state"], sum(r["local_unverified"].values()), r["archive"],
                 r["last_attempt"], r["last_verified_at"], r["refresh"], r["replay"], r["estimated_full_download_bytes"])))
+            for item in r["historical_archives"]:
+                lines.append(f"  histórico {item['sha256']} | {item['archive']}")
     return "\n".join(lines)

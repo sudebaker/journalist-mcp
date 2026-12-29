@@ -39,9 +39,9 @@ Para el contraste se mantienen los localizadores, huellas, versiones, fechas y r
 
 ## Caducidad y retiradas en aislamiento
 
-29/12/2026 · Base fb4c354 · [Ensayo reproducible](../../tests/procurement/placsp_withdrawal_smoke.py)
+29/12/2026 · Base fb4c354 · [Ensayo inicial](https://github.com/sudebaker/journalist-mcp/blob/1d9f64f/tests/procurement/placsp_withdrawal_smoke.py)
 
-**La auditoría mensual comprueba solo el ZIP de referencia.** En los dos canales se pudo apartar o corromper la copia histórica sin que se abriera una alerta. MCP siguió devolviendo su localizador. Una cita acredita la procedencia registrada, pero para reproducirla hay que comprobar también los bytes conservados.
+**Antes de la corrección, la auditoría mensual comprobaba solo el ZIP de referencia.** En los dos canales se pudo apartar o corromper la copia histórica sin que se abriera una alerta. MCP siguió devolviendo su localizador. Una cita acredita la procedencia registrada, pero para reproducirla hay que comprobar también los bytes conservados.
 
 Se usó enero de 2025 sintético, con una adjudicación computable por canal. Las 24 horas son un umbral de prueba de renovación. Se simuló la hora de auditoría respecto al primer control, sin alterar el reloj de PostgreSQL. El vencimiento no borró datos ni fijó un plazo de conservación.
 
@@ -68,4 +68,24 @@ PYTHONPATH=tools python tests/procurement/placsp_withdrawal_smoke.py /tmp/jm-r2-
 
 El ensayo terminó con código 0 en ambos canales. HTTP y MCP se limitaron a la máquina local. El servidor rechazó la petición sin autenticar. En otra base pasaron 84 pruebas y 58 subpruebas de regresión. Las copias sintéticas se descartaron al terminar.
 
-**Pendiente de R2.** Verificar la integridad de los originales históricos que se deban conservar y distinguir su ausencia o corrupción de una supresión autorizada. Mantener la referencia y el estado de la retirada durante el fallo y comprobar la recuperación. Este ensayo mensual no prueba la caducidad de anuales, una baja entre periodos distintos ni una política de purga de datos personales. No hubo descargas oficiales ni cambios de retención.
+**Pendiente tras el primer ensayo.** Verificar la integridad de los originales históricos que se deban conservar y distinguir su ausencia o corrupción de una supresión autorizada. Mantener la referencia y el estado de la retirada durante el fallo y comprobar la recuperación. Este ensayo mensual no prueba la caducidad de anuales, una baja entre periodos distintos ni una política de purga de datos personales. No hubo descargas oficiales ni cambios de retención.
+
+## Integridad y recuperación del histórico mensual
+
+29/12/2026 · Base 1d9f64f · [Ensayo actualizado](../../tests/procurement/placsp_withdrawal_smoke.py) · [Operación y conservación](../mantenimiento-incremental.md)
+
+La [auditoría](../../tools/maintenance.py) distingue las incidencias del histórico local y las del vigente. El [inventario](../../tools/procurement/inventory.py) comprueba tamaño y SHA-256 de los ZIP oficiales procesados del canal, URL y mes, una vez por huella. El operador puede declarar una supresión documentada para un histórico concreto. La prueba usó una declaración sintética independiente. No se validan autorizaciones externas ni se ejecutan purgas.
+
+| Ensayo en enero de 2025 sintético | Perfiles 643 | Menores 1143 |
+|---|---|---|
+| Apartar el ZIP histórico y repetir la auditoría y la relectura local | Un aviso activo de ausencia, sin reapertura | Igual |
+| Alterar un byte sin cambiar el tamaño | Se detectó la corrupción | Igual |
+| Declarar la supresión del histórico ausente y después presentar la copia alterada | Ausencia declarada, después discrepancia y corrupción | Igual |
+| Restaurar la copia intacta sin volver a ingerirla | Aviso resuelto, misma referencia vigente y mismo control remoto | Igual |
+| Repetir el fallo y la recuperación con el vigente | Avisos propios y relectura bloqueada durante el fallo | Igual |
+
+En ambos canales se mantuvieron la retirada y la exclusión analítica durante los fallos. Tras cada restauración se reprodujeron ambos ZIP y sus citas MCP por huella, miembro y ordinal. No hubo solicitudes al origen durante la recuperación. Una cita por sí sola sigue sin acreditar la disponibilidad de los bytes.
+
+Para repetirlo, seguir la [preparación anterior](#reproducción) con el ensayo actualizado. Pasaron ambos canales y, en otra base desechable, 86 pruebas y 58 subpruebas. Se comprobó también que una incidencia histórica aislada no inicia una renovación y que no bloquea la revisión de vigencia que corresponda.
+
+**R2 sigue abierta.** El alcance es mensual y local. Queda por contrastar la integridad de las ediciones anuales y sus justificantes de rectificación. Tampoco se ha probado la vigencia remota de originales reales.

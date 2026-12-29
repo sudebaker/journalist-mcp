@@ -6,6 +6,7 @@ import fcntl
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -83,6 +84,8 @@ def packages(job, first, last, folder, now):
 
     rows = inventory([job["source"]], first, last, folder, False)["datasets"][0]["packages"]
     alerts, items = {}, []
+    removals = {(r["period"], r["sha256"]): r["decision_sha256"]
+                for r in job.get("historical_removals", [])}
     for row in rows:
         period = row["period"]
         issues = []
@@ -100,9 +103,22 @@ def packages(job, first, last, folder, now):
                 issues.append("freshness_unknown")
             elif now - datetime.fromisoformat(stamp) >= timedelta(hours=job["max_age_hours"]):
                 issues.append("refresh_due")
+        history = []
+        for original in row.get("historical_archives", []):
+            item = dict(original)
+            decision = removals.get((period, item["sha256"]))
+            if decision:
+                item["decision_sha256"] = decision
+                if item["archive"] == "missing":
+                    item["archive"] = "declared_removed"
+                else:
+                    issues.append("historical_removal_mismatch")
+            if item["archive"] not in ("verified", "declared_removed"):
+                issues.append("historical_" + item["archive"])
+            history.append(item)
         for issue in issues:
             alerts[issue] = alerts.get(issue, 0) + 1
-        items.append(dict(period=period, issues=issues, sha256=row["sha256"],
+        items.append(dict(period=period, issues=issues, sha256=row["sha256"], historical_archives=history,
                           verified_at=row["last_verified_at"], refresh=row["refresh"],
                           replay=row["replay"]))
     return dict(date_basis="publication_update", packages=items), alerts
@@ -178,8 +194,12 @@ def renew_packages(job, end, folder, previous, now):
     eligible = {"refresh_due", "freshness_unknown", "refresh_failed", "replay_due"}
     if job["renewal"] == "extend":
         eligible.add("absent")
-    choices = {p["period"]: p for p in info["packages"]
-               if p["issues"] and set(p["issues"]) <= eligible}
+    # Historical integrity is independent of renewal of the latest edition.
+    choices = {}
+    for package in info["packages"]:
+        issues = {i for i in package["issues"] if not i.startswith("historical_")}
+        if issues and issues <= eligible:
+            choices[package["period"]] = package
     if not choices:
         return info, alerts
     unit = next_unit(sorted(choices), previous)
@@ -240,6 +260,19 @@ def validate(job):
     if source in ("bdns", "placsp_minor", "placsp_profiles") and "renewal" in job:
         require(job["renewal"] in ("existing", "extend"))
         fields.add("renewal")
+    if source.startswith("placsp_") and "historical_removals" in job:
+        fields.add("historical_removals")
+        require(isinstance(job["historical_removals"], list))
+        seen = set()
+        for item in job["historical_removals"]:
+            require(isinstance(item, dict) and set(item) == {"period", "sha256", "decision_sha256"})
+            require(all(isinstance(v, str) for v in item.values()))
+            require(re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", item["period"]))
+            for field in ("sha256", "decision_sha256"):
+                require(re.fullmatch("[0-9a-f]{64}", item[field]))
+            key = (item["period"], item["sha256"])
+            require(key not in seen)
+            seen.add(key)
     if source == "borme" and "offline" in job:
         require(type(job["offline"]) is bool)
         fields.add("offline")
