@@ -107,3 +107,5 @@ El [contraste documental de convocatorias BDNS](contraste-bdns.md) de fase 4 cub
 29/12/2026 · R2, fase nacional 3. [Protección mensual de PLACSP](r2/placsp.md#protección-de-la-renovación-mensual) verificada en perfiles y menores con PostgreSQL aislado. Los cuatro casos de pérdida o mezcla conservan la referencia y la alerta hasta la recuperación. Siguen pendientes las rectificaciones anuales y la continuidad real por periodo.
 
 29/12/2026 · R2, fase nacional 3. [Rectificaciones anuales de PLACSP](r2/placsp.md#rectificaciones-anuales) sobre 53d2713. El ZIP y la cita originales se conservaron en los cuatro casos aislados. En ambos canales la descarga directa admitió una segunda versión y la vía con recibo dejó de admitir la primera. Pendiente resolver la discrepancia antes de cerrar esta distribución.
+
+29/12/2026 · R2, fase nacional 3. [Admisión anual unificada de PLACSP](r2/placsp.md#admisión-anual-unificada) sobre f737f04. En los cuatro casos aislados ambas vías rechazaron la segunda huella y se readmitió el lote original sin alterar su cita MCP. Pendiente la revisión de rectificaciones legítimas y de los límites de cobertura y conservación.

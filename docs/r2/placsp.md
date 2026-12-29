@@ -2,7 +2,7 @@
 
 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql)
 
-**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [verificación anual](#rectificaciones-anuales) confirma la conservación del original y detecta un conflicto de readmisión. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
+**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [admisión anual unificada](#admisión-anual-unificada) conserva el original y permite volver a admitirlo en ambos canales. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
 
 ## Qué se pudo adquirir
 
@@ -92,9 +92,9 @@ El [ensayo actualizado](../../tests/procurement/placsp_continuity_smoke.py) term
 
 ## Rectificaciones anuales
 
-29/12/2026 · Revisión sobre 53d2713 · Perfiles 643 y menores 1143
+29/12/2026 · Diagnóstico previo sobre 53d2713 · Perfiles 643 y menores 1143
 
-**El original se conservó en los cuatro casos. La readmisión del original falló en los cuatro después de la descarga directa de la rectificación.** La [prueba de rectificaciones](../../tests/procurement/placsp_annual_smoke.py) distingue conservación del ZIP, consulta de la evidencia, selección de referencia y repetición de la admisión.
+**El original se conservó en los cuatro casos. La readmisión del original falló en los cuatro después de la descarga directa de la rectificación.** La [prueba inicial de rectificaciones](https://github.com/sudebaker/journalist-mcp/blob/f737f04/tests/procurement/placsp_annual_smoke.py) distingue conservación del ZIP, consulta de la evidencia, selección de referencia y repetición de la admisión.
 
 Se usó un paquete sintético de 2024 por canal con una sola fila Atom. La segunda edición conservó el identificador, miembro y ordinal. Cambiaron la fecha de actualización, el importe de 100,10 a 110,00, la huella y el ETag. Ambas ediciones superaron la comprobación de recibo y la validación del ZIP. Se retiró la copia de entrada del primer ZIP tras archivarlo. El ensayo guardó aparte el recibo original y su huella, necesarios para volver a admitirlo.
 
@@ -125,6 +125,25 @@ PYTHONPATH=tools python tests/procurement/placsp_annual_smoke.py /tmp/jm-r2-serv
 PYTHONPATH=tools python tests/procurement/placsp_annual_smoke.py /tmp/jm-r2-server --prior-check
 ```
 
-Ambas variantes devolvieron código 1 por la discrepancia entre vías. El ensayo de continuidad anterior y la selección de 82 pruebas con 44 subpruebas siguieron pasando. Los ensayos se limitaron a PostgreSQL y HTTP locales. Se descartaron las bases y los originales sintéticos. No se repitieron descargas oficiales ni se modificaron los 50 lotes documentados.
+Antes de la corrección, ambas variantes devolvieron código 1 por la discrepancia entre vías. El ensayo de continuidad anterior y la selección de 82 pruebas con 44 subpruebas siguieron pasando. Los ensayos se limitaron a PostgreSQL y HTTP locales. Se descartaron las bases y los originales sintéticos. No se repitieron descargas oficiales ni se modificaron los 50 lotes documentados.
 
-**Siguiente punto pendiente de R2.** Unificar el tratamiento del conflicto anual para que una descarga directa no cambie la referencia sin revisión ni impida reproducir la edición admitida. Mantener separada la aceptación de una rectificación legítima. Siguen abiertos la vigencia, las condiciones de conservación y los huecos del calendario.
+## Admisión anual unificada
+
+29/12/2026 · Corrección sobre f737f04 · Perfiles 643 y menores 1143
+
+La [admisión con recibo](../../tools/procurement/annual.py) y la [descarga directa](../../tools/procurement/__main__.py) aplican el [mismo control](../../tools/procurement/storage.py) a los ZIP oficiales anuales. Tras calcular la huella, ambas adquieren el mismo bloqueo por canal y año antes de almacenar el original. La transacción vuelve a comprobar el historial antes de insertar filas.
+
+- Si ya hay una edición oficial procesada, una nueva huella devuelve `ANNUAL_CONFLICT` antes de archivar o publicar la candidata. El operador recibe el error aunque el servidor haya entregado un ZIP válido con HTTP 200. No se infiere que la rectificación sea falsa. Su aceptación requiere revisión.
+- La misma huella y versión de análisis reutilizan el lote con `already_processed`. Se mantienen la selección de referencia y los controles remotos anteriores. La vía con recibo sigue exigiendo el registro de adquisición y su huella de confianza.
+- Si una instalación ya presenta dos huellas oficiales procesadas, se permite repetir un lote exacto existente sin crear una edición ni elegir entre ellas. Se bloquean nuevas huellas. No se eliminan versiones históricas ni se resuelve automáticamente cuál debe prevalecer.
+- Una operación concurrente sobre el mismo canal y año recibe `PACKAGE_BUSY`. Los paquetes mensuales conservan su propio procedimiento.
+
+### Verificación de la corrección
+
+Repetir las [dos variantes del contraste anual](#reproducción-del-contraste-anual) con el [ensayo actualizado](../../tests/procurement/placsp_annual_smoke.py). El código de salida esperado del ensayo es 0. La orden individual que intenta admitir la rectificación debe devolver 1 con el código de conflicto.
+
+Ambas variantes terminaron con código 0. En las cuatro combinaciones de canal y control previo se rechazó la segunda huella por las dos vías y se mantuvo un único lote procesado. Tras retirar la copia de entrada se readmitió el ZIP archivado con su recibo y se obtuvo el identificador de lote original. Los bytes del ZIP, las huellas, la fecha de control y la cita de MCP autenticada se conservaron. La rectificación no se archivó ni apareció en la consulta. Enero de 2024 siguió sin devolver la evidencia anual.
+
+La [prueba con descarga directa inicial](../../tests/procurement/test_refresh.py) verificó también la concurrencia y la reutilización del lote exacto en un historial con dos huellas. Pasaron 83 pruebas y 46 subpruebas de la selección de regresión indicada en la sección mensual. El ensayo de continuidad mensual también pasó en ambos canales.
+
+**Alcance pendiente.** Se comprobó el rechazo seguro de una segunda huella en aislamiento. No se aprobó ninguna rectificación real. Siguen abiertos la revisión de rectificaciones legítimas, los huecos por periodo y las condiciones de conservación. No se amplía la cobertura histórica declarada.

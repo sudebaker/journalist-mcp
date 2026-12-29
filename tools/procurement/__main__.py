@@ -1,11 +1,13 @@
 """Operator CLI; deliberately not registered in tools/list."""
 import argparse
+from contextlib import ExitStack, closing
 import json
 from pathlib import Path
 import sys
 from .archive import AcquisitionError, Limits, acquisition_error, archive_local, observations, stage
 from .catalog import DATASETS
-from .storage import archive_rustfs, connect, ingest, migrate, record_failure
+from .storage import (annual_admission, archive_rustfs, connect, ingest, migrate,
+                      protected_annual, record_failure)
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -76,8 +78,10 @@ def main(argv=None):
                         result = {"status": "inspected", "rows_seen": seen, "rows_warned": warned}
                     else:
                         phase = "database"
-                        conn = connect()
-                        try:
+                        with closing(connect()) as conn, ExitStack() as locks:
+                            if protected_annual(dataset, args.period, mode):
+                                phase = "annual_admission"
+                                locks.enter_context(annual_admission(conn, dataset, args.period, sha))
                             phase = "archive_storage"
                             locator = (archive_local(path, sha, size, args.archive_dir)
                                        if args.archive_dir else archive_rustfs(path, sha, size, args.bucket))
@@ -87,8 +91,6 @@ def main(argv=None):
                             except Exception as exc:
                                 record_failure(conn, dataset, args.period, sha, size, locator, url, mode, type(exc).__name__)
                                 raise
-                        finally:
-                            conn.close()
                     result.update(dataset=dataset.key, period=args.period, sha256=sha, archive_bytes=size,
                                   acquisition_mode=mode, coverage_status="unknown",
                                   coverage_note="Package processing does not prove completeness of published contracts")

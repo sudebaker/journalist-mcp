@@ -10,10 +10,9 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 import zlib
 
-from .archive import Limits, archive_local, observations, stage, strong_etag, validate_zip
+from .archive import AcquisitionError, Limits, archive_local, observations, stage, strong_etag, validate_zip
 from .catalog import DATASETS
-from .refresh import package_lock
-from .storage import connect, ingest
+from .storage import annual_admission, connect, ingest
 
 ANNUAL = Limits(expanded=20 * 1024**3, members=4096)
 
@@ -102,25 +101,21 @@ def admit(conn, ds, period, file, log, pin, directory):
     proof = receipt(ds, period, log, pin)
     if file.is_symlink() or not file.is_file() or file.stat().st_size != proof["size"]:
         raise ValueError("invalid original")
-    with package_lock(conn, ds, period), stage(ds, period, file, ANNUAL) as (path, sha, size, url):
+    with stage(ds, period, file, ANNUAL) as (path, sha, size, url):
         if (sha, size) != (proof["sha256"], proof["size"]):
             raise ValueError("acquisition mismatch")
-        with conn, conn.cursor() as cur:
-            cur.execute("""SELECT archive_sha256 FROM procurement.batch WHERE dataset_id=%s
-                AND period=%s AND acquisition_mode='official' AND status='processed'""", (ds.key, period))
-            if any(r[0] != sha for r in cur.fetchall()):
-                raise ValueError("conflicting annual history")
-        members, expanded = preflight(path)
-        locator = archive_local(path, sha, size, directory)
-        with (directory / sha).open("rb") as stored:
-            if hashlib.file_digest(stored, "sha256").hexdigest() != sha:
-                raise ValueError("archive mismatch")
-        # No remote request, so no new package_check. Preserve the original receipt.
-        result = ingest(conn, ds, period, sha, size, locator, url, "official",
-                        progress(observations(path, ds, sha, ANNUAL)))
-        return dict(result, dataset=ds.key, period=period, sha256=sha, archive_bytes=size,
-                    log_sha256=pin, acquired_at=proof["time"], freshness="not_checked",
-                    members=members, expanded=expanded, coverage_status="unknown")
+        with annual_admission(conn, ds, period, sha):
+            members, expanded = preflight(path)
+            locator = archive_local(path, sha, size, directory)
+            with (directory / sha).open("rb") as stored:
+                if hashlib.file_digest(stored, "sha256").hexdigest() != sha:
+                    raise ValueError("archive mismatch")
+            # No remote request, so no new package_check. Preserve the original receipt.
+            result = ingest(conn, ds, period, sha, size, locator, url, "official",
+                            progress(observations(path, ds, sha, ANNUAL)))
+            return dict(result, dataset=ds.key, period=period, sha256=sha, archive_bytes=size,
+                        log_sha256=pin, acquired_at=proof["time"], freshness="not_checked",
+                        members=members, expanded=expanded, coverage_status="unknown")
 
 
 def main(argv=None):
@@ -137,7 +132,10 @@ def main(argv=None):
                                    a.trusted_log_sha256, a.archive_dir)))
         return 0
     except Exception as exc:
-        print(json.dumps(dict(status="failed", error_kind=type(exc).__name__)), file=sys.stderr)
+        failure = dict(status="failed", error_kind=type(exc).__name__)
+        if isinstance(exc, AcquisitionError):
+            failure["error_code"] = exc.code
+        print(json.dumps(failure), file=sys.stderr)
         return 1
 
 

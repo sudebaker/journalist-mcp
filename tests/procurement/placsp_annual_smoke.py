@@ -15,6 +15,7 @@ from test_acquisition import DATASETS, entry, feed
 from test_annual import AnnualTests
 from test_refresh import RefreshTests
 from procurement import __main__ as cli, annual, refresh
+from procurement.archive import AcquisitionError
 
 
 def edition(fixture, dataset, revision, amount):
@@ -78,8 +79,9 @@ def check(fixture, http, dataset, call, prior_check):
         assert evidence(original) == [row]
 
     for _ in range(2):
-        with fixture.assertRaisesRegex(ValueError, "conflicting annual history"):
+        with fixture.assertRaises(AcquisitionError) as rejected:
             admit(revision)
+        assert rejected.exception.code == "ANNUAL_CONFLICT"
         assert not (archive / revision[3]).exists()
         assert refresh.previous(conn, dataset, "2024") == baseline
         assert not evidence(revision)
@@ -91,33 +93,27 @@ def check(fixture, http, dataset, call, prior_check):
 
     # Compare the other public operator entry point against the same accepted year.
     http.origin.body, http.origin.tag = revision[0].read_bytes(), '"v2"'
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
+    errors = io.StringIO()
+    with contextlib.redirect_stderr(errors):
         rc = cli.main(["ingest", dataset.key, "2024", "--download", "--archive-dir", str(archive)])
     assert len(http.origin.requests) == 1
-    if rc == 0:
-        assert json.loads(output.getvalue())["sha256"] == revision[3]
-        assert (archive / revision[3]).read_bytes() == revision[0].read_bytes()
+    assert rc == 1 and json.loads(errors.getvalue())["error_code"] == "ANNUAL_CONFLICT"
+    assert not (archive / revision[3]).exists()
+    assert not evidence(revision)
+    assert refresh.previous(conn, dataset, "2024") == baseline
     verify_original()
-    current = refresh.previous(conn, dataset, "2024")
-    visible = evidence(revision)
-    published = bool(visible)
-    if published:
-        assert visible[0]["archive_sha256"] == revision[3]
     with conn, conn.cursor() as cur:
         cur.execute("""SELECT count(*) FROM procurement.package_check
                        WHERE dataset_id = %s AND period = '2024'""", (dataset.key,))
         assert cur.fetchone() == (int(prior_check),)
-    try:
-        retry = admit(replay)["status"]
-    except ValueError as exc:
-        if str(exc) != "conflicting annual history":
-            raise
-        retry = "conflict"
+        cur.execute("""SELECT batch_id, status FROM procurement.batch
+                       WHERE dataset_id = %s AND period = '2024'""", (dataset.key,))
+        assert cur.fetchall() == [(baseline.batch_id, "processed")]
+    retry = admit(replay)
+    assert retry["status"] == "already_processed" and retry["batch_id"] == baseline.batch_id
+    assert refresh.previous(conn, dataset, "2024") == baseline
     verify_original()
-    print(dataset.key, "previous check", prior_check, "direct exit", rc, "revision visible", published,
-          "original still selected", current == baseline, "original replay", retry)
-    return not published and current == baseline and retry == "already_processed"
+    print(dataset.key, "previous check", prior_check, "direct conflict, original replay and MCP evidence OK")
 
 
 if __name__ == "__main__":
@@ -131,17 +127,13 @@ if __name__ == "__main__":
         cur.execute("SELECT EXISTS (SELECT 1 FROM procurement.batch)")
         if cur.fetchone()[0]:
             raise SystemExit("requires a fresh database")
-    conflicts = []
     with server(args.binary.resolve(), ROOT / "tools", os.environ["PROCUREMENT_READ_DATABASE_URL"]) as call:
         for key in ("placsp_profiles", "placsp_minor"):
             fixture, http = AnnualTests(), RefreshTests()
             try:
                 http.setUp()
                 fixture.setUp()
-                if not check(fixture, http, DATASETS[key], call, args.prior_check):
-                    conflicts.append(key)
+                check(fixture, http, DATASETS[key], call, args.prior_check)
             finally:
                 fixture.doCleanups()
                 http.doCleanups()
-    if conflicts:
-        raise SystemExit("Inconsistent annual admission: " + ", ".join(conflicts))

@@ -1,10 +1,11 @@
 """Explicit, transactional DB import and optional restricted RustFS archive."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
 from . import PARSER_VERSION
-from .refresh import check_monthly_continuity, lock_key, previous_row, save_check
+from .refresh import check_monthly_continuity, lock_key, package_lock, previous_row, save_check
 from .archive import AcquisitionError
 
 def connect():
@@ -43,6 +44,34 @@ def archive_rustfs(path, sha, size, bucket):
         raise ValueError("archived object metadata mismatch")
     return f"s3://{bucket}/{key}"
 
+def protected_annual(dataset, period, mode):
+    return (mode == "official" and len(period) == 4
+            and dataset.key in ("placsp_profiles", "placsp_minor"))
+
+
+def check_annual_history(cur, dataset, period, sha, *, allow_existing=True):
+    cur.execute("""SELECT archive_sha256, parser_version FROM procurement.batch
+                   WHERE dataset_id=%s AND period=%s
+                     AND acquisition_mode='official' AND status='processed'""",
+                (dataset.key, period))
+    accepted = set(cur.fetchall())
+    if any(digest != sha for digest, _ in accepted):
+        # Older installations may already have conflicting batches. Reusing an
+        # exact processed batch is a no-op, never an election of a new edition.
+        if allow_existing and protected_annual(dataset, period, "official") and (sha, PARSER_VERSION) in accepted:
+            return
+        raise AcquisitionError("ANNUAL_CONFLICT", "conflicting annual history")
+
+
+@contextmanager
+def annual_admission(conn, dataset, period, sha):
+    """Reject conflicts before storing bytes. Hold the lock through ingestion."""
+    with package_lock(conn, dataset, period):
+        with conn, conn.cursor() as cur:
+            check_annual_history(cur, dataset, period, sha)
+        yield
+
+
 def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, validation=None):
     """Atomic per package. A failed parse rolls back records AND coverage success."""
     with conn:
@@ -50,13 +79,17 @@ def ingest(conn, dataset, period, sha, size, locator, url, mode, records, *, val
             monthly = (mode == "official" and len(period) == 7
                        and dataset.key in ("placsp_profiles", "placsp_minor"))
             baseline = None
-            if monthly:
-                # Also serialize one-off imports with the refresh session lock.
+            annual = protected_annual(dataset, period, mode)
+            if monthly or annual:
+                # The transaction also protects callers outside either CLI.
                 cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))",
                             (lock_key(dataset, period),))
                 if not cur.fetchone()[0]:
                     raise AcquisitionError("PACKAGE_BUSY", "package refresh already running")
-                baseline = previous_row(cur, dataset, period)
+                if annual:
+                    check_annual_history(cur, dataset, period, sha, allow_existing=validation is None)
+                else:
+                    baseline = previous_row(cur, dataset, period)
             cur.execute("""INSERT INTO procurement.dataset VALUES (%s,%s,%s,%s)
                         ON CONFLICT(dataset_id) DO NOTHING""",
                         (dataset.key, dataset.kind, dataset.documentation, dataset.earliest))

@@ -184,3 +184,60 @@ class RefreshTests(unittest.TestCase):
         (self.root/sha).write_bytes(b"X"*len(body))
         for mode in ("refresh", "replay"):
             self.assertEqual(self.run_cli(mode, 1)["error_code"], "ARCHIVE_INTEGRITY")
+
+    def test_annual_direct_first_and_legacy_conflict(self):
+        from procurement import __main__ as cli, annual, refresh
+        from procurement.archive import AcquisitionError
+        from test_annual import AnnualTests
+
+        for key in ("placsp_profiles", "placsp_minor"):
+            with self.subTest(dataset=key):
+                fixture = AnnualTests()
+                self.addCleanup(fixture.doCleanups)
+                fixture.setUp()
+                ds = fixture.ds = DATASETS[key]
+                fixture.record()
+                original, pin = fixture.file.read_bytes(), fixture.pin
+                log = fixture.root / "original.log"
+                log.write_bytes(fixture.log.read_bytes())
+                archive = fixture.root / "archive"
+
+                def direct(body):
+                    self.origin.body = body
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                        rc = cli.main(["ingest", key, "2024", "--download", "--archive-dir", str(archive)])
+                    return rc, json.loads(out.getvalue())
+
+                rc, first = direct(original)
+                self.assertEqual((rc, first["status"]), (0, "processed"))
+                stored = archive / first["sha256"]
+                fixture.create(feed(entry("fixture:2")))
+                revised = fixture.file.read_bytes()
+                with package_lock(self.conn, ds, "2024"):
+                    self.assertEqual(direct(revised)[1]["error_code"], "PACKAGE_BUSY")
+                self.assertEqual(direct(revised)[1]["error_code"], "ANNUAL_CONFLICT")
+                with self.assertRaises(AcquisitionError) as conflict:
+                    annual.admit(self.conn, ds, "2024", fixture.file, fixture.log, fixture.pin, archive)
+                self.assertEqual(conflict.exception.code, "ANNUAL_CONFLICT")
+                self.assertEqual(stored.read_bytes(), original)
+                self.assertEqual(direct(original)[1]["status"], "already_processed")
+
+                def replay():
+                    result = annual.admit(self.conn, ds, "2024", stored, log, pin, archive)
+                    self.assertEqual((result["status"], result["batch_id"]),
+                                     ("already_processed", first["batch_id"]))
+
+                replay()
+                # Simulate a conflicting official batch left by the former direct importer.
+                with self.conn, self.conn.cursor() as cur:
+                    cur.execute("""INSERT INTO procurement.batch
+                        (dataset_id,period,source_url,archive_sha256,archive_size,archive_locator,
+                         parser_version,acquisition_mode,status)
+                        SELECT dataset_id,period,source_url,%s,%s,'fixture',parser_version,
+                               acquisition_mode,status FROM procurement.batch WHERE batch_id=%s""",
+                                (hashlib.sha256(revised).hexdigest(), len(revised), first["batch_id"]))
+                before = refresh.previous(self.conn, ds, "2024")
+                replay()
+                self.assertEqual(refresh.previous(self.conn, ds, "2024"), before)
+                self.assertEqual(direct(package("120.00"))[1]["error_code"], "ANNUAL_CONFLICT")

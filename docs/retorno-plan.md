@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Conflicto anual reproducido en ambos canales](r2/placsp.md#rectificaciones-anuales). |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Conservación y readmisión anual verificadas en ambos canales](r2/placsp.md#admisión-anual-unificada). |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -116,3 +116,9 @@ Coste de pruebas en PostgreSQL 16 desechable y HTTP local, sin descargas oficial
 Sobre 53d2713 se contrastaron dos ediciones sintéticas de 2024 en perfiles y menores, con y sin control previo de descarga. En los [cuatro casos](r2/placsp.md#rectificaciones-anuales) se conservaron bytes, huella y cita MCP del original. La vía con recibo rechazó la rectificación y permitió repetir la admisión original. La descarga directa aceptó una segunda huella y bloqueó esa repetición en los cuatro casos. Sin control previo cambió también la referencia seleccionada.
 
 Coste de dos variantes del ensayo anual con PostgreSQL 16 y MCP aislados, sin descargas oficiales. Ambas devolvieron código 1 por la discrepancia. Las 82 pruebas y 44 subpruebas de regresión pasaron. R2 sigue en PLACSP. Pendiente unificar el tratamiento anual del conflicto y verificar de nuevo la readmisión. Sin cambios de aplicación ni despliegue.
+
+### R2 · 29/12/2026 · Admisión anual unificada de PLACSP
+
+Sobre f737f04 se reprodujo el conflicto entre la descarga directa y la admisión con recibo. El [control anual compartido](r2/placsp.md#admisión-anual-unificada) impide que una segunda huella desplace la referencia admitida. En perfiles y menores, con y sin control previo, se verificaron conservación del ZIP, cita MCP y readmisión del mismo lote. Las dos variantes pasaron de código 1 a 0.
+
+Coste de ensayos sintéticos en PostgreSQL 16, HTTP y MCP aislados, sin descargas oficiales ni despliegue. Pasaron 83 pruebas y 46 subpruebas. R2 sigue abierta. Siguiente punto en PLACSP, revisar cómo validar una rectificación legítima conservando su procedencia y el original. Siguen pendientes los límites de cobertura y conservación.
