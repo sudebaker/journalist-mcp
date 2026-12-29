@@ -18,7 +18,7 @@ def test_catalog_mcp(tmp_path):
     run_server(tmp_path)
 
 
-def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None, audits=None, ocex=None, appeals=None):
+def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=None, local=None, bdgel=None, audits=None, ocex=None, appeals=None, *, all_cuts=True):
     binary = tmp_path / "server"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=ROOT, check=True)
     shutil.copy(ROOT / "configs/toolsets.yaml", tmp_path)
@@ -84,7 +84,10 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
                     body = res.text
                     if body.startswith("event:") or body.startswith("data:"):
                         body = next(x[5:] for x in body.splitlines() if x.startswith("data:"))
-                    return json.loads(body)["result"]
+                    message = json.loads(body)
+                    if method == "tools/call" and "error" in message:
+                        return {"rpc_error": message["error"]["code"]}
+                    return message["result"]
 
             init = rpc("initialize", dict(protocolVersion="2025-03-26", capabilities={},
                                           clientInfo=dict(name="smoke", version="1")), 1)
@@ -127,7 +130,7 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
             assert page == nav
             if verify:
                 verify(rpc)
-            if archive:
+            if archive and all_cuts:
                 releases = yaml.safe_load((ROOT / "tools/budget_execution/releases.yaml").read_text())
                 for i, release in enumerate(releases, 8):
                     args = {k: release[k] for k in ("territory", "period")}

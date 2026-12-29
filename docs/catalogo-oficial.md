@@ -106,3 +106,20 @@ El JSON del contenido textual añade `documentary` con `schema=journalist.docume
 - `version` usa el SHA-256 cuando se conoce. `record_version` identifica la versión de registro o catálogo si consta. `digest.of` identifica los bytes esperados. Solo con `digest.applies_to_get=true` se puede comparar la descarga directa con esa huella. Comprobarla antes de citar. Una discrepancia requiere revisión y conservación separada de versiones. Nunca usar la huella de la ficha para validar un anexo.
 - `state` distingue reference (sin huella), manifest_only (solo metadatos), snapshot (captura), last_good (comprobación fallida o revisión pendiente) y withdrawn (retirada explícita, enlace suprimido en la proyección). No deducir retirada de una ausencia o un error. No hay vigilancia nueva de retiradas. Consultar `checks`, `verification`, conflictos y fechas con su significado original.
 - La proyección no hace peticiones de red ni acepta destinos del cliente. El consumidor debe aplicar permisos, lista de destinos, controles de red y redirecciones, tamaño y formato antes de cualquier descarga. `license` nula indica condiciones sin acreditar. El acceso a una cita no concede derecho de reproducción.
+
+## Comprobación reproducible de disponibilidad
+
+Desde la raíz, `python3 -m pytest -q tests/tools/test_document_availability.py` prueba un servidor aislado sin los permisos especializados y otro con las herramientas habilitadas pero sin los archivos. Cada instancia usa una clave aleatoria de laboratorio, exige autenticación y comprueba el esquema mediante `tools/list`. El catálogo incorporado sigue disponible. El ensayo no mide la disponibilidad del portal externo.
+
+Para el control positivo, configura rutas privadas a índices de lectura mediante `BUDGET_ARCHIVE`, `AGREEMENTS_ARCHIVE`, `INVENTE_ARCHIVE`, `LOCAL_ACCOUNTS_ARCHIVE`, `AUDIT_REPORTS_ARCHIVE` y `APPEALS_ARCHIVE`. Ejecuta `CHECK_DOCUMENT_ARCHIVES=1 python3 -m pytest -qs tests/tools/test_document_availability.py`. No realiza adquisiciones ni imprime claves. Los controles corresponden a una muestra concreta. Si el archivo crece, revisa las expectativas negativas antes de interpretar una diferencia.
+
+| Familia y control | Consulta local | Control negativo |
+|---|---|---|
+| Presupuesto de Galicia, octubre de 2026 | available | outside_reviewed_scope |
+| Convenios catalanes por firma en 2025 | partial, páginas distintas | not_in_sample |
+| INVENTE por código | partial | not_in_sample |
+| Liquidación de Burgos, capítulo 2, 2024 | available | not_in_inventory |
+| Tribunal de Cuentas, informe 1607 | partial | not_in_sample |
+| TACGal, resolución 33/2025 | partial | not_in_sample |
+
+Muestra de laboratorio sobre el contrato v1 de `927a843` y catálogo 2.1. Las seis familias rechazaron el acceso en la instancia restringida y devolvieron `unavailable` sin sus archivos. Un manifiesto puede seguir identificando los bytes esperados. El ensayo no cubre todas las publicaciones de cada familia ni acredita vigencia. Los cruces de liquidaciones y concesiones individuales se ensayan por separado con fixtures en `tests/procurement/test_local_contrast.py` y `tests/common/test_grant_chain.py`.
