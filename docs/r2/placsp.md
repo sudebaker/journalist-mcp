@@ -2,7 +2,7 @@
 
 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql)
 
-**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [admisión anual unificada](#admisión-anual-unificada) conserva el original y permite volver a admitirlo en ambos canales. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
+**Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [admisión anual unificada](#admisión-anual-unificada) conserva el original y permite volver a admitirlo en ambos canales. La [revisión de una rectificación](#revisión-de-una-rectificación-anual) permite ensayar la candidata por separado. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
 
 ## Qué se pudo adquirir
 
@@ -147,3 +147,42 @@ Ambas variantes terminaron con código 0. En las cuatro combinaciones de canal y
 La [prueba con descarga directa inicial](../../tests/procurement/test_refresh.py) verificó también la concurrencia y la reutilización del lote exacto en un historial con dos huellas. Pasaron 83 pruebas y 46 subpruebas de la selección de regresión indicada en la sección mensual. El ensayo de continuidad mensual también pasó en ambos canales.
 
 **Alcance pendiente.** Se comprobó el rechazo seguro de una segunda huella en aislamiento. No se aprobó ninguna rectificación real. Siguen abiertos la revisión de rectificaciones legítimas, los huecos por periodo y las condiciones de conservación. No se amplía la cobertura histórica declarada.
+
+## Revisión de una rectificación anual
+
+29/12/2026 · MCP d8c53ed · Perfiles 643 y menores 1143
+
+**Se puede admitir y citar la candidata en un índice de ensayo independiente. En el índice que contiene el original sigue sin existir una operación para aprobar su sustitución.** El [recibo](../../tools/procurement/annual.py) vincula los bytes con una adquisición de confianza. Por sí solo no demuestra que el editor haya rectificado un dato ni qué versión debe prevalecer. El [control de historial](../../tools/procurement/storage.py) devuelve `ANNUAL_CONFLICT` ante una huella nueva aunque el recibo sea válido.
+
+### Procedimiento verificado en aislamiento
+
+1. Fijar la referencia admitida por canal, año, URL, ZIP, recibo y versión de análisis. Recuperar la cita del registro original por identificador Atom y huella de contenido. Mantener el índice original sin cambios.
+2. Verificar por separado el recibo de la candidata, su huella de confianza, tamaño, URL del mismo canal y periodo, estructura ZIP y contenido Atom. Conservar ambos recibos fuera del archivo de ZIP y los dos originales bajo sus respectivas huellas.
+3. Contrastar el cambio con el motivo de la rectificación. En el [ensayo](../../tests/procurement/placsp_annual_review_smoke.py) se simuló la corrección del importe de adjudicación del lote 1 de 100,10 a 110,00 EUR sin impuestos. Se comprobó la actualización del 21 al 22 de diciembre de 2024 y la igualdad del resto de los campos normalizados. Solo había una fila por edición. Para una edición real queda por comprobar el conjunto de altas, cambios y posibles omisiones frente a la evidencia del editor.
+4. Admitir la candidata únicamente en una base desechable de revisión mediante el operador anual existente. Es la primera edición de ese índice. No se altera la clave de canal, el año ni el historial original. La prueba no cambia el lector que sirve la edición admitida.
+5. Con un lector MCP autenticado por índice, localizar cada versión en su índice y confirmar que no aparece en el otro. Retirar las copias de entrada del ensayo y repetir la admisión desde los ZIP archivados y sus recibos. Verificar que cada repetición recupera su lote y que la referencia y la cita originales permanecen idénticas.
+
+| Resultado de 2024 sintético | Perfiles | Menores |
+|---|---|---|
+| Segunda huella en el índice original | Rechazada | Rechazada |
+| Recibo cruzado o huella de confianza incorrecta | Rechazados | Rechazados |
+| Admisión de la candidata en revisión | Procesada | Procesada |
+| Consulta MCP positiva y negativa por versión | Verificada | Verificada |
+| Readmisión de ambos ZIP desde el archivo | Mismos lotes | Mismos lotes |
+| Sustitución de la referencia original | Ninguna | Ninguna |
+
+El [informe sintético](placsp-rectificacion-sintetica.json) conserva juntas las dos procedencias por canal, con las huellas de ZIP, recibo y fila, fechas de adquisición y actualización, URL de catálogo, versión del analizador, miembro y ordinal. Las URL corresponden al catálogo y los bytes son de prueba. No se contactó con PLACSP. El informe no acredita una rectificación real ni aumenta el recuento de paquetes adquiridos.
+
+### Reproducción de la revisión
+
+Usar dos bases PostgreSQL 16 vacías con nombres distintos terminados en `_test`, inicializadas con el [esquema de contratación](../../tools/procurement/schema.sql). Para la primera usar `PROCUREMENT_TEST_DATABASE_URL` y `PROCUREMENT_READ_DATABASE_URL`. Para la segunda usar `REVIEW_TEST_DATABASE_URL` y `REVIEW_READ_DATABASE_URL`. Los lectores de prueba solo necesitan uso del esquema y lectura de `procurement.batch` y `procurement.occurrence`. Ejecutar desde la raíz con las dependencias del proyecto en el entorno y un archivo de salida nuevo.
+
+```bash
+go build -o /tmp/jm-r2-server ./cmd/server
+PYTHONPATH=tools python tests/procurement/placsp_annual_review_smoke.py /tmp/jm-r2-server --report /tmp/placsp-revision.json
+cmp docs/r2/placsp-rectificacion-sintetica.json /tmp/placsp-revision.json
+```
+
+Dos ejecuciones con bases nuevas produjeron informes idénticos byte a byte en el mismo entorno. Pasó también el contraste anual con control previo y la selección de 83 pruebas y 46 subpruebas. Se descartaron las bases y los ZIP sintéticos.
+
+**Carencia pendiente de R2.** Antes de aceptar una rectificación real en el mismo índice hace falta poder vincular la evidencia del editor y la decisión revisada con las dos huellas, comprobar que el original sigue siendo la referencia al aceptar y mantener ambas versiones citables. Ninguna de las vías actuales registra esa decisión. La prueba aislada no autoriza sustituir la base ni cambiar permisos.

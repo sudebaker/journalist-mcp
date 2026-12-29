@@ -6,7 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import psycopg2
 
@@ -26,9 +26,13 @@ def edition(fixture, dataset, revision, amount):
     row = entry(identifier=f"fixture:{dataset.key}", amount=amount)
     row = row.replace("2025-01-02", f"2024-12-{20 + revision}")
     with ZipFile(fixture.file, "w", ZIP_DEFLATED) as z:
-        z.writestr("first.atom", feed(row))
+        # Fixed member metadata makes the synthetic archive fingerprints reproducible.
+        member = ZipInfo("first.atom", (2025, 1, revision, 0, 0, 0))
+        z.writestr(member, feed(row), compress_type=ZIP_DEFLATED)
     fixture.record()
     events = [json.loads(line) for line in fixture.log.read_text().splitlines()]
+    for event in events:
+        event["time"] = f"2025-01-{revision:02d}T00:00:00+00:00"
     events[1]["validation"]["etag"] = f'"v{revision}"'
     fixture.log.write_text("\n".join(map(json.dumps, events)))
     pin = hashlib.sha256(fixture.log.read_bytes()).hexdigest()

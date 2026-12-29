@@ -1,0 +1,76 @@
+[
+  {
+    "candidate": {
+      "acquired_at": "2025-01-02T00:00:00+00:00",
+      "member": "first.atom",
+      "ordinal": 1,
+      "parser": "3",
+      "receipt_sha256": "96414a7e8157348480f7b55e988fd6598ab41262835b82beac815fd7db3685c3",
+      "updated": "2024-12-22T00:00:00+00:00",
+      "url": "https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3_2024.zip",
+      "version_sha256": "68486b821cf80d0e17e8a3283229e529f5daed6be5b6eaed5822aa01bcf29170",
+      "zip_sha256": "1041edc0af8f94614d75bc494705466102acb12d852451ff6359b74fdce1c4bf"
+    },
+    "change": {
+      "corrected": "110.00",
+      "currency": "EUR",
+      "kind": "award",
+      "lot": "1",
+      "previous": "100.10",
+      "tax": "excluded"
+    },
+    "dataset": "placsp_profiles",
+    "decision": "isolated_review_only",
+    "original": {
+      "acquired_at": "2025-01-01T00:00:00+00:00",
+      "member": "first.atom",
+      "ordinal": 1,
+      "parser": "3",
+      "receipt_sha256": "5eb1f614b5207cbf14022a46210d23ad9d27c0f34c5062a5a177962c63e3b436",
+      "updated": "2024-12-21T00:00:00+00:00",
+      "url": "https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3_2024.zip",
+      "version_sha256": "8a66573bcc386ddf0890136ba410b9c3042301ac0a85b1eb168c207f8a82c856",
+      "zip_sha256": "1053bdbcd937ec7ee0a5c408266adac6c08d890f06723d62a62bcad081d48e7d"
+    },
+    "period": "2024",
+    "source_id": "fixture:placsp_profiles",
+    "synthetic": true
+  },
+  {
+    "candidate": {
+      "acquired_at": "2025-01-02T00:00:00+00:00",
+      "member": "first.atom",
+      "ordinal": 1,
+      "parser": "3",
+      "receipt_sha256": "502070070b3f91ca3b519fcdb710981a1e901684ecae27d9bd64a8b9440cb4b4",
+      "updated": "2024-12-22T00:00:00+00:00",
+      "url": "https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_1143/contratosMenoresPerfilesContratantes_2024.zip",
+      "version_sha256": "501c091b80b6805c1078ebd72d374a27f45e2d771c527a3fe6d41ba86895d240",
+      "zip_sha256": "d1731cea4c332a90276e049f775adbbf317f7c16992802adf94aff475d9f8558"
+    },
+    "change": {
+      "corrected": "110.00",
+      "currency": "EUR",
+      "kind": "award",
+      "lot": "1",
+      "previous": "100.10",
+      "tax": "excluded"
+    },
+    "dataset": "placsp_minor",
+    "decision": "isolated_review_only",
+    "original": {
+      "acquired_at": "2025-01-01T00:00:00+00:00",
+      "member": "first.atom",
+      "ordinal": 1,
+      "parser": "3",
+      "receipt_sha256": "8d0062e366a8258fd91dae4d7e1e1d3f6a6c477b0d0075ffa7bb74e7c022900d",
+      "updated": "2024-12-21T00:00:00+00:00",
+      "url": "https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_1143/contratosMenoresPerfilesContratantes_2024.zip",
+      "version_sha256": "75adee9cee3a1339f494312d6837543d5f57c14caa48ed4fe032efc9073b3e05",
+      "zip_sha256": "3a7ce79c99d3463fafe4cd74ee2cafcbddc1c239a5c1b4e1fbbf06cc306b2b63"
+    },
+    "period": "2024",
+    "source_id": "fixture:placsp_minor",
+    "synthetic": true
+  }
+]
