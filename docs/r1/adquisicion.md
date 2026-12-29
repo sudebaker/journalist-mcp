@@ -1,6 +1,6 @@
 # R1 · Capacidad de adquisición histórica
 
-Versión 1 · 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP 4f42527 · [Agent b080d92](https://github.com/sudebaker/journalist-agent/tree/b080d92)
+Versión 2 · [Cierre de R1](cierre.md) · 29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP 4f42527 y revisión de c7c952d · [Agent b080d92](https://github.com/sudebaker/journalist-agent/tree/b080d92)
 
 **De 116 distribuciones y rutas por ámbito, 82 permiten recuperar información anterior y 62 tienen al menos una muestra histórica acreditada.** La primera brecha medible está entre esas dos cifras. Para 20 rutas existe un mecanismo sin una muestra real verificada en esta revisión. Otras 14 solo devuelven un estado actual o un directorio y 20 siguen sin poder evaluarse. Las cifras describen el sistema y las pruebas disponibles. No dependen de que un servidor conserve hoy los ficheros.
 
@@ -22,7 +22,7 @@ La matriz conserva la clasificación original. Sus columnas finales distinguen 5
 |---|---|
 | Histórico | 82 rutas aceptan fecha, intervalo, edición o identificador retrospectivo, incluida admisión manual. No todas permiten descubrir registros sin conocer previamente una clave. |
 | Demostrado | 62 tienen original histórico o extracción real contrastada. Una prueba sintética, una URL o una respuesta vacía no bastan. |
-| Incremental | 32 disponen de planificación o actualización acotada de una unidad o versión. Incluye actualización de PDF conocidos con revisión del operador. |
+| Incremental | 35 disponen de planificación o actualización acotada. De ellas, tres solo seleccionan metadatos CKAN modificados. Entre las 32 restantes se incluye la actualización de PDF conocidos con revisión del operador. |
 | Recuperación | 29 tienen prueba identificada de recuperación o conservación de la última edición válida en el mecanismo compartido. No se repitió por territorio. |
 | Serie mantenida | 0 acreditadas de extremo a extremo, 14 rutas de estado actual y 102 NE. Se exige calendario o universo definido, continuidad comprobada y renovaciones sucesivas verificables. Una tarea programada o varios años observados no demuestran esas tres condiciones. |
 | Consulta probada | 56 tienen lectura positiva de datos reales documentada mediante herramienta o MCP. De ellas 51 también tienen histórico demostrado. Las cuatro distribuciones BDGEL y la consulta de INVENTE son observaciones actuales. |
@@ -49,8 +49,8 @@ Cada columna cuenta filas con S sobre el total de su fila. Los recuentos se sola
 | resoluciones y sanciones | 12 | 1 | 12 | 11 | 11 | 0 | 11 |
 | estadística | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | boletines | 6 | 6 | 5 | 4 | 2 | 0 | 2 |
-| catálogos transversales | 5 | 5 | 0 | 0 | 0 | 0 | 0 |
-| TOTAL | 116 | 42 | 82 | 62 | 32 | 0 | 56 |
+| catálogos transversales | 5 | 5 | 0 | 0 | 3 | 0 | 0 |
+| TOTAL | 116 | 42 | 82 | 62 | 35 | 0 | 56 |
 
 ## Comprobaciones que cambian la decisión
 
@@ -66,7 +66,7 @@ Cada columna cuenta filas con S sobre el total de su fila. Los recuentos se sola
 
 ## Contraste entre MCP y Agent
 
-El [lanzador histórico](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/historical-backfill/main.go) admite seis identificadores. BOE y BORME tienen vía diaria y contratación tiene ZIP mensual. Para los otros tres, [PSCP](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/pscp-agent/main.go) consume un feed vivo y [datos.gob.es](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/datosgob-agent/main.go) y [CKAN](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/ckan-agent/main.go) consultan catálogos actuales. Lanzar esas tres rutas con fechas no reconstruye estados anteriores. Tampoco se ha probado que el lanzador traduzca todos los parámetros a los argumentos de cada ejecutable.
+El [lanzador histórico](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/historical-backfill/main.go) admite seis identificadores. BOE y BORME tienen vía diaria y contratación tiene ZIP mensual. Para los otros tres, [PSCP](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/pscp-agent/main.go) consume un feed vivo y [datos.gob.es](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/datosgob-agent/main.go) y [CKAN](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/ckan-agent/main.go) consultan catálogos actuales. Lanzar esas tres rutas con fechas no reconstruye estados anteriores. La [revisión de argumentos](cierre.md) confirma dónde se pierde la fecha en esas tres rutas.
 
 - El canal de menores [PSCP en MCP](../../tools/pscp/main.py) resuelve 1143 por el catálogo. En Agent la constante de menores mezcla 1143 con el nombre de agregados sin menores. No atribuirle cobertura de menores.
 - [TED de MCP](../../tools/ted/main.py) consulta anuncios. [Agent](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/ted-agent/main.go) busca un conjunto del catálogo europeo. [FTS de MCP](../../tools/fts/main.py) consulta financiación humanitaria de OCHA y [FTS de Agent](https://github.com/sudebaker/journalist-agent/blob/b080d92/cmd/fts-agent/main.go) apunta a transparencia financiera de la UE.
@@ -93,4 +93,4 @@ La selección de pruebas fue la siguiente. Contiene consultas remotas y no forma
 python3 -m pytest -q -rs --tb=short tests/tools/test_{stability,boe_search,borme_search,bdns_search,contratacion_search,ted_search,transparency_search,doue_search}.py tests/common/test_{official_sources,agreements,bdgel,budget_execution,incremental_reports,listing_coverage}.py tests/procurement/test_{group_monitor,rpc_cat,local_register,execution,inventory,backfill}.py
 ```
 
-El primer punto para contrastar antes de ampliar fuentes es la discrepancia entre fecha solicitada y edición realmente obtenida en tres de seis rutas del lanzador. Para los demás huecos, filtrar `historico=S` y `demostrado=NE` y consultar la columna `siguiente`. El estado de R1 queda pendiente de revisión de cierre. No se inicia R2.
+Para los demás huecos, filtrar `historico=S` y `demostrado=NE` y consultar la columna `siguiente`. La [revisión de cierre](cierre.md) concluye R1. R2 sigue sin iniciar.

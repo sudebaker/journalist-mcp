@@ -2,7 +2,7 @@
 
 Versión 1 · 29/12/2026 · Vigente para Journalist-MCP y Journalist-Agent
 
-Estado · R1 en revisión de cierre. [Matriz de adquisición y conciliación de las cinco fases](r1/adquisicion.md). Ninguna ampliación autorizada por este documento.
+Estado · [R1 cerrada como inventario](r1/cierre.md). R2 sin iniciar. [Matriz de adquisición y conciliación de las cinco fases](r1/adquisicion.md). Ninguna ampliación autorizada por este documento.
 
 ## Qué queremos poder hacer
 
@@ -81,8 +81,8 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 | Paso | Estado | Evidencia y siguiente acción |
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
-| R1 | Matriz entregada, cierre en revisión | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). Contrastar las tres rutas sin selección histórica efectiva. |
-| R2 | En espera | Depende de R1. |
+| R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
+| R2 | Sin iniciar | Siguiente punto pendiente, PLACSP por periodo del paquete y canal. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -92,3 +92,9 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 Base de trabajo MCP 4f42527, plan original 62f0085 y Agent b080d92. La desviación era equiparar fichas, herramientas, descargas y cobertura. Se cruzaron 51 fichas, 62 manifiestos, ejecutables, pruebas previas y consultas acotadas. De 116 filas, 42 carecen de ficha propia, 82 admiten histórico y 62 lo han demostrado en alguna muestra. Se documentan 32 rutas incrementales y 56 consultas positivas. No se acredita continuidad completa. [Evidencia, límites y registro por fase](r1/adquisicion.md).
 
 Coste del pase de validación de la matriz, 178 pruebas seleccionadas con cinco repeticiones de red acotadas, sin cargas masivas ni servicios de pago. Una consulta BDNS por nombre agotó el plazo. Quedan permisos efectivos sin evaluar y tres de seis rutas del lanzador sin selección histórica acreditada. Revisar estos límites y la condición de cierre antes de cambiar de paso. R2–R5 permanecen en espera.
+
+### R1 · 29/12/2026 · revisión de cierre
+
+Se cierra el inventario tras [contrastar los criterios originales](r1/cierre.md) con MCP c7c952d y Agent b080d92. Las 350 celdas y las 51 fichas quedan explicadas. La revisión de los seis ejecutables confirma que tres pierden la fecha solicitada. Se corrige el recuento incremental de 32 a 35 por la selección directa de metadatos CKAN. Se mantienen 82 rutas históricas, 62 con muestra y 56 con consulta positiva sobre 116. Ninguna serie acredita continuidad completa.
+
+Coste de esta revisión adicional, cotejo documental y 27 pruebas locales superadas sin descargas históricas ni servicios de pago. Persisten los permisos efectivos sin evaluar, las licencias pendientes y el fallo de consulta BDNS por nombre. R2 queda sin iniciar. Su primer contraste será PLACSP por canal y periodo, separando paquetes anuales y mensuales.

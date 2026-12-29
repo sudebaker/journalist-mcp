@@ -2,7 +2,7 @@
 
 **[Matriz de adquisición histórica](adquisicion.md) · [116 distribuciones](adquisicion.csv) · [Denominadores](denominadores.csv)**
 
-29/12/2026 · [R1 en revisión de cierre](../retorno-plan.md). Esta revisión incorpora el texto del plan 62f0085 y conserva los primeros inventarios como evidencia. La capacidad del sistema se evalúa por distribución, ámbito y prueba reproducible. Una instalación solo aporta observaciones fechadas.
+29/12/2026 · [R1 cerrada](cierre.md) · [Plan de retorno](../retorno-plan.md). Esta revisión incorpora el texto del plan 62f0085 y conserva los primeros inventarios como evidencia. La capacidad del sistema se evalúa por distribución, ámbito y prueba reproducible. Una instalación solo aporta observaciones fechadas.
 
 ## Primera pasada sobre el catálogo
 

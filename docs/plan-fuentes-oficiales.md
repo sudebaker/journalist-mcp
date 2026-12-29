@@ -1,6 +1,6 @@
 # Fuentes oficiales de España · plan de investigación
 
-**Seguimiento vigente** · [Plan de retorno y criterios de cierre](retorno-plan.md). La fase que figura en la cabecera inferior corresponde al corte original. Consultar la [conciliación de las cinco fases en R1](r1/adquisicion.md#registro-de-las-cinco-fases).
+**Seguimiento vigente** · [Plan de retorno y criterios de cierre](retorno-plan.md). La fase que figura en la cabecera inferior corresponde al corte original. Consultar el [cierre de R1](r1/cierre.md) y la [conciliación de las cinco fases en R1](r1/adquisicion.md#registro-de-las-cinco-fases).
 
 Versión 1 · 27/12/2026 · Fase 3 · en curso · [Inventario y pruebas](inventario-fuentes-oficiales.md)
 
@@ -99,3 +99,5 @@ Fase 4. [Contraste del comprador PLACSP con BDGEL y CONPREL](contraste-local.md)
 El [contraste documental de convocatorias BDNS](contraste-bdns.md) de fase 4 cubre títulos de convenios y tablas del Tribunal de Cuentas con código explícito.
 
 29/12/2026 · R1. [Inventario histórico por distribución y ámbito](r1/adquisicion.md). Se concilian las 51 fichas, las capacidades sin ficha y las entregas #83–88 con las pruebas de Agent. Revisión de cierre pendiente.
+
+29/12/2026 · [Cierre de R1](r1/cierre.md) sobre MCP c7c952d y Agent b080d92. Verificados los criterios de inventario y acceso aislado de las fases 1 y 2 con 27 pruebas locales superadas. Tres de seis rutas de Agent pierden la fecha. Ninguna serie acredita continuidad completa. Las fases 3 a 5 mantienen sus pendientes. R2 sin iniciar.
