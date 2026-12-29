@@ -2,7 +2,7 @@
 
 Versión 1 · 29/12/2026 · Vigente para Journalist-MCP y Journalist-Agent
 
-Estado · [R1 cerrada como inventario](r1/cierre.md). R2 sin iniciar. [Matriz de adquisición y conciliación de las cinco fases](r1/adquisicion.md). Ninguna ampliación autorizada por este documento.
+Estado · [R1 cerrada como inventario](r1/cierre.md). [R2 en curso · PLACSP](r2/placsp.md). [Matriz de adquisición y conciliación de las cinco fases](r1/adquisicion.md). Ninguna ampliación autorizada por este documento.
 
 ## Qué queremos poder hacer
 
@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | Sin iniciar | Siguiente punto pendiente, PLACSP por periodo del paquete y canal. |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Pendiente la protección contra ediciones mensuales incompletas o mezcladas. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -98,3 +98,9 @@ Coste del pase de validación de la matriz, 178 pruebas seleccionadas con cinco 
 Se cierra el inventario tras [contrastar los criterios originales](r1/cierre.md) con MCP c7c952d y Agent b080d92. Las 350 celdas y las 51 fichas quedan explicadas. La revisión de los seis ejecutables confirma que tres pierden la fecha solicitada. Se corrige el recuento incremental de 32 a 35 por la selección directa de metadatos CKAN. Se mantienen 82 rutas históricas, 62 con muestra y 56 con consulta positiva sobre 116. Ninguna serie acredita continuidad completa.
 
 Coste de esta revisión adicional, cotejo documental y 27 pruebas locales superadas sin descargas históricas ni servicios de pago. Persisten los permisos efectivos sin evaluar, las licencias pendientes y el fallo de consulta BDNS por nombre. R2 queda sin iniciar. Su primer contraste será PLACSP por canal y periodo, separando paquetes anuales y mensuales.
+
+### R2 · 29/12/2026 · PLACSP por canal y periodo
+
+Sobre MCP c78dfc0 se contrastaron dos directorios oficiales con [72 paquetes](r2/placsp.csv) y el registro de ensayos. Adquisición acreditada en 2 de 24 anuales y 48 de 48 mensuales. Solo 25 de los 50 lotes tienen control de descarga registrado. Cuatro comprobaciones HEAD no pudieron verificar la edición actual. Sin descargas de ZIP ni cambios de servicios.
+
+[Informe y criterios pendientes](r2/placsp.md). Coste de dos lecturas HTML, cuatro HEAD y pruebas locales con PostgreSQL desechable y MCP autenticado. Pasaron 54 pruebas y 12 subpruebas. El ensayo adicional detectó que los dos canales aceptan tanto una página omitida como una edición mezclada sin alerta. R2 permanece en PLACSP hasta proteger la referencia mensual y verificar la recuperación. No se declara continuidad anual ni mensual.
