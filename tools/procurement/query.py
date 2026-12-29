@@ -181,7 +181,13 @@ def shape(tool,a):
             if len(periods) != 1 or local:
                 raise RecoverableQueryError("modifications_only requires one official package")
             q["modifications_only"] = True
-        if not any((q["title"],q["nuts"],q["folder_id"],q.get("modifications_only"))):
+        if "winner_name" in a:
+            from .winner_search import tokens
+            name = string(a, "winner_name", True, 120)
+            if len(tokens(name).replace(" ", "")) < 3 or len(periods) != 1 or q.get("modifications_only"):
+                raise RecoverableQueryError("winner_name needs three letters or digits, one package and no modifications_only")
+            q["winner_name"] = name
+        if not any((q.get("winner_name"),q["title"],q["nuts"],q["folder_id"],q.get("modifications_only"))):
             raise RecoverableQueryError("supply at least one search filter")
     if tool=="party":
         q["scheme"]=string(a,"scheme",True,50)
@@ -292,6 +298,9 @@ def build(tool,q,index=None):
             sql+=(" AND (r.source_updated_at < %s OR r.source_updated_at IS NULL OR "
                   "(r.source_updated_at = %s AND (r.source_id,r.content_sha256) > (%s,%s)))")
             params.extend([updated,updated,source_id,sha])
+    if q.get("winner_name"):
+        from .winner_search import MATCHES, tokens
+        return MATCHES.replace("{scoped}",sql), params+[" "+tokens(q["winner_name"])+" ",q["limit"]+1,q["offset"]]
     sql+=" ORDER BY r.source_updated_at DESC NULLS LAST,r.source_id,r.content_sha256 LIMIT %s OFFSET %s"
     return sql,params+[q["limit"]+1,q["offset"]]
 
@@ -346,6 +355,10 @@ def query(conn,tool,q):
     total=0
     bounded=[]
     for row in rows:
+        if q.get("winner_name"):
+            from .analytics import corporate_number
+            for match in row["matched_winners"]:
+                match["valid_control"] = corporate_number(match["identifiers"][0]["value"])
         size=len(json.dumps(row,default=str,ensure_ascii=False).encode())
         if size>128000 and not bounded:
             raise RecoverableQueryError("record exceeds response budget; narrow query")
@@ -363,6 +376,10 @@ def query(conn,tool,q):
             "applied_filters":applied,
             "coverage_status":"unknown","note":NOTE,"rows":bounded,"count":len(bounded),
             "has_more":more,"next_offset":q["offset"]+len(bounded) if more else None}
+    if q.get("winner_name"):
+        result["note"] += (" Candidatas por palabras de la denominación. Solo ganadoras con un identificador"
+                           " NIF o CIF de formato SA/SL. valid_control comprueba el dígito, no la identidad."
+                           " Consultar la versión original antes de atribuir importes.")
     # The legacy offset remains supported; cursor continuation can go beyond its cap.
     next_offset=q["offset"]+len(bounded) if more and not q.get("cursor") else None
     result["next_offset"]=next_offset if next_offset is not None and next_offset<=MAX_OFFSET else None
