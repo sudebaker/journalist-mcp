@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. [18 huecos de canal y año](r2/placsp-cobertura.md). [Caducidad y bajas mensuales](r2/placsp-cobertura.md#caducidad-y-retiradas-en-aislamiento) verificadas en aislamiento. [Integridad histórica mensual](r2/placsp-cobertura.md#integridad-y-recuperación-del-histórico-mensual) verificada en aislamiento. Pendientes anuales y vigencia remota. |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. [18 huecos de canal y año](r2/placsp-cobertura.md). [Caducidad y bajas mensuales](r2/placsp-cobertura.md#caducidad-y-retiradas-en-aislamiento) verificadas en aislamiento. [Integridad histórica mensual](r2/placsp-cobertura.md#integridad-y-recuperación-del-histórico-mensual) verificada en aislamiento. [Contraste anual](r2/placsp-cobertura.md#integridad-anual-y-justificantes-de-rectificación) completado. Pendientes auditoría conjunta anual y vigencia remota. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -152,3 +152,9 @@ Coste de PostgreSQL 16, HTTP y MCP aislados. Pasaron ambos canales y 84 pruebas 
 Sobre 1d9f64f se corrigió la [auditoría de originales históricos locales](r2/placsp-cobertura.md#integridad-y-recuperación-del-histórico-mensual). Perfiles y menores detectaron la ausencia y corrupción simuladas. Tras restaurar los ZIP se resolvieron las alertas y se reprodujeron las dos citas sin reactivar la adjudicación retirada. La declaración de supresión se probó en un trabajo separado.
 
 Coste de ensayos aislados con PostgreSQL 16, HTTP y MCP locales. Pasaron 86 pruebas y 58 subpruebas. Sin descargas oficiales, despliegue ni cambios efectivos de retención. R2 sigue en PLACSP. Próximo contraste, integridad de los originales anuales y justificantes de rectificación.
+
+### R2 · 29/12/2026 · Integridad anual y justificantes de PLACSP
+
+Sobre 636eb6d, el [ensayo anual de perfiles y menores](r2/placsp-cobertura.md#integridad-anual-y-justificantes-de-rectificación) contrastó seis objetos con y sin control previo del original. En 48 fallos y recuperaciones se mantuvieron las dos citas y la rectificación vigente. La readmisión revisada dejó sin comprobar el recibo del original. El inventario mensual no admite años.
+
+Coste de dos ensayos anuales y una regresión en bases PostgreSQL 16 desechables, HTTP y MCP locales. Pasaron 86 pruebas y 58 subpruebas. Sin descargas oficiales, cambios de aplicación ni despliegue. Siguiente punto de R2, auditar conjuntamente los originales anuales y sus justificantes y verificar la recuperación sin cambiar la edición vigente.

@@ -18,6 +18,85 @@ from procurement import __main__ as cli, annual, refresh
 from procurement.archive import AcquisitionError
 
 
+def check_integrity(http, dataset, archive, original, corrected, batch_ids, check_citations):
+    """Distinguish ability to replay a batch from integrity of the full chain."""
+    conn = http.conn
+    reference = refresh.previous(conn, dataset, "2024")
+    requests = len(http.origin.requests)
+    objects = {
+        "original": original["archive_sha256"],
+        "original_receipt": original["receipt_sha256"],
+        "correction": corrected["archive_sha256"],
+        "correction_receipt": corrected["receipt_sha256"],
+        "decision": corrected["review_sha256"],
+        "evidence": corrected["evidence_sha256"],
+    }
+    assert len(set(objects.values())) == 6
+
+    def damaged():
+        return {name for name, digest in objects.items()
+                if not (archive / digest).is_file()
+                or hashlib.sha256((archive / digest).read_bytes()).hexdigest() != digest}
+
+    def replay(mode):
+        row = original if mode == "original" else corrected
+        review = {}
+        if mode == "reviewed":
+            review = dict(decision=archive / objects["decision"], decision_pin=objects["decision"],
+                          evidence=archive / objects["evidence"])
+        result = annual.admit(conn, dataset, "2024", archive / row["archive_sha256"],
+                              archive / row["receipt_sha256"], row["receipt_sha256"], archive, **review)
+        assert result["status"] == "already_processed"
+        assert result["batch_id"] == batch_ids[row["archive_sha256"]]
+        assert result["freshness"] == "not_checked"
+
+    # A plain replay of the already accepted correction does not invoke review.
+    # A reviewed replay checks the previous ZIP, but not its acquisition receipt.
+    dependencies = {
+        "original": {"original", "original_receipt"},
+        "plain": {"correction", "correction_receipt"},
+        "reviewed": set(objects) - {"original_receipt"},
+    }
+
+    def unchanged():
+        assert refresh.previous(conn, dataset, "2024") == reference
+        assert len(http.origin.requests) == requests
+        check_citations()
+
+    assert not damaged()
+    for name, digest in objects.items():
+        path = archive / digest
+        for fault in ("missing", "corrupt"):
+            held = path.rename(archive.parent / "held")
+            try:
+                if fault == "corrupt":
+                    body = held.read_bytes()
+                    path.write_bytes(bytes([body[0] ^ 1]) + body[1:])
+                assert damaged() == {name}
+                for mode, required in dependencies.items():
+                    try:
+                        replay(mode)
+                    except ValueError as exc:
+                        assert name in required, (name, fault, mode, exc)
+                        if name.endswith("_receipt"):
+                            assert str(exc) == ("invalid log" if fault == "missing" else "untrusted log")
+                        elif name in ("original", "correction") and not (name == "original" and mode == "reviewed"):
+                            assert str(exc) == ("invalid original" if fault == "missing" else "acquisition mismatch")
+                        else:
+                            assert isinstance(exc, AcquisitionError) and exc.code == "INVALID_REVIEW"
+                    else:
+                        assert name not in required, (name, fault, mode)
+                assert damaged() == {name}
+                unchanged()
+            finally:
+                held.replace(path)
+            assert not damaged()
+            replay("original")
+            replay("reviewed")
+            unchanged()
+    print(dataset.key, "six annual objects, 12 isolated faults and restorations, replay scope and citations OK")
+
+
 def check(fixture, http, dataset, call, prior_check):
     original = edition(fixture, dataset, 1, "100.10")
     revision = edition(fixture, dataset, 2, "110.00")
@@ -173,6 +252,14 @@ def check(fixture, http, dataset, call, prior_check):
     assert refresh.previous(conn, dataset, "2024") == current
     assert evidence(revision) == [corrected]
     verify_original()
+
+    def check_citations():
+        assert evidence(original) == [row]
+        assert evidence(revision) == [corrected]
+
+    original[1].unlink()  # All six objects must now come from the private archive.
+    check_integrity(http, dataset, archive, row, corrected,
+                    {original[3]: baseline.batch_id, revision[3]: current.batch_id}, check_citations)
     with conn, conn.cursor() as cur:
         cur.execute("""SELECT count(*) FROM procurement.batch WHERE dataset_id=%s
                        AND period='2024' AND status='processed'""", (dataset.key,))

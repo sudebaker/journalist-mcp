@@ -89,3 +89,28 @@ En ambos canales se mantuvieron la retirada y la exclusión analítica durante l
 Para repetirlo, seguir la [preparación anterior](#reproducción) con el ensayo actualizado. Pasaron ambos canales y, en otra base desechable, 86 pruebas y 58 subpruebas. Se comprobó también que una incidencia histórica aislada no inicia una renovación y que no bloquea la revisión de vigencia que corresponda.
 
 **R2 sigue abierta.** El alcance es mensual y local. Queda por contrastar la integridad de las ediciones anuales y sus justificantes de rectificación. Tampoco se ha probado la vigencia remota de originales reales.
+
+## Integridad anual y justificantes de rectificación
+
+29/12/2026 · Base 636eb6d · [Ensayo anual](../../tests/procurement/placsp_annual_smoke.py) · [Reproducción con dos bases aisladas](placsp.md#reproducción-del-contraste-anual)
+
+**En perfiles y menores, repetir la rectificación con revisión dejó sin comprobar el recibo de adquisición del original.** El ensayo pudo detectar la falta o corrupción de cualquiera de los seis objetos cotejando los bytes con las huellas de las citas MCP. Esta comprobación completa pertenece al ensayo. El [inventario operativo](../../tools/procurement/inventory.py) rechazó el periodo anual 2024 en ambos canales porque solo admite meses.
+
+Se partió de dos ediciones de 2024 ya admitidas en el mismo índice sintético mediante recibos y una decisión explícita de rectificación. Se retiraron los archivos de entrada y se usó únicamente el archivo privado por huella. Para cada objeto se simuló primero la ausencia y después la alteración de un byte sin cambiar el tamaño. Se restauró la copia intacta tras cada fallo. Se repitió el procedimiento con y sin control previo del lote original.
+
+La tabla indica si cada vía de [readmisión](../../tools/procurement/annual.py) rechazó el intento tanto por ausencia como por corrupción. «Continúa» significa que devolvió el lote existente con estado `already_processed`, sin aceptar una nueva edición.
+
+| Objeto afectado | Original con recibo | Rectificación solo con recibo | Rectificación con revisión |
+|---|---|---|---|
+| ZIP original | Rechaza | Continúa | Rechaza |
+| Recibo original | Rechaza | Continúa | Continúa |
+| ZIP rectificado | Continúa | Rechaza | Rechaza |
+| Recibo de la rectificación | Continúa | Rechaza | Rechaza |
+| Decisión de aceptación | Continúa | Continúa | Rechaza |
+| Evidencia del editor | Continúa | Continúa | Rechaza |
+
+Los resultados coincidieron en las cuatro combinaciones de canal y control previo. Se verificaron 48 fallos y 48 restauraciones. Durante cada fallo, MCP devolvió las mismas dos citas y el índice mantuvo la rectificación vigente. Tras restaurar cada objeto volvieron a coincidir las seis huellas y se pudieron repetir el original y la rectificación revisada. Se conservaron los identificadores de los dos lotes sin duplicados, reversiones ni nuevos controles remotos.
+
+Para repetirlo, ejecutar las dos variantes del ensayo anual enlazadas arriba. Ambas terminaron con código 0. En otra base pasaron 86 pruebas y 58 subpruebas de regresión. Solo se utilizaron PostgreSQL 16, HTTP y MCP locales. No se descargaron ZIP oficiales ni se comprobó la autenticidad de documentos reales. El alcance se limita a ediciones con recibos y una rectificación por año y canal.
+
+**R2 sigue abierta.** Falta una auditoría anual que compruebe conjuntamente los originales y justificantes vinculados, identifique el objeto afectado y confirme su recuperación sin alterar la vigencia. Debe distinguir un justificante exigible perdido de un lote antiguo que nunca registró esa huella.
