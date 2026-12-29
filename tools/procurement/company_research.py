@@ -151,6 +151,9 @@ def collect(args, call=call_tool):
             continue
         section["result_limit_reached"] = len(results) >= args.limit
         section["coverage_status"] = "unknown"
+        if kind == "grant" and data.get("mode") != "local" and data.get("coverage_status") == "partial":
+            section.update(status="partial", coverage_status="partial",
+                           outcome="found" if results else "inconclusive")
         if kind == "grant" and data.get("mode") == "local":
             status = data["coverage"]
             section["coverage_status"] = status

@@ -93,3 +93,40 @@ def parse(body, number):
         "documents": documents, "row_id": row[":id"], "version": row[":version"],
         "source_updated": row[":updated_at"], "replay": url,
     }
+
+
+def _pairs(record):
+    names = [s.strip() for s in (record["local_bodies"] or "").split(";")]
+    codes = [s.strip() for s in (record["local_aoc_as_reported"] or "").split(";")]
+    if (len(names) != len(codes) or not all(names) or len(set(names)) != len(names)
+            or len(set(codes)) != len(codes) or not all(re.fullmatch(r"[0-9]{10}", x) for x in codes)):
+        raise ValueError("Correspondencia de firmantes ambigua")
+    return set(zip(names, codes))
+
+
+def reconcile(old, new, old_body, new_body):
+    """Only a strictly later, semantically identical institutional republication can rekey."""
+    changed_id = old["row_id"] != new["row_id"]
+    fields = ("local_bodies", "local_aoc_as_reported")
+    changed_parties = any(old[k] != new[k] for k in fields)
+    if not changed_id and not changed_parties:
+        return False
+    if _pairs(old) != _pairs(new):
+        raise ValueError("Cambian los pares de firmante y código AOC")
+    if not changed_id:
+        return False
+    if (datetime.fromisoformat(new["source_updated"]) <= datetime.fromisoformat(old["source_updated"])
+            or new["version"] == old["version"] or not old["documents"].get(DOCUMENTS[0])):
+        raise ValueError("Cambio de identidad sin anclaje documental o revisión posterior")
+
+    def substantive(body):
+        # Compare the selected source fields before projection (including full timestamps).
+        row, = json.loads(body, object_pairs_hook=unique_fields)
+        for key in (":id", ":version", ":updated_at", "organismes_signants_ens_locals",
+                    "codi_aoc_organismes_signants"):
+            row.pop(key, None)
+        return row
+
+    if substantive(old_body) != substantive(new_body):
+        raise ValueError("Cambio de identidad con diferencias de contenido")
+    return True

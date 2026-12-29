@@ -38,6 +38,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from common.structured_logging import get_logger
 from common.http import request_with_retry, REQUESTS_AVAILABLE
 from common.evidence import build_evidence
+from common.source_read import SourceError, deadline, interrupted, read
+from common.user_agent import new_user_agent
 from common.entity_normalizer import normalize_for_match
 
 logger = get_logger(__name__, "contratacion_search")
@@ -55,7 +57,7 @@ DEFAULT_LOOKBACK_DAYS = 30
 DEFAULT_COUNT = 20
 MAX_LIVE_PAGES = int(os.environ.get("CONTRATACION_MAX_PAGES", "20"))
 MAX_ZIP_YEARS = int(os.environ.get("CONTRATACION_MAX_ZIP_YEARS", "5"))
-FEED_TIMEOUT = 60
+FEED_TIMEOUT = 15
 ZIP_TIMEOUT = 60
 ZIP_CHUNK_SIZE = 1024 * 256
 
@@ -241,33 +243,35 @@ def _search_live_atom(
     pages = 0
     query_label = f"{target_type}:{target}"
 
+    end = deadline()
+    profile = new_user_agent()
+    visited = set()
+    seen = set()
     while feed_url and pages < MAX_LIVE_PAGES:
+        if feed_url in visited:
+            return interrupted(coverage, results, pages, "pagination_loop")
+        visited.add(feed_url)
         try:
-            resp = request_with_retry(
-                "GET",
-                feed_url,
-                headers={
-                    "Accept": "application/atom+xml, application/xml, text/xml, */*"
-                },
-                timeout=FEED_TIMEOUT,
-                max_retries=2,
-            )
-        except Exception as exc:
-            return None, f"error de red al obtener el feed PLACSP: {exc}"
-
-        if resp.status_code != 200:
-            return None, (
-                f"el feed PLACSP devolvió estado {resp.status_code} "
-                f"(URL: {feed_url})"
-            )
-
-        try:
-            root = ET.fromstring(resp.content)
-        except ET.ParseError as exc:
-            return None, f"no se pudo parsear el feed ATOM: {exc}"
-
+            body = read(feed_url, end, 16 * 1024 * 1024, "application/atom+xml, application/xml",
+                        timeout=FEED_TIMEOUT, profile=profile)
+            if b"<!DOCTYPE" in body:
+                raise SourceError("unexpected_doctype")
+            root = ET.fromstring(body)
+        except SourceError as exc:
+            return interrupted(coverage, results, pages, str(exc))
+        except (ET.ParseError, LookupError, ValueError):
+            return interrupted(coverage, results, pages, "invalid_atom")
+        entries = root.findall("atom:entry", NS)
+        ids = [e.findtext("atom:id", "", NS).strip() for e in entries]
+        if (root.tag != "{" + NS["atom"] + "}feed" or not entries or not all(ids)
+                or len(set(ids)) != len(ids) or seen.intersection(ids)
+                or any(not _parse_date(e.findtext("atom:updated", "", NS)[:10]) for e in entries)):
+            return interrupted(coverage, results, pages, "incomplete_atom")
+        seen.update(ids)
+        if coverage is not None:
+            coverage["pages_verified"] = pages + 1
         page_max_date: date | None = None
-        for entry in root.findall("atom:entry", NS):
+        for entry in entries:
             data = _parse_entry(entry, query_label)
             d = _parse_date(data.get("date") or "")
             if d is not None and (page_max_date is None or d > page_max_date):
@@ -288,18 +292,19 @@ def _search_live_atom(
         if page_max_date is not None and page_max_date < desde:
             break
 
-        next_link = root.find('atom:link[@rel="next"]', NS)
-        if next_link is None or not next_link.get("href"):
-            break
-        feed_url = next_link.get("href", "")
-        if feed_url == LIVE_FEED:
-            return None, "PLACSP pagination loop"
+        links = root.findall('atom:link[@rel="next"]', NS)
+        if not links:
+            return interrupted(coverage, results, pages, "history_not_confirmed")
         if pages >= MAX_LIVE_PAGES:
-            if coverage is not None:
-                coverage["coverage_status"] = "partial"
-                coverage["coverage_warning"] = "PLACSP page limit reached before completing search"
-            break
-
+            return interrupted(coverage, results, pages, "page_limit")
+        feed_url = links[0].get("href", "")
+        if len(links) != 1 or not re.fullmatch(
+                r"https://(?:contrataciondelestado\.es|contrataciondelsectorpublico\.gob\.es)/"
+                r"sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3_[0-9]{8}_[0-9]{6}\.atom",
+                feed_url):
+            return interrupted(coverage, results, pages, "unexpected_next")
+    if not pages:
+        return interrupted(coverage, results, pages, "page_limit")
     return results, None
 
 
@@ -482,6 +487,9 @@ def main() -> None:
             target, target_type, date_from, date_to, count, coverage
         )
         if error:
+            if error.startswith("Fuente no verificable"):
+                error += (" Si hay índice local autorizado, comprueba los paquetes con procurement_coverage"
+                          " y consulta procurement_party con el identificador publicado y el rol exacto.")
             write_response({
                 "success": False,
                 "request_id": request_id,
@@ -500,7 +508,8 @@ def main() -> None:
         if coverage.get("coverage_warning"):
             lines.append("Cobertura parcial: " + coverage["coverage_warning"])
         if not results:
-            lines.append("No se encontraron resultados.\n")
+            lines.append("Sin coincidencias en las páginas verificadas. No se descartan otras."
+                         if coverage.get("coverage_warning") else "No se encontraron resultados.\n")
         else:
             for i, r in enumerate(results, 1):
                 m = r.get("metadata", {}) or {}

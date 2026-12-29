@@ -34,6 +34,19 @@ class CompanyResearchTests(unittest.TestCase):
         return {"results":[{"title":"EMPRESA DE PRUEBA SL","date":"2025-01-01",
                             "metadata":{"actos":["Nombramiento: FICTICIO"]},"id":"borme-fixture"}]},None
 
+    def test_interrupted_grants_keep_citations(self):
+        def read(tool, args):
+            data, error = self.fake_call(tool, args)
+            if tool == "bdns_search":
+                data.update(coverage_status="partial", interruption="deadline", pages_verified=1)
+            return data, error
+
+        result = company.collect(self.args, read)
+        section = next(x for x in result["sources"] if x["tool"] == "bdns_search")
+        self.assertEqual(section["status"], "partial")
+        self.assertEqual(section["outcome"], "found")
+        self.assertTrue(any(x["reference"].get("id") == "fixture-grant" for x in result["timeline_sample"]))
+
     def test_partial_sources_and_identity_separation(self):
         result=company.collect(self.args,self.fake_call)
         self.assertEqual(result["status"],"partial")

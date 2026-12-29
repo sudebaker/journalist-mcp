@@ -112,3 +112,50 @@ def test_call_reference(tmp_path):
     db.commit()
     assert read()["call"]["status"] == "integrity_error"
     db.close()
+
+
+def republication(version=2, **changes):
+    item = {":id": "new" if version != 1 else "test",
+            "organismes_signants_ens_locals": "B; A" if version != 1 else "A; B",
+            "codi_aoc_organismes_signants": "0000000002; 0000000001" if version != 1 else "0000000001; 0000000002",
+            "desc_rrega_pdf_conveni": "https://documents.dadesobertes.gencat.cat/convenis/docs/a.pdf"}
+    return fixture(version=version, **{**item, **changes})
+
+
+def test_republication_and_recovery(tmp_path):
+    path = tmp_path / "test.db"
+    db = sqlite3.connect(path)
+    admit(db, ID, fetch=lambda _: republication(1))
+    first = query(path, {"number": ID})["results"][0]
+    assert admit(db, ID, True, lambda _: republication()) == "reconciled"
+    second = query(path, {"number": ID})["results"][0]
+    assert second["reconciliation"]["previous_sha256"] == first["sha256"]
+    assert second["local_bodies"] == "B; A" and second["check_status"] == "refreshed"
+    assert second["row_id"] == "new" and second["sha256"] != first["sha256"]
+    with pytest.raises(ValueError):
+        admit(db, ID, True, lambda _: b"[]")
+    assert admit(db, ID) == "reused"
+    assert query(path, {"number": ID})["results"][0]["freshness"] == "last_good"
+    assert admit(db, ID, True, lambda _: republication()) == "refreshed"
+    assert query(path, {"number": ID})["results"][0]["freshness"] == "snapshot"
+    assert db.execute("SELECT COUNT(*) FROM originals").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize("changes", [
+    {"codi_aoc_organismes_signants": "0000000001; 0000000002"},
+    {"organismes_signants_ens_locals": "A; A"},
+    {"codi_aoc_organismes_signants": "0000000001"},
+    {"codi_aoc_organismes_signants": "0000000001; 0000000001"},
+    {"t_tol_conveni": "Otro"}, {"desc_rrega_pdf_conveni": None},
+    {TOTAL: "3.25"}, {":version": "v1"}, {":updated_at": "2025-01-01T10:00:00Z"},
+    {"data_signatura": "2023-02-01T12:00:00.000"},
+    {":id": "test", "codi_aoc_organismes_signants": "0000000001; 0000000002"},
+])
+def test_conflicting_republication(tmp_path, changes):
+    path = tmp_path / "test.db"
+    db = sqlite3.connect(path)
+    admit(db, ID, fetch=lambda _: republication(1))
+    with pytest.raises(ValueError):
+        admit(db, ID, True, lambda _: republication(**changes))
+    r = query(path, {"number": ID})["results"][0]
+    assert r["version"] == "v1" and r["freshness"] == "last_good"
