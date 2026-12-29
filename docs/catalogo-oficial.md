@@ -79,3 +79,30 @@ Buscar con `{"topic":"fiscalización","territory":"Aragón"}` o `{"topic":"recur
 Los 13 OCEX y los diez órganos autonómicos del directorio tienen al menos un documento revisado por órgano. Se mantienen aparte las dos fuentes estatales. No se afirma exhaustividad por territorio, ejercicio, comprador o tribunal. En una instalación sin las ediciones correspondientes, las fichas catalogadas no acreditan disponibilidad del índice.
 
 La verificación de los portales de Castilla-La Mancha, Galicia y Castilla y León requirió completar temporalmente la cadena TLS con certificados intermedios del emisor validados contra las raíces del sistema. Si la cadena no se valida, detener la descarga. No desactivar la comprobación TLS ni cambiar las raíces del servidor. En Baleares abrir la ficha oficial y seleccionar Informe. El enlace corresponde a la ficha y el hash al PDF.
+
+## Contrato documental opcional v1
+
+En `tools/call`, añade `include_documents: true` a los argumentos de la consulta habitual. Si lo omites o es falso, la salida conserva su forma anterior. Ejemplo de parámetros MCP para un archivo que contenga el informe solicitado.
+
+```json
+{"name":"audit_reports","arguments":{"number":"1607","include_documents":true}}
+```
+
+El JSON del contenido textual añade `documentary` con `schema=journalist.documents.v1`, herramienta, cobertura, límites, siguiente desplazamiento e ítems de **esa página**. El estado de la consulta rige incluso cuando no hay ítems. Las facetas carecen de documentos. Conservar la respuesta junto a la referencia. `record` es un JSON Pointer local a la respuesta original (cadena vacía para la raíz). Para citar fuera de ella usar editor, fuente, identificador, rol, enlace, versión, localizador y fechas.
+
+| Herramienta | Unidad y precaución |
+|---|---|
+| official_sources | El registro distingue directorios, fichas y recursos directos. La fecha de revisión del catálogo no acredita disponibilidad actual. |
+| budget_execution | Libro XLSX del corte, hoja y celdas si están cargadas. |
+| local_accounts | ZIP de liquidación y huella separada del miembro en el localizador. En BDGEL cada formulario POST identifica una respuesta distinta. |
+| public_entities | Respuestas de entidad y diccionarios de INVENTE por separado. Conservar el tipo de coincidencia. |
+| administrative_agreements | La huella del registro JSON no verifica el convenio ni sus anexos. Cada enlace se identifica por su campo. |
+| audit_reports | Informe, ficha, corrección y resolución se conservan separados cuando constan. En TCu la resolución corresponde al XML del BOE. En una ficha interactiva la huella del informe no verifica el HTML. |
+| procurement_appeals | Resolución y revisiones independientes, con páginas cuando constan. Una cabecera no acredita el fallo. |
+
+### Interpretación
+
+- `kind` distingue original, annex, card, directory y query (POST). `role` identifica el objeto descrito. El formato corresponde al objeto. `original_unavailable_reason` señala referencia indirecta, POST, ausencia de enlace, referencia inválida o retirada. Un valor nulo no garantiza disponibilidad.
+- `version` usa el SHA-256 cuando se conoce. `record_version` identifica la versión de registro o catálogo si consta. `digest.of` identifica los bytes esperados. Solo con `digest.applies_to_get=true` se puede comparar la descarga directa con esa huella. Comprobarla antes de citar. Una discrepancia requiere revisión y conservación separada de versiones. Nunca usar la huella de la ficha para validar un anexo.
+- `state` distingue reference (sin huella), manifest_only (solo metadatos), snapshot (captura), last_good (comprobación fallida o revisión pendiente) y withdrawn (retirada explícita, enlace suprimido en la proyección). No deducir retirada de una ausencia o un error. No hay vigilancia nueva de retiradas. Consultar `checks`, `verification`, conflictos y fechas con su significado original.
+- La proyección no hace peticiones de red ni acepta destinos del cliente. El consumidor debe aplicar permisos, lista de destinos, controles de red y redirecciones, tamaño y formato antes de cualquier descarga. `license` nula indica condiciones sin acreditar. El acceso a una cita no concede derecho de reproducción.

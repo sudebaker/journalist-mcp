@@ -6,6 +6,9 @@ import unicodedata
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.documents import project
+
 REGISTRY = Path(__file__).with_name("registry.yaml")
 FILTERS = {"topic", "territory", "period", "measure", "id"}
 COMMUNITIES = (
@@ -75,6 +78,7 @@ def select(args, catalog):
         if mismatch:
             gaps.append("periodo_sin_verificar")
         item = {**catalog["defaults"], **row, "gaps": gaps}
+        item.pop("link_kind", None)
         if "reviewed_cuts" in row:
             item["reviewed_cuts"] = relevant
             if not relevant:
@@ -114,7 +118,8 @@ def main():
     response = {"request_id": request.get("request_id", "")}
     try:
         catalog = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
-        result = select(request.get("arguments", {}), catalog)
+        kinds = {r["id"]: r.get("link_kind", "directory") for r in catalog["entries"]}
+        result = project("official_sources", lambda a: select(a, catalog), request.get("arguments", {}), kinds)
         response.update(success=True, content=[{"type": "text", "text": json.dumps(result, ensure_ascii=False)}])
     except ValueError as exc:
         response.update(success=False, error={"code": "INVALID_ARGUMENT", "message": str(exc)})

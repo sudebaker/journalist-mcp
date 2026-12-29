@@ -14,6 +14,7 @@ input_schema:
   additionalProperties: false
   oneOf: [{required: [code]}, {required: [nif]}, {required: [dir3]}, {required: [name]}]
   properties:
+    include_documents: {type: boolean, description: "Añade documentary v1 con referencias, alcance de huellas y límites de esta página. Sin descargas."}
     code: {type: string, pattern: '^INV[0-9]{6,10}$'}
     nif: {type: string, pattern: '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$'}
     dir3: {type: string, pattern: '^[A-Z0-9]{9}$'}

@@ -121,6 +121,10 @@ def run_server(tmp_path, archive=None, agreements=None, verify=None, invente=Non
             page = query(6, topic="convenios", limit=1)
             assert page["next_offset"] == 1
             assert query(7, topic="convenios", offset=1, limit=1)["results"] != page["results"]
+            assert "documentary" not in nav
+            page = query(8, territory="Navarra", measure="pagos", period="2026", include_documents=True)
+            assert page.pop("documentary")["items"][0]["role"] == "catalog_entry"
+            assert page == nav
             if verify:
                 verify(rpc)
             if archive:
@@ -171,6 +175,8 @@ def test_agreement_mcp(tmp_path):
             return json.loads(out["content"][0]["text"])
 
         record = ask(100, number=number)["results"][0]
+        docs = ask(103, number=number, include_documents=True)["documentary"]["items"]
+        assert docs[0]["version"] == record["sha256"] and docs[1]["version"] is None
         assert record["planned_eur"]["reported_total"] == "120.50"
         assert record["planned_eur"]["sum_minus_total"] is None
         assert ask(101, year=2024)["status"] == "not_in_sample"
@@ -206,10 +212,13 @@ def test_local_accounts_mcp(tmp_path):
     archive(path)
 
     def verify(rpc):
-        args = dict(year="2024", code="01001AA000", chapter="2")
+        args = dict(year="2024", code="01001AA000", chapter="2", include_documents=True)
         out = rpc("tools/call", dict(name="local_accounts", arguments=args), 100)
         assert not out.get("isError")
-        record = json.loads(out["content"][0]["text"])["results"][0]
+        page = json.loads(out["content"][0]["text"])
+        ref = page["documentary"]["items"][0]
+        assert ref["version"] == page["reference"]["sha256"] != ref["locator"]["member_sha256"]
+        record = page["results"][0]
         assert record["chapters"]["2"]["final_appropriation"] == "300.01"
 
     run_server(tmp_path, local=path, verify=verify)
@@ -225,10 +234,15 @@ def test_audit_reports_mcp(tmp_path):
         ingest(db, fixture())
 
     def verify(rpc):
-        args = dict(cve=ID, term="inventario")
+        args = dict(cve=ID, term="inventario", include_documents=True)
         out = rpc("tools/call", dict(name="audit_reports", arguments=args), 100)
         assert not out.get("isError")
         r = json.loads(out["content"][0]["text"])
         assert r["results"][0]["resolution"]["matches"] == 1
+        report, card, resolution = r["documentary"]["items"]
+        hashes = r["results"][0]["hashes"]
+        assert report["version"] == hashes["report"] != card["version"]
+        assert card["version"] == hashes["card"] and not card["digest"]["applies_to_get"]
+        assert resolution["version"] == hashes["resolution"] and resolution["format"] == "XML"
 
     run_server(tmp_path, audits=path, verify=verify)

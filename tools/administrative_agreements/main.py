@@ -7,6 +7,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.documents import project
 from common.release_archive import digest
 from common import bdns_contrast
 from administrative_agreements.source import SOURCE, VERSION, replay
@@ -97,7 +98,7 @@ def query(path, args):
 if __name__ == "__main__":
     req = json.load(sys.stdin)
     try:
-        data = query(os.environ.get("AGREEMENTS_ARCHIVE"), req.get("arguments"))
+        data = project("administrative_agreements", lambda a: query(os.environ.get("AGREEMENTS_ARCHIVE"), a), req.get("arguments"))
         out = dict(success=True, content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])
     except ValueError as exc:
         out = dict(success=False, error=dict(code="INVALID_ARGUMENT", message=str(exc)))

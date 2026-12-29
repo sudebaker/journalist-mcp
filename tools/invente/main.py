@@ -9,6 +9,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.documents import project
 from common.release_archive import digest
 from invente.source import VERSION, parse, validate
 
@@ -89,7 +90,7 @@ def query(path, args):
 if __name__ == "__main__":
     req = json.load(sys.stdin)
     try:
-        data = query(os.environ.get("INVENTE_ARCHIVE"), req.get("arguments"))
+        data = project("public_entities", lambda a: query(os.environ.get("INVENTE_ARCHIVE"), a), req.get("arguments"))
         out = dict(success=True, content=[dict(type="text", text=json.dumps(data, ensure_ascii=False))])
     except ValueError as exc:
         out = dict(success=False, error=dict(code="INVALID_ARGUMENT", message=str(exc)))
