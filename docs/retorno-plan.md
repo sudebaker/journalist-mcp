@@ -1,0 +1,94 @@
+# Journalist · Plan de retorno al objetivo de investigación
+
+Versión 1 · 29/12/2026 · Vigente para Journalist-MCP y Journalist-Agent
+
+Estado · R1 en revisión de cierre. [Matriz de adquisición y conciliación de las cinco fases](r1/adquisicion.md). Ninguna ampliación autorizada por este documento.
+
+## Qué queremos poder hacer
+
+Partir de una pregunta sobre recursos públicos, un territorio y un periodo, sin conocer el proveedor ni el expediente. Reconstruir qué se publicó, descubrir relaciones y patrones, intentar refutarlos y entregar una conclusión reproducible o explicar por qué falta evidencia. El lector debe poder comprobar cada cifra y el periodista decidir qué se publica.
+
+La autoridad de este plan procede de las instrucciones de Jesús y del [plan nacional de cinco fases](plan-fuentes-oficiales.md). R1–R5 son pasos de recuperación de esas fases. No añaden una sexta fase. Se conservan las ampliaciones útiles ya aprobadas. No se vuelve a una arquitectura anterior por inercia.
+
+## Referencias que fijan el alcance
+
+- MCP [cdac6be](https://github.com/sudebaker/journalist-mcp/tree/cdac6be). El [plan OSINT inicial](superpowers/plans/2026-08-03-osint-es-implementation-plan.md) trataba herramientas españolas y europeas. El plan nacional posterior fijó inventario, catálogo, adquisición, contraste y validación ciega. Conservar su criterio de cierre por fuente.
+- Agent [b080d92](https://github.com/sudebaker/journalist-agent/tree/b080d92). El [roadmap histórico](https://github.com/sudebaker/journalist-agent/blob/b080d92/roadmap.md) describe ingesta propia. La [mesa de investigación](https://github.com/sudebaker/journalist-agent/blob/b080d92/docs/mesa-agente.md) y el [balance anterior al frontend](https://github.com/sudebaker/journalist-agent/blob/b080d92/docs/informe-mcp-antes-del-frontend.md) fijan la separación posterior. MCP obtiene, normaliza, calcula y cita. Agent investiga, conserva evidencias, contrasta y redacta.
+- Dos referentes públicos de Jaime Gómez-Obregón revisados por su documentación. [Subvenciones](https://github.com/JaimeObregon/subvenciones) plantea convertir consultas lentas en datos analizables y advierte del cambio de la descarga oficial. [Publicidad vasca](https://github.com/JaimeObregon/gobiernovasco.marketing) documenta la reconstrucción de datos desde memorias originales. De ahí tomamos dos pruebas de producto, poder estudiar un conjunto sin partir de nombres y poder rehacer una cifra desde el original. No se atribuye al autor el resto del diseño. No incorporar su código, volcado ni resultados derivados.
+
+## 1. Dónde nos apartamos y qué conservamos
+
+| Observación comprobada | Consecuencia | Retorno |
+|---|---|---|
+| El registro del plan sigue en fase 3 y termina en un cruce de fase 4. Las PR MCP #83–88 y el trabajo posterior de Agent no están conciliados allí. | Hemos usado entregas de código como medida de avance sin mantener una lista única de cierres. | R1. Reconstruir el estado por requisito y prueba. |
+| La [matriz inicial](matriz-fuentes-oficiales.md) contabilizaba 350 celdas, 154 pendientes y 121 rutas comunes por comprobar. El [registro 2.1](../tools/official_sources/registry.yaml) contiene 51 fichas de 10 materias, 33 muestras, 17 selectores y una rechazada. | Son unidades distintas. Dividir 51 entre 350 carece de sentido. La primera pasada territorial está hecha, su actualización queda abierta. | R1. Conservar la matriz histórica y crear una revisión trazable. |
+| [Recogida histórica de Agent](https://github.com/sudebaker/journalist-agent/blob/b080d92/pkg/agent/historical.go) y ejecutables BOE/BORME, frente a operadores específicos de MCP. El [mantenimiento](mantenimiento-incremental.md) distingue auditoría, renovación y actuación. | Un bucle de fechas o una interfaz de búsqueda no demuestran descarga, derechos de conservación, continuidad ni actualización operativa. | R1–R2. Verificar qué puede reutilizarse antes de decidir si hay que adaptar algo. |
+| [Histórico documental](validacion-historica.md) con ensayos dirigidos de 25 organismos y límites de continuidad. Existen [convenios](convenios-administrativos.md), [presupuestos](ejecucion-presupuestaria.md) y [publicidad](institutional-ads.md) de granularidad desigual. | Una muestra admitida no demuestra un histórico exhaustivo. Un portal caído no equivale a cero. | R2. Cerrar por distribución y periodo acreditado, manteniendo las lagunas. |
+| La [mesa manual](https://github.com/sudebaker/journalist-agent/blob/b080d92/internal/desk/explore.go) autoriza 15 lecturas. El [planificador](https://github.com/sudebaker/journalist-agent/blob/b080d92/internal/desk/official.go) contempla catálogo y fuentes adicionales. | Lo implementado, lo permitido y lo disponible en una sesión pueden diferir. El límite de 15 es una decisión de permisos. | R3. Comprobar las rutas necesarias sin abrir el catálogo indiscriminadamente. |
+| Hay [descubrimiento inverso](../tools/procurement/discovery.py), [grupos](../tools/procurement/company_groups.py), [licitadores](procurement-bidders.md), [contraste local](contraste-local.md) y [convenios con BDNS](contraste-bdns.md). Las últimas pruebas manuales se centraron en búsquedas y fichas individuales. | La existencia de esos módulos no prueba que un periodista descubra y contraste un hallazgo sin nombres previos. | R4. Medir el recorrido completo y el universo examinado. |
+| Las fichas y la comprobación de archivos facilitan citar. En la prueba histórica 1999–2005 los canales ofrecidos empezaban en 2012 y 2018. El ejercicio de 2025 fue independiente. | Ese control demuestra usabilidad y límites, no reconstrucción judicial. Tampoco sustituye la evaluación ciega del agente. | R5. No cambiar de caso ni de periodo para declarar éxito. |
+
+La secuencia de frontend fue autorizada. El desvío que corregimos es haber dejado que ejemplos y mejoras puntuales marcaran la siguiente prioridad sin reconciliar antes las pruebas de cierre. No consta una auditoría exhaustiva de todas las instalaciones ni una equivalencia completa con los trabajos de Gómez-Obregón.
+
+## 2. Qué necesitamos para volver
+
+### R1 · Inventario verificable y conciliación de las fases 1 y 2
+
+**Siguiente trabajo permitido. Solo lectura y documentación.** Cruzar cada fila del registro con la matriz de Estado, 17 comunidades, dos ciudades autónomas y cinco estratos locales iniciales. Añadir rutas activas sin ficha, adaptadores históricos y materias sin editor confirmado. Cubrir también las prioridades aplazadas en la matriz sin iniciar su descarga.
+
+Entregar una tabla versionada por fuente, distribución y ámbito con editor, URL oficial, materia, nivel territorial, unidad, fecha y significado, licencia y retirada, formato, límites, ruta de adquisición, responsable MCP o Agent, comando, prueba, índice, permiso por cliente, periodo comprobado, huecos, última comprobación, coste y siguiente acción. Separar las modalidades por rango, paquete anual o mensual, edición diaria, listado paginado, corte completo, documento manual, consulta puntual y desconocida. Pueden coexistir varias.
+
+**Cierre.** Cada ficha se explica y cada celda tiene estado o pendiente motivado. Publicar denominadores por distribución y materia de cuántas permiten adquisición histórica, cuántas la han demostrado, cuántas mantienen series y cuántas son consultables. Marcar los casos no evaluables. Reconciliar el registro de las cinco fases y conservar las referencias de pruebas válidas. Identificar con cifras el primer fallo real. Si no hace falta código, no programarlo.
+
+### R2 · Adquisición, archivo y continuidad de la fase 3
+
+Orden de comprobación sobre lo existente, sin descargas masivas.
+
+1. PLACSP por periodo del paquete y canal, BDNS por fecha de concesión y ámbito de impacto, BORME por publicación y provincia registral. Separar anual de mensual, inscripción de publicación y concesión de pago. Contrastar la vía histórica BOE/BORME de Agent con el índice de MCP antes de duplicarla.
+2. Publicidad, convenios, presupuestos, cuentas e inventarios. Identificar si hay cortes discretos o series y qué desglose se publicó. No unir por nombre, trimestre o igualdad de importes.
+3. Fiscalización, recursos y otras rutas ya inventariadas. Diferenciar URL descubierta, original admitido y serie conciliada. Respetar los fallos de descarga ya documentados, sin repetirlos sin evidencia nueva.
+
+**Cierre por distribución.** Original permitido o localizador conservable, huella y versión, fila o página, periodo y huecos verificables. Comprobar reanudación, idempotencia, corrección, fallo y recuperación en copia aislada. Ante HTTP 200 incompleto o páginas mezcladas conservar el último corte válido, separar comprobación de aceptación, evitar bajas ficticias y registrar una alerta hasta recuperación coherente. Validar lectura MCP autenticada positiva y negativa limitada. Aplicar caducidad y minimización. Si el proveedor impide una prueba, anotar el bloqueo y qué conclusión impide. No declarar completa esa fuente.
+
+### R3 · Dar acceso a lo ya verificado
+
+Para cada pregunta de R4 trazar catálogo, herramienta, permisos, archivo, consulta, versión y cita en mesa manual y agente. Comparar ambos con la respuesta directa del MCP sobre el mismo corte. Distinguir acceso denegado, serie ausente, dato parcial, consulta fallida, página vacía y ausencia con cobertura acreditada. Un archivo anual nunca amplía automáticamente una pregunta mensual.
+
+**Cierre.** El usuario puede saber qué se consultó y qué falta, abrir la referencia y guardar una prueba sin JSON ni identificadores previos. Si una capacidad existe pero falta autorización, registrar el cambio mínimo propuesto sin aplicarlo. No rediseñar pantallas ni añadir conectores para ocultar ese fallo.
+
+### R4 · Descubrimiento y contraste de la fase 4
+
+Fijar primero población, periodo, exclusiones y orden de selección. Reutilizar los [cinco procedimientos](research-prompts.md). Empezar por descubrir empresas con adjudicaciones de varios organismos y cruzar concesiones individuales con NIF acreditado antes de paginar. Añadir relaciones societarias solo con acto, fecha y alcance. Verificar después concentración y posible fraccionamiento, concurrencia y alternancia, publicidad y evolución contractual. Contrastar al menos un convenio, una concesión y un informe de fiscalización si hay originales compatibles. Si no, delimitar el vínculo que falta.
+
+**Cierre.** Para cada procedimiento registrar universo elegible, examinados, excluidos por motivo, denominador y referencias reproducibles. Exigir un control positivo, un rechazo justificado y una explicación alternativa. Probar homónimos, versiones repetidas, UTE, lotes y ausencia de NIF. No atribuir el importe de la UTE a sus miembros, extrapolar vigencia ni sumar fases del gasto. Verificar desde la mesa una hipótesis, evidencia favorable y contraria o ausente, y decisión editorial humana. Ningún patrón equivale a delito.
+
+### R5 · Evaluación ciega de la fase 5 y decisión de cierre
+
+Recuperar primero los ensayos existentes. Si faltan controles, completar solo esos huecos. Fijar antes de ejecutar tres encargos inéditos de materias y territorios distintos, uno insuficientemente documentado. Reservar las respuestas y los originales de contraste al evaluador. Comparar el sistema anterior y el actual con el mismo corte, modelo, permisos y presupuesto. Si falta la línea base declararlo, sin inventar ahorro. Medir tiempo, llamadas repetidas, tokens, coste, búsquedas generales y aciertos de identidad, fechas, cifras y citas. No consumir servicios de pago sin autorización.
+
+**Cierre.** Cero búsquedas generales cuando basten fuentes registradas. Toda salida web requiere laguna concreta y presupuesto. Cero afirmaciones cuantitativas sin respaldo, referencias reabribles y abstención motivada en el caso insuficiente. Registrar fallos sin sustituir el caso. Dejar un informe final con lo demostrado, lo bloqueado y lo descartado. El cierre se refiere al ámbito probado. Una excepción que impida un criterio exige decisión expresa de Jesús.
+
+## Disciplina de ejecución
+
+- Un único paso activo. Antes de trabajar indicar código R, desviación, prueba y condición de parada. Cada cambio debe resolver una brecha documentada. Si la prueba ya existe y es equivalente, referenciarla.
+- Al acabar registrar revisión, entrada real, evidencia, resultado, lagunas, coste, estado y siguiente paso en este documento. Mantener el plan nacional enlazado y sincronizado. No pasar a la fase siguiente por haber fusionado una PR.
+- Ante bloqueo, continuar solo con comprobaciones independientes del mismo paso. Si se agotan, pedir decisión. Toda propuesta nueva va a una lista de espera, con motivo, coste y efecto. Solo Jesús puede aprobar cambiar prioridad o alcance. Registrar literalmente la decisión y actualizar la versión antes de ejecutarla.
+- En espera quedan CENDOJ y nuevas fuentes judiciales, cargas históricas masivas, agregados PLACSP, Kubernetes, disco de copias, producción y nuevas funciones de interfaz sin brecha demostrada. Ninguna autorización previa de despliegue se hereda de otra entrega. No perfilar personas ni publicar información privada.
+- «Continúa» significa avanzar en el siguiente punto abierto de este plan. La publicación, integración, cambios de permisos y activación se autorizan por separado.
+
+## Registro de control
+
+| Paso | Estado | Evidencia y siguiente acción |
+|---|---|---|
+| Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
+| R1 | Matriz entregada, cierre en revisión | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). Contrastar las tres rutas sin selección histórica efectiva. |
+| R2 | En espera | Depende de R1. |
+| R3 | En espera | Depende de R2. |
+| R4 | En espera | Depende de R3. |
+| R5 | En espera | Depende de R4. |
+
+### R1 · 29/12/2026 · revisión documental 1
+
+Base de trabajo MCP 4f42527, plan original 62f0085 y Agent b080d92. La desviación era equiparar fichas, herramientas, descargas y cobertura. Se cruzaron 51 fichas, 62 manifiestos, ejecutables, pruebas previas y consultas acotadas. De 116 filas, 42 carecen de ficha propia, 82 admiten histórico y 62 lo han demostrado en alguna muestra. Se documentan 32 rutas incrementales y 56 consultas positivas. No se acredita continuidad completa. [Evidencia, límites y registro por fase](r1/adquisicion.md).
+
+Coste del pase de validación de la matriz, 178 pruebas seleccionadas con cinco repeticiones de red acotadas, sin cargas masivas ni servicios de pago. Una consulta BDNS por nombre agotó el plazo. Quedan permisos efectivos sin evaluar y tres de seis rutas del lanzador sin selección histórica acreditada. Revisar estos límites y la condición de cierre antes de cambiar de paso. R2–R5 permanecen en espera.

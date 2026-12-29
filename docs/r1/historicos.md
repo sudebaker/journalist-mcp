@@ -1,5 +1,7 @@
 # R1 · Inventario histórico y acceso efectivo
 
+> Corte anterior. Véase la [revisión posterior por distribución](adquisicion.md) para el estado vigente de R1.
+
 29/12/2026 · [Auditoría general](README.md) · MCP sobre cdac6be
 
 **Se localizaron 72 enlaces oficiales de PLACSP. La cobertura almacenada en Matón sigue sin medirse.** En la instalación local examinada no se encontraron los archivos ni los índices necesarios para ejecutar los planes de mantenimiento. Se distingue cada entorno para que la ausencia de datos en uno no se proyecte sobre otro.

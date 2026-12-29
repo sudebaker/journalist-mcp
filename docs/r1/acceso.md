@@ -1,5 +1,7 @@
 # R1 · Acceso desde el catálogo hasta la mesa
 
+> Corte anterior. Véase la [revisión posterior por distribución](adquisicion.md) para el estado vigente de R1.
+
 Ensayo del 29/12/2026 en Chiqui. MCP sobre 98907a4 y [Agent b080d92](https://github.com/sudebaker/journalist-agent/tree/b080d92). [Continuar en Matón](maton.md).
 
 **La sesión local con el perfil osint-es no puede iniciar la ruta oficial de la mesa.** Entre las [19 herramientas anunciadas](historicos.md) falta official_sources, que [Agent comprueba antes de consultar](https://github.com/sudebaker/journalist-agent/blob/b080d92/internal/desk/official.go). La sesión de Matón podría tener otra configuración. Verificar su listado antes de proponer cambios.

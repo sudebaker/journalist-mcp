@@ -1,6 +1,10 @@
 # R1 · Auditoría de fuentes y capacidades de Journalist
 
-Corte del 29/12/2026. **R1 sigue abierta.** Este anexo usa el resumen del plan de retorno facilitado por el responsable. Falta cotejar sus criterios íntegros con el commit local de Matón `62f0085`. Se han examinado [MCP cdac6be](https://github.com/sudebaker/journalist-mcp/tree/cdac6bee22cab455b8286d709383464045f951cb) y [Agent b080d92](https://github.com/sudebaker/journalist-agent/tree/b080d92a59664e085c692ac14f8e1dfb27d59887). El inventario del piloto y sus permisos efectivos siguen sin medir.
+**[Matriz de adquisición histórica](adquisicion.md) · [116 distribuciones](adquisicion.csv) · [Denominadores](denominadores.csv)**
+
+29/12/2026 · [R1 en revisión de cierre](../retorno-plan.md). Esta revisión incorpora el texto del plan 62f0085 y conserva los primeros inventarios como evidencia. La capacidad del sistema se evalúa por distribución, ámbito y prueba reproducible. Una instalación solo aporta observaciones fechadas.
+
+## Primera pasada sobre el catálogo
 
 [Inventario histórico y acceso efectivo](historicos.md) · 72 enlaces PLACSP y 19 herramientas anunciadas en la sesión local.
 
@@ -64,4 +68,4 @@ python -m pytest -q -rs tests/common/test_{official_sources,listing_coverage,agr
 
 Para repetir las comprobaciones de descarga, seleccionar en cortes.csv las seis filas ensayadas. Hacer una petición HTTPS por URL, sin seguir redirecciones, con máximo de 12 segundos y 5 MiB. Comparar SHA-256 solo al completar el fichero. La coincidencia acredita los bytes recibidos. Quedan por comprobar el archivo local y la respuesta al periodista.
 
-**Pendiente de R1 en Matón.** Con el plan íntegro y acceso de lectura al inventario de Matón, contrastar primero los paquetes PLACSP, los días BDNS y BORME y las ediciones documentales. Para cada ámbito registrar intervalo solicitado, universo oficial conocido o desconocido, originales descargados, ediciones admitidas, datos consultables, última comprobación, huecos, incidencias y recuperación observada. Usar el modo plan del operador para los trabajos existentes y la lectura de colas para documentos. Sin aplicar renovaciones. Contrastar después con permisos y resultados de la mesa. No se declara cerrada R1 ni se inicia R2.
+**Actualización.** La [matriz de adquisición](adquisicion.md) amplía esta primera pasada. En matriz.csv, las columnas hasta clasificacion mantienen la correspondencia con el catálogo original. Las columnas con sufijo r1 y la columna pista incluyen la revisión de las rutas sin ficha. El [procedimiento local](maton.md) queda como referencia de laboratorio.

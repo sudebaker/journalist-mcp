@@ -1,25 +1,16 @@
-# R1 · Comprobaciones pendientes en Matón
+# R1 · Procedimiento opcional de laboratorio en Matón
 
-Objetivo del primer pase: medir lo que quedó registrado por canal, mes y provincia, incluso si se desconoce dónde están los trabajos programados. Después se comprueban los archivos, las alertas y el acceso del periodista. [Resultados de Chiqui](acceso.md).
+La [auditoría de capacidades](adquisicion.md) incorpora el plan original y los resultados de la comparación. Este procedimiento previo solo describe un diagnóstico local. No mide la cobertura del sistema. El lector de BDNS observado tenía acceso a latest, sin acceso acreditado a snapshot. En PLACSP no se observó acceso a package_check. Ante falta de permiso, registrar NE sin ampliar privilegios.
 
-## 1. Recuperar la auditoría sin perder el plan local
+## 1. Preparar una revisión aislada
 
-En el worktree de Matón, comprobar que la rama es `docs/retorno-plan`, que contiene `62f0085` y que no hay cambios locales. La rama remota de Chiqui parte de `cdac6be`. Para probar la auditoría se puede usar un worktree temporal y dejar intacta la rama local.
+Usar una copia de revisión, sin mezclar el worktree de Matón con el de la auditoría. El texto de 62f0085 ya está incorporado en la documentación publicada. La conciliación de historiales de Git es independiente.
 
 ```bash
-cd ~/Proyectos/worktrees/jm-plan-retorno
-git status -sb
-git show --stat 62f0085
-git fetch origin docs/retorno-plan
-git log --oneline --left-right HEAD...origin/docs/retorno-plan
 umask 077
 R1=$(mktemp -d "$HOME/journalist-r1.XXXXXXXX")
-git worktree add --detach "$R1/revision" origin/docs/retorno-plan
-cd "$R1/revision"
 git rev-parse HEAD > "$R1/revision.txt"
 ```
-
-Antes de cerrar R1, leer `docs/retorno-plan.md` del worktree original y contrastar cada criterio. Para reunir ambos historiales, desde la rama local limpia revisar el diff e integrar mediante `git merge origin/docs/retorno-plan`. Si hay conflictos, resolverlos conservando el plan y sus referencias. Comprobar que `git merge-base --is-ancestor 62f0085 HEAD` tiene éxito y revisar el resultado antes de publicar. No hace falta integrar para ejecutar los pasos siguientes.
 
 ## 2. Medir registros sin descargar datos
 
