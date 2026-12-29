@@ -1,0 +1,25 @@
+canal,año,corte,lote_anual,meses_listados,meses_procesados,lotes_con_control,ultimo_control_utc,balance,meses_ausentes_mcp
+placsp_profiles,2012,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2013,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2014,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2015,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2016,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2017,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2018,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2019,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2020,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2021,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2022,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2023,transcurrido,,0,0,0,,hueco,12
+placsp_profiles,2024,transcurrido,54,0,0,0,,anual,0
+placsp_profiles,2025,transcurrido,,12,12,0,,solapamiento,0
+placsp_profiles,2026,abierto,,12,12,12,2026-12-25 12:55:50.218762,solapamiento,0
+placsp_minor,2018,transcurrido,,0,0,0,,hueco,12
+placsp_minor,2019,transcurrido,,0,0,0,,hueco,12
+placsp_minor,2020,transcurrido,,0,0,0,,hueco,12
+placsp_minor,2021,transcurrido,,0,0,0,,hueco,12
+placsp_minor,2022,transcurrido,,0,0,0,,hueco,12
+placsp_minor,2023,transcurrido,,0,0,0,,hueco,12
+placsp_minor,2024,transcurrido,53,0,0,1,2026-12-25 13:14:45.809816,anual,0
+placsp_minor,2025,transcurrido,,12,12,0,,solapamiento,0
+placsp_minor,2026,abierto,,12,12,12,2026-12-25 12:51:46.56678,solapamiento,0

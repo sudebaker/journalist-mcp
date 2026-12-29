@@ -1,0 +1,38 @@
+# R2 · Huecos, vigencia y conservación de PLACSP
+
+29/12/2026 · Base 541924c · [Ensayos](placsp.md) · [Balance por canal y año](placsp-cobertura.csv) · [Evidencia por paquete](placsp.csv)
+
+**Hay 18 combinaciones de canal y año sin adquisición acreditada.** Hacienda enumera un ZIP anual para cada una. Se desconoce su contenido efectivo. Los otros cuatro anuales sin lote se solapan con meses procesados.
+
+| Canal | Años sin lote | 2024 | 2025 | 2026 abierto |
+|---|---|---|---|---|
+| [Perfiles 643](https://www.hacienda.gob.es/es-ES/GobiernoAbierto/Datos%20Abiertos/Paginas/LicitacionesContratante.aspx), excluidos menores | 2012–2023 (12) | Anual 54 | 12 mensuales | 12 mensuales |
+| [Menores 1143](https://www.hacienda.gob.es/es-ES/GobiernoAbierto/Datos%20Abiertos/Paginas/ContratosMenores.aspx) | 2018–2023 (6) | Anual 53 | 12 mensuales | 12 mensuales |
+
+Antes del inicio de cada serie no se cuentan huecos. Para 2024 solo figura el anual. En 2025 y 2026 se cuentan los meses una sola vez, sin dar por demostrada su equivalencia con el anual. La descripción de Hacienda menciona los meses del año en curso, pero ambos directorios aún enlazaban también los de 2025. No se presupone que esa ventana vaya a mantenerse.
+
+## Cómo se contrastó
+
+1. Leer ambos directorios con [catalogue](../../tools/procurement/inventory.py) y filtrar los ZIP del prefijo de cada canal. Coincidieron los 39 y 33 enlaces de [R1](../r1/placsp.csv) con las URL del [catálogo](../../tools/procurement/catalog.py) y las de R2. Cruzar por canal, periodo, frecuencia y URL. Agrupar por canal y año, contar meses distintos y separar el lote anual. De 72 enlaces, 50 tienen lote y huella. Los campos vacíos del balance indican ausencia de evidencia.
+2. Consultar solo las cabeceras de los primeros anuales, perfiles 2012 y menores 2018. En ambos casos la conexión se reinició antes de la respuesta HTTP. Sin fecha, tamaño ni confirmación de disponibilidad. No se repitieron los intentos fallidos de 2024 y enero de 2025. Ningún cuerpo ZIP solicitado.
+3. En PostgreSQL 16 desechable, aplicar el esquema y cargar exclusivamente los dos canales y los 50 metadatos de lote como oficiales procesados, sin originales ni filas de expedientes. Consultar por MCP autenticado con lector limitado a los lotes. Para cada fila del balance llamar a `procurement_coverage` con `dataset=canal`, `period=año` como texto y `limit=1`. Comparar el resumen completo con los periodos del CSV y la huella de la primera fila cuando exista. En ambos canales se rechazó mezclar 2025 con enero de 2025 en la misma consulta.
+
+Las 24 consultas anuales devolvieron `coverage_status=unknown`. En 2024 se seleccionó un anual por canal y en 2025 y 2026 los doce meses de cada canal. En los 18 casos con `archive_import_status=none`, la [consulta](../../tools/procurement/query.py) propone los doce meses por defecto. La columna `meses_ausentes_mcp` cuenta esos elementos de `recommended_missing_periods`. **Ninguno de los 216 meses figura en los directorios.** No usar esa lista como cola de descarga. Para esos años la referencia comprobable es el enlace anual.
+
+## Qué vigencia se puede afirmar
+
+Hacienda publica diariamente cambios del día anterior. El periodo corresponde a publicaciones o actualizaciones, y un expediente puede reaparecer. Los órganos se incorporaron progresivamente a la plataforma. Una serie de paquetes sin huecos tampoco demostraría que cada organismo está cubierto desde el primer año. En menores, el [artículo 63.4 de la LCSP](https://www.boe.es/buscar/act.php?id=BOE-A-2017-12902#a63) prevé publicación al menos trimestral y exceptúa los de valor estimado inferior a 5.000 euros pagados por anticipo de caja fija o sistema similar. La frecuencia diaria del canal no implica publicación inmediata de cada contrato.
+
+- Hay 25 lotes sin control registrado, perfiles 2024 y los 24 mensuales de 2025. La admisión por recibo permite reproducir una versión, sin comprobar el servidor.
+- Menores 2024 y los 24 meses de 2026 tienen un control inicial de descarga por lote. El balance muestra el máximo por canal y año. Ambos diciembres se comprobaron el 25/12. Siguen abiertos, al igual que los anuales de 2026. No se acredita que incluyan los cambios hasta el 28/12 ni que falten cambios concretos.
+- Ninguno de los 50 lotes acredita una revalidación posterior. El [mantenimiento mensual](../../tools/maintenance.py) distingue control desconocido, renovación vencida y fallo. El umbral configurable `max_age_hours` marca cuándo revisar. No fija la duración de la publicación ni la de la copia. Sin política aplicada y sin verificar el archivo no se asigna un estado operativo de caducidad.
+
+## Qué puede conservarse y con qué límites
+
+Las distribuciones ZIP de [perfiles](https://datos.gob.es/es/catalogo/e05250001-licitaciones-publicadas-en-los-perfiles-del-contratante-ubicados-en-la-plataforma-de-contratacion-del-sector-publico-excluyendo-los-contratos-menores) y [menores](https://datos.gob.es/es/catalogo/e05250001-contratos-menores-publicados-en-los-perfiles-del-contratante-ubicados-en-la-plataforma-de-contratacion-del-sector-publico-desde-el-1-de-enero-de-2018) remiten al [aviso legal de Hacienda](https://www.hacienda.gob.es/es-ES/Paginas/Avisolegal.aspx). Permite reproducir y transformar los documentos sujetos a sus condiciones. Al reutilizarlos hay que citar al Ministerio de Hacienda, indicar la última actualización cuando conste, mantener los metadatos de fecha y condiciones, respetar el sentido de los datos y evitar sugerir respaldo ministerial. El control local no sustituye la fecha del editor.
+
+El [artículo 63.1 de la LCSP](https://www.boe.es/buscar/act.php?id=BOE-A-2017-12902#a63) establece al menos cinco años de acceso público a la información del perfil y contempla solicitudes sobre expedientes anteriores. Hacienda no garantiza la continuidad del formato o contenido. Ese mínimo no garantiza recuperar un ZIP idéntico ni determina cuánto tiempo debe guardarlo Journalist.
+
+Para el contraste se mantienen los localizadores, huellas, versiones, fechas y referencias de fila ya documentados. El [lector Atom](../../tools/procurement/parser.py) distingue retiradas explícitas. La ausencia de un enlace no prueba una retirada. Si se autoriza conservar originales y rectificaciones, restringir el acceso y distinguir la edición histórica de la vigente. Aplicar [minimización y limitación del plazo de conservación](https://www.aepd.es/derechos-y-deberes/cumple-tus-deberes/principios) cuando haya datos personales.
+
+**R2 sigue abierta.** Falta comprobar en aislamiento la caducidad, la retirada y el tratamiento de las copias y referencias tras una baja en ambos canales. No se ha fijado un plazo de conservación de originales ni ampliado la retención. La disponibilidad de los anuales pendientes y la vigencia remota requieren nueva evidencia antes de repetir los controles fallidos.

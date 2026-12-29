@@ -1,6 +1,6 @@
 # R2 · PLACSP por canal y periodo de publicación
 
-29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql)
+29/12/2026 · [Plan de retorno](../retorno-plan.md) · MCP c78dfc0 · [72 paquetes y sus evidencias](placsp.csv) · [Consulta de contraste](placsp.sql) · [Huecos, vigencia y conservación](placsp-cobertura.md)
 
 **Adquisición histórica acreditada para 50 paquetes. Protección de la renovación mensual verificada en ambos canales en pruebas aisladas.** La [corrección de R2](#protección-de-la-renovación-mensual) conserva la última referencia válida ante pérdidas de observaciones y reaparición de versiones superadas. La [admisión anual unificada](#admisión-anual-unificada) conserva el original y permite volver a admitirlo en ambos canales. La [aceptación explícita](#aceptación-explícita-de-una-rectificación-anual) permite conservar las dos ediciones en el mismo índice. Sigue pendiente acreditar la continuidad real por periodo. Los fallos del ensayo inicial se reprodujeron con datos sintéticos, sin atribuirlos al editor.
 
@@ -27,7 +27,7 @@ Se contrastó el [registro de ensayos](placsp.sql) en lectura con el calendario 
 - La admisión indica cuándo se registró el lote. El último control procede de `package_check`. Los 25 controles apuntan al lote correspondiente y son descargas iniciales. Ninguno acredita revalidación posterior. En los otros 25 la fecha de control queda vacía. En los 22 sin lote se dejan vacíos también los campos de adquisición. No se asigna un cero a los datos desconocidos.
 - En perfiles 2024, el [ensayo previo](../r1/adquisicion.md#comprobaciones-que-cambian-la-decisión) superó el límite ordinario de expansión y se admitió mediante recibo como lote 54. [La admisión anual](../../tools/procurement/annual.py) verifica el recibo y la huella sin generar un control remoto. Menores 2024, lote 53, sí tiene una descarga registrada.
 - Las cuatro solicitudes HEAD a 2024 y enero de 2025, una por frecuencia y canal, terminaron con conexión reiniciada. No se pudo cotejar tamaño o fecha actual del editor. No se descargaron cuerpos ZIP ni se renovó la vigencia de ningún paquete.
-- Se preservan localizadores y metadatos técnicos sin nombres de personas, expedientes, credenciales ni rutas privadas. La licencia, retirada y plazo de conservación de originales siguen por verificar. Las copias temporales de prueba se descartaron. No se amplió la retención del archivo.
+- Se preservan localizadores y metadatos técnicos sin nombres de personas, expedientes, credenciales ni rutas privadas. En este primer ensayo quedaron pendientes las condiciones de reutilización, retirada y conservación. Las copias temporales de prueba se descartaron. No se amplió la retención del archivo.
 
 ## Ensayo inicial antes de la corrección
 
@@ -255,4 +255,4 @@ El [ensayo anual actualizado](../../tests/procurement/placsp_annual_smoke.py) us
 
 Pasaron las cuatro combinaciones y las 84 pruebas con 58 subpruebas de la selección de regresión. El ensayo mensual siguió pasando y la revisión independiente reprodujo el informe sintético anterior. Se aplicó dos veces la migración a una base de prueba poblada con el esquema anterior, conservando el lote y su control. Se utilizaron PostgreSQL 16, HTTP y MCP aislados.
 
-**R2 sigue abierta.** Quedan por contrastar la cobertura efectiva por periodo, la vigencia y las condiciones de conservación. No se ha ampliado el recuento de 50 paquetes.
+**R2 sigue abierta.** El [contraste de cobertura](placsp-cobertura.md) identifica 18 huecos de canal y año y cuatro solapamientos anuales. Se mantienen los 50 paquetes acreditados sin confirmar su vigencia remota.

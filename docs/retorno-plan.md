@@ -82,7 +82,7 @@ Recuperar primero los ensayos existentes. Si faltan controles, completar solo es
 |---|---|---|
 | Diagnóstico | Documentado | Lectura de planes, catálogo, código, documentación de pruebas y ensayos previos. Sin nueva auditoría de datos en vivo. |
 | R1 | Cerrada · 29/12/2026 | [116 distribuciones por ámbito](r1/adquisicion.csv), [350 celdas](r1/matriz.csv) y [denominadores](r1/denominadores.csv). [Verificación de criterios y de las seis rutas](r1/cierre.md). |
-| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. Pendientes cobertura, vigencia y conservación. |
+| R2 | En curso | [PLACSP por canal y periodo](r2/placsp.md). Protección mensual verificada en aislamiento. [Aceptación anual en el mismo índice](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual) verificada en aislamiento. [18 huecos de canal y año](r2/placsp-cobertura.md). Pendientes vigencia remota y tratamiento de bajas y caducidad. |
 | R3 | En espera | Depende de R2. |
 | R4 | En espera | Depende de R3. |
 | R5 | En espera | Depende de R4. |
@@ -134,3 +134,9 @@ Coste de dos ejecuciones aisladas con PostgreSQL 16 y MCP local, sin descargas o
 Sobre a6a2f06 se implementó la [aceptación revisada de perfiles y menores](r2/placsp.md#aceptación-explícita-de-una-rectificación-anual). La decisión y la evidencia se vinculan al ZIP vigente y al revisado. Cuatro combinaciones sintéticas de 2024 acreditan recuperación tras fallo, conservación de las dos ediciones, citas MCP y repetición sin duplicados. La descarga directa no aprueba rectificaciones.
 
 Coste de ensayos aislados en PostgreSQL 16, HTTP y MCP. Pasaron 84 pruebas y 58 subpruebas. La migración se probó dos veces con datos sintéticos del esquema anterior. Sin despliegue, descargas oficiales ni aceptación de ediciones reales. R2 sigue en PLACSP. Próximo punto, contrastar los huecos por periodo y los límites de vigencia y conservación sin cargas masivas.
+
+### R2 · 29/12/2026 · Cobertura histórica de PLACSP
+
+Sobre 541924c, el [contraste por canal y año](r2/placsp-cobertura.md) distingue 18 años sin lote entre ambos canales y cuatro anuales solapados con meses procesados. Los 216 meses que MCP marca como ausentes en esos 18 casos carecen de enlace mensual en los directorios. Se documentaron las condiciones de reutilización y los límites de conservación.
+
+Coste de consulta documental, dos directorios, dos HEAD sin respuesta HTTP y 24 consultas anuales y dos negativas en MCP y PostgreSQL 16 aislados. Sin cuerpos ZIP, cambios de aplicación ni despliegue. Los 50 lotes siguen sin revalidación acreditada. R2 sigue en PLACSP. Próximo contraste en aislamiento, caducidad y retirada en ambos canales, incluidas las copias y referencias históricas.
