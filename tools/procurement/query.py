@@ -187,7 +187,14 @@ def shape(tool,a):
             if len(tokens(name).replace(" ", "")) < 3 or len(periods) != 1 or q.get("modifications_only"):
                 raise RecoverableQueryError("winner_name needs three letters or digits, one package and no modifications_only")
             q["winner_name"] = name
-        if not any((q.get("winner_name"),q["title"],q["nuts"],q["folder_id"],q.get("modifications_only"))):
+        if any(k in a for k in ("geo_area","geo_city","geo_role")):
+            from .geography import validate
+            q["geo_role"] = string(a, "geo_role", True, 9)
+            q["geo_area"] = string(a, "geo_area", True, 4)
+            if "geo_city" in a:
+                q["geo_city"] = string(a, "geo_city", True, 100)
+            validate(q, RecoverableQueryError)
+        if not any((q.get("geo_area"),q.get("winner_name"),q["title"],q["nuts"],q["folder_id"],q.get("modifications_only"))):
             raise RecoverableQueryError("supply at least one search filter")
     if tool=="party":
         q["scheme"]=string(a,"scheme",True,50)
@@ -298,9 +305,16 @@ def build(tool,q,index=None):
             sql+=(" AND (r.source_updated_at < %s OR r.source_updated_at IS NULL OR "
                   "(r.source_updated_at = %s AND (r.source_id,r.content_sha256) > (%s,%s)))")
             params.extend([updated,updated,source_id,sha])
+    if q.get("geo_area"):
+        from .geography import scoped, WINNER_SCOPE
+        sql = scoped(sql, params, q)
+        if not q.get("winner_name"):
+            return sql+" ORDER BY v.source_updated_at DESC NULLS LAST,v.source_id,v.version_sha256 LIMIT %s OFFSET %s", params+[q["limit"]+1,q["offset"]]
     if q.get("winner_name"):
         from .winner_search import MATCHES, tokens
-        return MATCHES.replace("{scoped}",sql), params+[" "+tokens(q["winner_name"])+" ",q["limit"]+1,q["offset"]]
+        template = MATCHES.replace("{locations}", ", v.matched_locations" if q.get("geo_area") else "")
+        template = template.replace("{place_filter}", WINNER_SCOPE if q.get("geo_area") else "")
+        return template.replace("{scoped}",sql), params+[" "+tokens(q["winner_name"])+" ",q["limit"]+1,q["offset"]]
     sql+=" ORDER BY r.source_updated_at DESC NULLS LAST,r.source_id,r.content_sha256 LIMIT %s OFFSET %s"
     return sql,params+[q["limit"]+1,q["offset"]]
 
@@ -376,6 +390,11 @@ def query(conn,tool,q):
             "applied_filters":applied,
             "coverage_status":"unknown","note":NOTE,"rows":bounded,"count":len(bounded),
             "has_more":more,"next_offset":q["offset"]+len(bounded) if more else None}
+    if q.get("geo_area"):
+        result["note"] += (" Ubicación publicada del comprador por código postal español."
+                           if q["geo_role"] == "buyer" else
+                           " Lugar de ejecución declarado en proyecto o lote. No extender a los demás lotes.")
+        result["note"] += " Se excluyen ubicaciones sin datos suficientes. La localidad no acredita código municipal."
     if q.get("winner_name"):
         result["note"] += (" Candidatas por palabras de la denominación. Solo ganadoras con un identificador"
                            " NIF o CIF de formato SA/SL. valid_control comprueba el dígito, no la identidad."

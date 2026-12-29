@@ -12,7 +12,7 @@ def tokens(text):
 # lots. Never project unrelated co-winners or imply their award belongs to a match.
 MATCHES = """
 SELECT v.source_id, v.version_sha256, v.source_updated_at, v.folder_id, v.status_code,
-       v.record_kind, v.title, v.source_url, v.buyer, hits.matched_winners
+       v.record_kind, v.title, v.source_url, v.buyer{locations}, hits.matched_winners
 FROM ({scoped} OFFSET 0) v
 CROSS JOIN LATERAL (
  SELECT jsonb_agg(jsonb_build_object(
@@ -23,6 +23,7 @@ CROSS JOIN LATERAL (
  WHERE jsonb_array_length(w->'identifiers')=1
    AND w->'identifiers'->0->>'scheme' IN ('NIF','CIF')
    AND w->'identifiers'->0->>'value' ~ '^[AB][0-9]{8}$'
+   {place_filter}
    AND strpos(' ' || regexp_replace(translate(lower(w->>'name'),'áéíóúü','aeiouu'),
                                     '[^a-zñ0-9]+',' ','g') || ' ', %s)>0
 ) hits
