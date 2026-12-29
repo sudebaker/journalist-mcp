@@ -1,0 +1,63 @@
+nombre,manifiesto,grupos,fichas,literales_go_desk
+administrative_agreements,tools/administrative_agreements/tool.yaml,agreement-research,cataluna.convenios,documentary.go official.go
+audit_log,tools/audit_log/tool.yaml,ocu-investigacion,,
+audit_reports,tools/audit_reports/tool.yaml,audit-research,cyl.fiscalizacion estado.fiscalizacion navarra.fiscalizacion madrid.fiscalizacion cataluna.fiscalizacion galicia.fiscalizacion euskadi.fiscalizacion balears.fiscalizacion asturias.fiscalizacion clm.fiscalizacion andalucia.fiscalizacion aragon.fiscalizacion canarias.fiscalizacion valencia.fiscalizacion,documentary.go official.go original.go publisher.go regional.go
+bdns_fetch,tools/bdns/tool.yaml,ocu-investigacion osint-es,,
+bdns_search,tools/bdns_search/tool.yaml,ocu-investigacion osint-es procurement-research,estado.bdns,explore.go
+boe_fetch,tools/boe/tool.yaml,ocu-investigacion osint-es,,
+boe_search,tools/boe_search/tool.yaml,ocu-investigacion osint-es,,
+borme_fetch,tools/borme/tool.yaml,ocu-investigacion osint-es,,
+borme_search,tools/borme_search/tool.yaml,ocu-investigacion osint-es procurement-research,estado.borme,archive.go explore.go hypotheses.go sources.go
+browser_scraper,tools/browser_scraper/tool.yaml,ocu-investigacion osint-es default,,
+budget_execution,tools/budget_execution/tool.yaml,budget-research,hacienda.cimca igae.estado.2025,documentary.go official.go
+case_evidence,tools/case_evidence/tool.yaml,ocu-investigacion,,
+ckan_fetch,tools/ckan/tool.yaml,,,
+cohesion_fetch,tools/cohesion/tool.yaml,,,
+communication_graph,tools/communication_graph/tool.yaml,,,
+contratacion_fetch,tools/contratacion/tool.yaml,ocu-investigacion osint-es,,
+contratacion_search,tools/contratacion_search/tool.yaml,ocu-investigacion osint-es,,
+crawl4ai_render,tools/crawl4ai/tool.yaml,ocu-investigacion osint-es default,,
+cross_reference,tools/cross_reference/tool.yaml,ocu-investigacion,,
+datetime,tools/datetime_tool/tool.yaml,ocu-investigacion osint-es default,,
+datosgob_fetch,tools/datosgob/tool.yaml,,,
+document_fingerprint,tools/document_fingerprint/tool.yaml,,,
+doue_search,tools/doue_search/tool.yaml,osint-es,,
+echo,tools/echo/tool.yaml,default,,
+entity_resolution,tools/entity_resolution/tool.yaml,,,
+financial_flow,tools/financial_flow/tool.yaml,,,
+forensic_ingest,tools/forensic_ingest/tool.yaml,ocu-investigacion,,
+fts_fetch,tools/fts/tool.yaml,,,
+geolocation_mapper,tools/geolocation_mapper/tool.yaml,,,
+institutional_ads,tools/institutional_ads/tool.yaml,advertising-research,cataluna.publicidad,archive.go explore.go hypotheses.go
+public_entities,tools/invente/tool.yaml,entity-research,igae.invente,documentary.go official.go official_ids.go
+list_sources,tools/list_sources/tool.yaml,,,
+local_accounts,tools/local_accounts/tool.yaml,local-accounts,hacienda.bdgel hacienda.conprel.definitiva,documentary.go official.go official_local.go
+memgraph_query,tools/memgraph_query/tool.yaml,ocu-investigacion,,
+metadata_extractor,tools/metadata_extractor/tool.yaml,,,
+official_sources,tools/official_sources/tool.yaml,official-catalog,,documentary.go official.go
+opensearch_query,tools/opensearch_query/tool.yaml,ocu-investigacion,,
+generate_report,tools/pdf_reports/tool.yaml,,,
+procurement_anomalies,tools/procurement_anomalies/tool.yaml,procurement procurement-research,,explore.go
+procurement_appeals,tools/procurement_appeals/tool.yaml,procurement-appeals,tacrc.recursos tacp_md.recursos tarc_an.recursos tacpa.recursos oarc.recursos tarccyl.recursos tacpc.recursos cjex.recursos tacgal.recursos tccsp.recursos tacpn.recursos,documentary.go official.go official_ids.go original.go
+procurement_company_discovery,tools/procurement_company_discovery/tool.yaml,procurement-research,,explore.go
+procurement_company_dossier,tools/procurement_company_dossier/tool.yaml,procurement-research,,explore.go
+procurement_concentration,tools/procurement_concentration/tool.yaml,procurement procurement-research,,explore.go
+procurement_contract,tools/procurement_contract/tool.yaml,procurement procurement-research,,explore.go source.go
+procurement_coverage,tools/procurement_coverage/tool.yaml,procurement procurement-research,estado.placsp,explore.go
+procurement_evidence,tools/procurement_evidence/tool.yaml,procurement procurement-research,,explore.go source.go
+procurement_party,tools/procurement_party/tool.yaml,procurement procurement-research,hacienda.bdgel hacienda.conprel.definitiva,explore.go query_plan.go
+procurement_price_comparison,tools/procurement_price_comparison/tool.yaml,procurement procurement-research,,explore.go
+procurement_search,tools/procurement_search/tool.yaml,procurement procurement-research,estado.placsp,explore.go sources.go
+procurement_split_detection,tools/procurement_split_detection/tool.yaml,procurement procurement-research,,explore.go
+procurement_supplier_profile,tools/procurement_supplier_profile/tool.yaml,procurement procurement-research,,explore.go
+pscp_fetch,tools/pscp/tool.yaml,,,
+rustfs_storage,tools/rustfs_storage/tool.yaml,ocu-investigacion osint-es default,,
+searxng_search,tools/searxng_search/tool.yaml,ocu-investigacion osint-es default,,
+stego_detector,tools/stego_detector/tool.yaml,,,
+ted_fetch,tools/ted/tool.yaml,ocu-investigacion osint-es,,
+ted_search,tools/ted_search/tool.yaml,ocu-investigacion osint-es,,
+timeline_generator,tools/timeline_generator/tool.yaml,ocu-investigacion,,
+transcribe,tools/transcribe/tool.yaml,,,
+transparency_fetch,tools/transparency/tool.yaml,ocu-investigacion osint-es,,
+transparency_search,tools/transparency_search/tool.yaml,ocu-investigacion osint-es,,
+web_scraper,tools/web_scraper/tool.yaml,,,

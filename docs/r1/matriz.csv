@@ -1,0 +1,351 @@
+celda,estado_original,fichas_directas,rutas_candidatas,descartadas,clasificacion
+ES.Pres,F,igae.estado.2025,,,directa
+ES.Conv,F,estado.convenios,,,directa
+ES.Ctr,R,,estado.placsp,,ruta
+ES.Ayu,R,,estado.bdns,,ruta
+ES.Pub,R,,,,sin ficha
+ES.Fis,F,estado.fiscalizacion,,,directa
+ES.Soc,F,,igae.invente estado.borme,,ruta
+ES.Nom,F,,,,sin ficha
+ES.Int,F,,,,sin ficha
+ES.Gru,P,,,,sin ficha
+ES.Urb,R,,,,sin ficha
+ES.Res,B,tacrc.recursos,,,directa
+ES.Est,F,,estado.ine,,ruta
+ES.Bol,F,,,,sin ficha
+AN.Pres,F,hacienda.cimca,,,directa
+AN.Conv,F,an.registro.convenios,,,directa
+AN.Ctr,F,,estado.placsp,,ruta
+AN.Ayu,F,,estado.bdns,,ruta
+AN.Pub,P,,,,sin ficha
+AN.Fis,R,andalucia.fiscalizacion,,,directa
+AN.Soc,R,,igae.invente estado.borme,,ruta
+AN.Nom,R,,,,sin ficha
+AN.Int,R,,,,sin ficha
+AN.Gru,P,,,,sin ficha
+AN.Urb,P,,,,sin ficha
+AN.Res,P,tarc_an.recursos,,,directa
+AN.Est,P,,estado.ine,,ruta
+AN.Bol,F,,,,sin ficha
+AR.Pres,F,hacienda.cimca,,,directa
+AR.Conv,P,,,,sin ficha
+AR.Ctr,R,,estado.placsp,,ruta
+AR.Ayu,R,,estado.bdns,,ruta
+AR.Pub,P,,,,sin ficha
+AR.Fis,R,aragon.fiscalizacion,,,directa
+AR.Soc,R,,igae.invente estado.borme,,ruta
+AR.Nom,R,,,,sin ficha
+AR.Int,P,,,,sin ficha
+AR.Gru,P,,,,sin ficha
+AR.Urb,P,,,,sin ficha
+AR.Res,P,tacpa.recursos,,,directa
+AR.Est,P,,estado.ine,,ruta
+AR.Bol,F,,,,sin ficha
+AS.Pres,F,hacienda.cimca,,,directa
+AS.Conv,F,as.registro.convenios,,,directa
+AS.Ctr,R,,estado.placsp,,ruta
+AS.Ayu,R,,estado.bdns,,ruta
+AS.Pub,P,,,,sin ficha
+AS.Fis,R,asturias.fiscalizacion,,,directa
+AS.Soc,R,,igae.invente estado.borme,,ruta
+AS.Nom,R,,,,sin ficha
+AS.Int,P,,,,sin ficha
+AS.Gru,P,,,,sin ficha
+AS.Urb,P,,,,sin ficha
+AS.Res,P,,,,sin ficha
+AS.Est,P,,estado.ine,,ruta
+AS.Bol,F,,,,sin ficha
+IB.Pres,F,hacienda.cimca,,,directa
+IB.Conv,P,,,,sin ficha
+IB.Ctr,R,,estado.placsp,,ruta
+IB.Ayu,R,,estado.bdns,,ruta
+IB.Pub,P,,,,sin ficha
+IB.Fis,R,balears.fiscalizacion,,,directa
+IB.Soc,R,,igae.invente estado.borme,,ruta
+IB.Nom,R,,,,sin ficha
+IB.Int,P,,,,sin ficha
+IB.Gru,P,,,,sin ficha
+IB.Urb,P,,,,sin ficha
+IB.Res,P,,,,sin ficha
+IB.Est,P,,estado.ine,,ruta
+IB.Bol,F,,,,sin ficha
+IC.Pres,V,canarias.consolidado.2023 hacienda.cimca,,,directa
+IC.Conv,P,,,,sin ficha
+IC.Ctr,R,,estado.placsp,,ruta
+IC.Ayu,R,,estado.bdns,,ruta
+IC.Pub,P,,,,sin ficha
+IC.Fis,R,canarias.fiscalizacion,,,directa
+IC.Soc,R,,igae.invente estado.borme,,ruta
+IC.Nom,R,,,,sin ficha
+IC.Int,P,,,,sin ficha
+IC.Gru,P,,,,sin ficha
+IC.Urb,P,,,,sin ficha
+IC.Res,P,tacpc.recursos,,,directa
+IC.Est,P,,estado.ine,,ruta
+IC.Bol,F,,,,sin ficha
+CB.Pres,F,hacienda.cimca,,,directa
+CB.Conv,P,,,,sin ficha
+CB.Ctr,F,,estado.placsp,,ruta
+CB.Ayu,R,,estado.bdns,,ruta
+CB.Pub,P,,,,sin ficha
+CB.Fis,R,,,,sin ficha
+CB.Soc,R,,igae.invente estado.borme,,ruta
+CB.Nom,R,,,,sin ficha
+CB.Int,P,,,,sin ficha
+CB.Gru,P,,,,sin ficha
+CB.Urb,P,,,,sin ficha
+CB.Res,P,,,,sin ficha
+CB.Est,P,,estado.ine,,ruta
+CB.Bol,F,,,,sin ficha
+CL.Pres,F,hacienda.cimca,,,directa
+CL.Conv,P,,,,sin ficha
+CL.Ctr,R,,estado.placsp,,ruta
+CL.Ayu,R,,estado.bdns,,ruta
+CL.Pub,D,,,,sin ficha
+CL.Fis,R,cyl.fiscalizacion,,,directa
+CL.Soc,R,,igae.invente estado.borme,,ruta
+CL.Nom,R,,,,sin ficha
+CL.Int,P,,,,sin ficha
+CL.Gru,P,,,,sin ficha
+CL.Urb,P,,,,sin ficha
+CL.Res,P,tarccyl.recursos,,,directa
+CL.Est,P,,estado.ine,,ruta
+CL.Bol,F,,,,sin ficha
+CM.Pres,F,hacienda.cimca,,,directa
+CM.Conv,F,cm.registro.convenios,,,directa
+CM.Ctr,F,,estado.placsp,,ruta
+CM.Ayu,F,,estado.bdns,,ruta
+CM.Pub,P,,,,sin ficha
+CM.Fis,R,clm.fiscalizacion,,,directa
+CM.Soc,R,,igae.invente estado.borme,,ruta
+CM.Nom,R,,,,sin ficha
+CM.Int,P,,,,sin ficha
+CM.Gru,P,,,,sin ficha
+CM.Urb,P,,,,sin ficha
+CM.Res,P,,,,sin ficha
+CM.Est,V,clm.educacion.2022,estado.ine,,directa
+CM.Bol,F,,,,sin ficha
+CT.Pres,F,hacienda.cimca,,,directa
+CT.Conv,V,cataluna.convenios,,,directa
+CT.Ctr,D,,estado.placsp,,ruta
+CT.Ayu,R,,estado.bdns,,ruta
+CT.Pub,V,cataluna.publicidad,,,directa
+CT.Fis,R,cataluna.fiscalizacion,,,directa
+CT.Soc,R,,igae.invente estado.borme,,ruta
+CT.Nom,R,,,,sin ficha
+CT.Int,P,,,,sin ficha
+CT.Gru,P,,,,sin ficha
+CT.Urb,P,,,,sin ficha
+CT.Res,P,tccsp.recursos,,,directa
+CT.Est,P,,estado.ine,,ruta
+CT.Bol,F,,,,sin ficha
+CV.Pres,F,hacienda.cimca,,,directa
+CV.Conv,X,,,valencia.convenios.2018,descarte
+CV.Ctr,R,,estado.placsp,,ruta
+CV.Ayu,R,,estado.bdns,,ruta
+CV.Pub,P,,,,sin ficha
+CV.Fis,R,valencia.fiscalizacion,,,directa
+CV.Soc,R,,igae.invente estado.borme,,ruta
+CV.Nom,R,,,,sin ficha
+CV.Int,P,,,,sin ficha
+CV.Gru,P,,,,sin ficha
+CV.Urb,P,,,,sin ficha
+CV.Res,P,,,,sin ficha
+CV.Est,P,,estado.ine,,ruta
+CV.Bol,F,,,,sin ficha
+EX.Pres,F,hacienda.cimca,,,directa
+EX.Conv,F,ex.registro.convenios,,,directa
+EX.Ctr,R,,estado.placsp,,ruta
+EX.Ayu,R,,estado.bdns,,ruta
+EX.Pub,P,,,,sin ficha
+EX.Fis,R,,,,sin ficha
+EX.Soc,R,,igae.invente estado.borme,,ruta
+EX.Nom,R,,,,sin ficha
+EX.Int,P,,,,sin ficha
+EX.Gru,P,,,,sin ficha
+EX.Urb,P,,,,sin ficha
+EX.Res,P,cjex.recursos,,,directa
+EX.Est,P,,estado.ine,,ruta
+EX.Bol,F,,,,sin ficha
+GA.Pres,F,hacienda.cimca,,,directa
+GA.Conv,F,ga.registro.convenios,,,directa
+GA.Ctr,R,,estado.placsp,,ruta
+GA.Ayu,R,,estado.bdns,,ruta
+GA.Pub,P,,,,sin ficha
+GA.Fis,R,galicia.fiscalizacion,,,directa
+GA.Soc,R,,igae.invente estado.borme,,ruta
+GA.Nom,R,,,,sin ficha
+GA.Int,P,,,,sin ficha
+GA.Gru,P,,,,sin ficha
+GA.Urb,P,,,,sin ficha
+GA.Res,P,tacgal.recursos,,,directa
+GA.Est,P,,estado.ine,,ruta
+GA.Bol,F,,,,sin ficha
+MD.Pres,F,hacienda.cimca,,,directa
+MD.Conv,F,md.registro.convenios,,,directa
+MD.Ctr,R,,estado.placsp,,ruta
+MD.Ayu,R,,estado.bdns,,ruta
+MD.Pub,P,,,,sin ficha
+MD.Fis,R,madrid.fiscalizacion,,,directa
+MD.Soc,R,,igae.invente estado.borme,,ruta
+MD.Nom,R,,,,sin ficha
+MD.Int,P,,,,sin ficha
+MD.Gru,P,,,,sin ficha
+MD.Urb,P,,,,sin ficha
+MD.Res,P,tacp_md.recursos,,,directa
+MD.Est,P,,estado.ine,,ruta
+MD.Bol,F,,,,sin ficha
+MU.Pres,F,hacienda.cimca,,,directa
+MU.Conv,F,mu.registro.convenios,,,directa
+MU.Ctr,R,,estado.placsp,,ruta
+MU.Ayu,R,,estado.bdns,,ruta
+MU.Pub,P,,,,sin ficha
+MU.Fis,R,,,,sin ficha
+MU.Soc,R,,igae.invente estado.borme,,ruta
+MU.Nom,R,,,,sin ficha
+MU.Int,P,,,,sin ficha
+MU.Gru,P,,,,sin ficha
+MU.Urb,P,,,,sin ficha
+MU.Res,P,,,,sin ficha
+MU.Est,P,,estado.ine,,ruta
+MU.Bol,F,,,,sin ficha
+NA.Pres,V,navarra.gastos.2026 hacienda.cimca,,,directa
+NA.Conv,P,,,,sin ficha
+NA.Ctr,R,,estado.placsp,,ruta
+NA.Ayu,R,,estado.bdns,,ruta
+NA.Pub,P,,,,sin ficha
+NA.Fis,R,navarra.fiscalizacion,,,directa
+NA.Soc,R,,igae.invente estado.borme,,ruta
+NA.Nom,R,,,,sin ficha
+NA.Int,P,,,,sin ficha
+NA.Gru,P,,,,sin ficha
+NA.Urb,P,,,,sin ficha
+NA.Res,P,tacpn.recursos,,,directa
+NA.Est,P,,estado.ine,,ruta
+NA.Bol,F,,,,sin ficha
+PV.Pres,F,hacienda.cimca,,,directa
+PV.Conv,P,,,,sin ficha
+PV.Ctr,R,,estado.placsp,,ruta
+PV.Ayu,R,,estado.bdns,,ruta
+PV.Pub,D,,,,sin ficha
+PV.Fis,R,euskadi.fiscalizacion,,,directa
+PV.Soc,R,,igae.invente estado.borme,,ruta
+PV.Nom,R,,,,sin ficha
+PV.Int,P,,,,sin ficha
+PV.Gru,P,,,,sin ficha
+PV.Urb,P,,,,sin ficha
+PV.Res,P,oarc.recursos,,,directa
+PV.Est,P,,estado.ine,,ruta
+PV.Bol,F,,,,sin ficha
+RI.Pres,F,hacienda.cimca,,,directa
+RI.Conv,B,,,,sin ficha
+RI.Ctr,R,,estado.placsp,,ruta
+RI.Ayu,R,,estado.bdns,,ruta
+RI.Pub,P,,,,sin ficha
+RI.Fis,R,,,,sin ficha
+RI.Soc,R,,igae.invente estado.borme,,ruta
+RI.Nom,R,,,,sin ficha
+RI.Int,P,,,,sin ficha
+RI.Gru,P,,,,sin ficha
+RI.Urb,P,,,,sin ficha
+RI.Res,P,,,,sin ficha
+RI.Est,P,,estado.ine,,ruta
+RI.Bol,F,,,,sin ficha
+CE.Pres,P,,,,sin ficha
+CE.Conv,P,,,,sin ficha
+CE.Ctr,R,,estado.placsp,,ruta
+CE.Ayu,R,,estado.bdns,,ruta
+CE.Pub,P,,,,sin ficha
+CE.Fis,R,,,,sin ficha
+CE.Soc,R,,igae.invente estado.borme,,ruta
+CE.Nom,R,,,,sin ficha
+CE.Int,P,,,,sin ficha
+CE.Gru,P,,,,sin ficha
+CE.Urb,P,,,,sin ficha
+CE.Res,P,,,,sin ficha
+CE.Est,P,,estado.ine,,ruta
+CE.Bol,F,,,,sin ficha
+ME.Pres,P,,,,sin ficha
+ME.Conv,F,me.registro.convenios,,,directa
+ME.Ctr,F,,estado.placsp,,ruta
+ME.Ayu,F,,estado.bdns,,ruta
+ME.Pub,P,,,,sin ficha
+ME.Fis,R,,,,sin ficha
+ME.Soc,R,,igae.invente estado.borme,,ruta
+ME.Nom,R,,,,sin ficha
+ME.Int,P,,,,sin ficha
+ME.Gru,P,,,,sin ficha
+ME.Urb,P,,,,sin ficha
+ME.Res,P,,,,sin ficha
+ME.Est,P,,estado.ine,,ruta
+ME.Bol,F,,,,sin ficha
+AY.Pres,R,,hacienda.conprel.definitiva hacienda.conprel.liquidacion hacienda.conprel.presupuesto,,ruta
+AY.Conv,P,,,,sin ficha
+AY.Ctr,R,,estado.placsp,,ruta
+AY.Ayu,R,,estado.bdns,,ruta
+AY.Pub,D,,,,sin ficha
+AY.Fis,R,,,,sin ficha
+AY.Soc,R,,hacienda.bdgel igae.invente estado.borme,,ruta
+AY.Nom,R,,,,sin ficha
+AY.Int,P,,,,sin ficha
+AY.Gru,P,,,,sin ficha
+AY.Urb,P,,,,sin ficha
+AY.Res,P,,,,sin ficha
+AY.Est,P,,estado.ine,,ruta
+AY.Bol,R,,,,sin ficha
+BU.Pres,R,,hacienda.conprel.definitiva hacienda.conprel.liquidacion hacienda.conprel.presupuesto,,ruta
+BU.Conv,P,,,,sin ficha
+BU.Ctr,D,,estado.placsp,,ruta
+BU.Ayu,R,,estado.bdns,,ruta
+BU.Pub,P,,,,sin ficha
+BU.Fis,R,,,,sin ficha
+BU.Soc,R,,hacienda.bdgel igae.invente estado.borme,,ruta
+BU.Nom,R,,,,sin ficha
+BU.Int,P,,,,sin ficha
+BU.Gru,P,,,,sin ficha
+BU.Urb,P,,,,sin ficha
+BU.Res,P,,,,sin ficha
+BU.Est,P,,estado.ine,,ruta
+BU.Bol,F,,,,sin ficha
+BI.Pres,R,,hacienda.conprel.definitiva hacienda.conprel.liquidacion hacienda.conprel.presupuesto,,ruta
+BI.Conv,P,,,,sin ficha
+BI.Ctr,F,,estado.placsp,,ruta
+BI.Ayu,R,,estado.bdns,,ruta
+BI.Pub,P,,,,sin ficha
+BI.Fis,R,,,,sin ficha
+BI.Soc,R,,hacienda.bdgel igae.invente estado.borme,,ruta
+BI.Nom,R,,,,sin ficha
+BI.Int,P,,,,sin ficha
+BI.Gru,P,,,,sin ficha
+BI.Urb,P,,,,sin ficha
+BI.Res,P,,,,sin ficha
+BI.Est,P,,estado.ine,,ruta
+BI.Bol,F,,,,sin ficha
+TF.Pres,R,,hacienda.conprel.definitiva hacienda.conprel.liquidacion hacienda.conprel.presupuesto,,ruta
+TF.Conv,P,,,,sin ficha
+TF.Ctr,R,,estado.placsp,,ruta
+TF.Ayu,R,,estado.bdns,,ruta
+TF.Pub,P,,,,sin ficha
+TF.Fis,R,,,,sin ficha
+TF.Soc,R,,hacienda.bdgel igae.invente estado.borme,,ruta
+TF.Nom,R,,,,sin ficha
+TF.Int,P,,,,sin ficha
+TF.Gru,P,,,,sin ficha
+TF.Urb,P,,,,sin ficha
+TF.Res,P,,,,sin ficha
+TF.Est,P,,estado.ine,,ruta
+TF.Bol,F,,,,sin ficha
+ML.Pres,R,,hacienda.conprel.definitiva hacienda.conprel.liquidacion hacienda.conprel.presupuesto,,ruta
+ML.Conv,P,,,,sin ficha
+ML.Ctr,F,,estado.placsp,,ruta
+ML.Ayu,R,,estado.bdns,,ruta
+ML.Pub,P,,,,sin ficha
+ML.Fis,R,,,,sin ficha
+ML.Soc,R,,hacienda.bdgel igae.invente estado.borme,,ruta
+ML.Nom,R,,,,sin ficha
+ML.Int,P,,,,sin ficha
+ML.Gru,P,,,,sin ficha
+ML.Urb,P,,,,sin ficha
+ML.Res,P,,,,sin ficha
+ML.Est,P,,estado.ine,,ruta
+ML.Bol,R,,,,sin ficha
